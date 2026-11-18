@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": { "types": ["node"] },
+  "exclude": ["node_modules", "_ref", "**/_ref", "**/*.test.*", "**/*.spec.*", "app/test/**"]
+}

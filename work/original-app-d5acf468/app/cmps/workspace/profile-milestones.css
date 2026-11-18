@@ -1,0 +1,16 @@
+.profile-milestones h2 { margin-bottom: 16px; font-size: 24px; font-weight: 700; }
+.profile-milestones h3 { margin: 20px 0 9px; font-size: 15px; font-weight: 650; }
+.profile-milestones p { opacity: .78; }
+.profile-milestones ul { display: grid; gap: 8px; }
+.profile-milestones li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--workspace-line, #ffffff24);
+  border-radius: 9px;
+}
+.profile-milestones li strong { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: auto; font-size: 12px; }
+.profile-milestones li button { cursor: pointer; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
+.profile-milestones progress, .film-card-universe progress { accent-color: #d4ab6f; }
