@@ -9,7 +9,7 @@ export const genreNames: Record<string, string> = {
   Thriller: 'Триллер', War: 'Военный', Western: 'Вестерн',
   'Anime': 'Аниме', 'Science-Fiction': 'Фантастика', 'Supernatural': 'Сверхъестественное',
 }
-export const kindNames = { movie: 'Фильм', tv: 'Сериал', anime: 'Аниме' }
+export const kindNames = { movie: 'Фильм', tv: 'Сериал', cartoon: 'Мультфильм', anime: 'Аниме' }
 export function posterUrl(film: Pick<Film, 'poster' | 'posterUrl'>) {
   return film.posterUrl || (film.poster && film.poster !== 'undefined' ? `${config.posterBaseUrl}${film.poster}` : '')
 }
@@ -19,8 +19,10 @@ export function actorInitials(name: string) {
 }
 export function snapshotFilm(film: Film): FilmData {
   return { id: film.tmdbId, title: film.title, original_title: film.originalTitle || film.title,
-    release_year: film.year, kind: film.kind, vote_average: Number.isFinite(film.rating) ? film.rating / 10 : '',
+    release_year: film.year, kind: film.kind, tmdb_type: film.mediaType, tmdb_id: film.providerTmdbId ?? '',
+    vote_average: Number.isFinite(film.rating) ? film.rating / 10 : '',
     popularity: film.popularity || 0, poster_path: film.poster, poster_url: film.posterUrl || '',
     backdrop_path: film.backdrop, genres: film.genres?.join(', ') || '', overview: film.overview || '',
-    cast: film.cast?.join('|') || '', tagline: film.tagline || '', imdb_id: film.imdbId || '' }
+    cast: film.cast?.join('|') || '', director: film.director || '', people_photos: JSON.stringify(film.peoplePhotos), source_wikipedia: film.wikipediaSource || '',
+    tagline: film.tagline || '', imdb_id: film.imdbId || '' }
 }

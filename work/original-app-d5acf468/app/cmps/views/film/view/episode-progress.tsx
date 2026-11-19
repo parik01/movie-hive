@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import type { EpisodeProgress as EpisodeMarker } from '@/store/library'
+import type { Film } from '@/vf/utils/films'
+import { EpisodeCount } from './episode-count'
 
-export function EpisodeProgress({ progress, save }: {
+export function EpisodeProgress({ film, watched, progress, save }: {
+  film: Film
+  watched?: boolean
   progress?: EpisodeMarker | null
   save: (progress: EpisodeMarker | null) => void
 }) {
@@ -19,5 +23,6 @@ export function EpisodeProgress({ progress, save }: {
       {progress && <button type='button' onClick={() => save(null)}>Сбросить</button>}
     </div>
     {progress && <p role='status'>Сохранено · сезон {progress.season}, серия {progress.episode}</p>}
+    <EpisodeCount film={film} marker={progress} watched={watched} />
   </form>
 }

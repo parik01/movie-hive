@@ -16,9 +16,14 @@ export class Film {
   popularity: number
   poster: string
   backdrop: string
-  kind: 'movie' | 'tv' | 'anime'
+  kind: 'movie' | 'tv' | 'cartoon' | 'anime'
+  mediaType: 'movie' | 'tv'
+  providerTmdbId?: number
   posterUrl?: string
   cast?: string[]
+  director?: string
+  peoplePhotos: Record<string, string>
+  wikipediaSource?: string
   originalTitle?: string
 
   constructor(data: FilmData) {
@@ -26,17 +31,27 @@ export class Film {
     this.imdbId = data.imdb_id ? String(data.imdb_id) : undefined
     this.title = String(data.title)
     this.originalTitle = data.original_title ? String(data.original_title) : undefined
-    this.kind = data.kind === 'tv' || data.kind === 'anime' ? data.kind : 'movie'
+    this.kind = data.kind === 'tv' || data.kind === 'anime' || data.kind === 'cartoon' ? data.kind : 'movie'
+    this.mediaType = data.tmdb_type === 'tv' || (data.tmdb_type !== 'movie' && (this.kind === 'tv' || this.kind === 'anime')) ? 'tv' : 'movie'
+    this.providerTmdbId = data.tmdb_id ? Number(data.tmdb_id) : undefined
     this.posterUrl = data.poster_url ? String(data.poster_url) : undefined
     this.cast = data.cast ? String(data.cast).split('|').filter(Boolean) : undefined
+    this.director = data.director ? String(data.director) : undefined
+    this.wikipediaSource = data.source_wikipedia ? String(data.source_wikipedia) : undefined
+    try {
+      const photos = JSON.parse(String(data.people_photos || '{}'))
+      this.peoplePhotos = photos && typeof photos === 'object' && !Array.isArray(photos) ? photos : {}
+    } catch {
+      this.peoplePhotos = {}
+    }
     this.tagline = data.tagline ? String(data.tagline) : undefined
     this.overview = data.overview ? String(data.overview) : undefined
     this.genres = data.genres ? String(data.genres).split(', ') : undefined
     this.year = Number(data.release_year)
     this.rating = data.vote_average ? Number(data.vote_average) * 10 : Number.NaN
     this.popularity = Number(data.popularity)
-    this.poster = String(data.poster_path)
-    this.backdrop = String(data.backdrop_path)
+    this.poster = String(data.poster_path || '')
+    this.backdrop = String(data.backdrop_path || '')
   }
 }
 

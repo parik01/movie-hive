@@ -1,4 +1,4 @@
-import { Clapperboard, Heart, Settings } from 'lucide-react'
+import { Clapperboard, Heart, Settings, Shuffle } from 'lucide-react'
 import { useWorkspace } from '@/store/workspace'
 
 import { useShallowState } from '@/store'
@@ -24,11 +24,14 @@ export const Navbar = () => {
 
   const buttonClassnames =
     '!size-6 [&_svg]:!size-4 lg:!size-8 lg:[&_svg]:!size-5 pointer-events-auto rounded-full cursor-pointer'
-  const { page, menuOpen, setMenuOpen } = useWorkspace()
+  const { page, menuOpen, setMenuOpen, setRandomOpen } = useWorkspace()
   if (page !== 'hive') return null
 
   return (
     <div className='workspace-hive-nav pointer-events-none fixed inset-x-0 bottom-0 z-60 flex w-full flex-row items-center justify-between gap-1 p-3 md:top-0 md:bottom-auto md:justify-end md:px-9 md:py-9'>
+      <button className='workspace-menu-trigger pointer-events-auto' aria-label='Случайный фильм' title='Случайный фильм' onClick={() => setRandomOpen(true)}>
+        <Shuffle size={18} aria-hidden='true' />
+      </button>
       <button
         className='workspace-menu-trigger pointer-events-auto'
         aria-label='Меню'

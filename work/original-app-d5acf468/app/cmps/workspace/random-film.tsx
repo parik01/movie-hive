@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Shuffle, X } from 'lucide-react'
+import { LoaderCircle, Shuffle, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useWorkspace } from '@/store/workspace'
 import { genreNames, posterUrl } from '@/utils/film-presentation'
@@ -48,7 +48,7 @@ export function RandomFilm({ onClose }: { onClose: () => void }) {
           if (!controller.signal.aborted) setGenres(values)
           return
         }
-        const page = await loadCatalogPage({ query: search, kind: 'movie', genre: '', actor: '', pageNumber: 1 }, controller.signal)
+        const page = await loadCatalogPage({ query: search, kind: 'movie', genre: '', actor: '', director: '', pageNumber: 1 }, controller.signal)
         if (controller.signal.aborted) return
         setOptions(page.items.slice(0, 8))
         setSearched(true)
@@ -103,6 +103,12 @@ export function RandomFilm({ onClose }: { onClose: () => void }) {
     }
   }
 
+  function openResult() {
+    if (!result || pending) return
+    openFilm(result)
+    onClose()
+  }
+
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose() }}>
     <Dialog.Portal>
       <Dialog.Overlay className='film-card-overlay random-film-overlay' data-sweeping={sweeping} />
@@ -120,13 +126,16 @@ export function RandomFilm({ onClose }: { onClose: () => void }) {
             if (mode !== item.id) { setMode(item.id); resetResult() }
           }}>{item.label}</button>)}
         </SlidingSelection>
-        {mode === 'genre' && <SlidingSelection className='random-film-modes' role='group' aria-label='Жанры'>
+        {mode === 'genre' && <section className='random-film-genres'>
+          <h3 id='random-film-genres-title'>Жанры</h3>
+          <SlidingSelection className='random-film-modes' role='group' aria-labelledby='random-film-genres-title'>
             {[...genres].sort((a, b) => (genreNames[a] ?? a).localeCompare(genreNames[b] ?? b, 'ru')).map(value =>
               <button key={value} disabled={pending} aria-pressed={genre === value} onClick={() => {
                 if (genre !== value) { setGenre(value); resetResult() }
               }}>{genreNames[value] ?? value}</button>)}
-          {searching && <p role='status'>Загружаем жанры…</p>}
-        </SlidingSelection>}
+            {searching && <p role='status'>Загружаем жанры…</p>}
+          </SlidingSelection>
+        </section>}
         {mode === 'similar' && <div className='random-film-search'>
           <p>Выбери один или два фильма для подбора.</p>
           <input className='workspace-search' disabled={pending} aria-label='Найти фильм по названию' placeholder='Найти фильм по названию' value={query}
@@ -142,16 +151,19 @@ export function RandomFilm({ onClose }: { onClose: () => void }) {
           </div>}
         </div>}
         {mode !== 'all' && searchError && <p role='status'>Не удалось загрузить данные каталога.</p>}
-        {result && <div className='random-film-result' aria-live='polite'>
-          {posterUrl(result) && <img src={posterUrl(result)} alt='' decoding='async' />}
-          <h3>{result.title}</h3>
-          <p>{[result.year || '', ...(result.genres ?? []).map(value => genreNames[value] ?? value)].filter(Boolean).join(' · ')}</p>
+        {result && <div aria-live='polite'>
+          <button type='button' className='random-film-result' disabled={pending} aria-label={`Открыть карточку: ${result.title}`} onClick={openResult}>
+            {posterUrl(result) && <img src={posterUrl(result)} alt='' decoding='async' />}
+            <span className='random-film-result-title'>{result.title}</span>
+            <span className='random-film-result-meta'>{[result.year || '', ...(result.genres ?? []).map(value => genreNames[value] ?? value)].filter(Boolean).join(' · ')}</span>
+          </button>
         </div>}
         <div className='random-film-actions'>
-          <button className='workspace-primary' disabled={!ready || pending} onClick={() => void draw()}>
-            <Shuffle size={15} />{pending ? 'Подбираем…' : result ? 'Ещё раз' : 'Выбрать фильм'}
+          <button type='button' className='workspace-primary random-film-draw' disabled={!ready || pending} onClick={() => void draw()}
+            title={result ? 'Ещё раз' : 'Выбрать фильм'} aria-label={pending ? 'Подбираем фильм' : result ? 'Выбрать ещё раз' : 'Выбрать фильм'}>
+            {pending ? <LoaderCircle size={19} aria-hidden='true' /> : <Shuffle size={19} aria-hidden='true' />}
           </button>
-          {result && <button className='vote-leave' disabled={pending} onClick={() => { openFilm(result); onClose() }}>Открыть карточку</button>}
+          {result && <button className='vote-leave' disabled={pending} onClick={openResult}>Открыть карточку</button>}
         </div>
         {message && <p role='status'>{message}</p>}
       </Dialog.Content>

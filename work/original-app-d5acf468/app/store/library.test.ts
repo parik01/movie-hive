@@ -1,9 +1,31 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { LIBRARY_KEY, readLibrary, useLibrary } from './library'
+import { LIBRARY_KEY, readLibrary, selectShowcaseTicket, useLibrary } from './library'
 
 beforeEach(() => {
   localStorage.removeItem(LIBRARY_KEY)
-  useLibrary.setState({ films: {}, collections: [], error: '' })
+  useLibrary.setState({ films: {}, collections: [], firstTicketOpened: undefined, earnedTickets: [], featuredTicket: null, error: '' })
+})
+
+it('keeps a claimed ticket on the showcase and persists manual selection', () => {
+  const { openFirstTicket, setFeaturedTicket, updateFilm } = useLibrary.getState()
+  expect(setFeaturedTicket('first-session')).toBe(false)
+  expect(selectShowcaseTicket(readLibrary(localStorage))).toBeUndefined()
+
+  updateFilm(27205, { watched: true })
+  expect(openFirstTicket()).toBe(true)
+  expect(selectShowcaseTicket(readLibrary(localStorage))).toBe('first-session')
+  expect(setFeaturedTicket('first-session')).toBe(true)
+  updateFilm(27205, { rating: 5 })
+  expect(readLibrary(localStorage).featuredTicket).toBe('first-session')
+
+  expect(setFeaturedTicket(null)).toBe(true)
+  expect(readLibrary(localStorage).featuredTicket).toBeNull()
+  expect(selectShowcaseTicket(readLibrary(localStorage))).toBe('first-session')
+})
+
+it('restores the first ticket earned before the showcase existed', () => {
+  localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, films: {}, collections: [], firstTicketOpened: true }))
+  expect(selectShowcaseTicket(readLibrary(localStorage))).toBe('first-session')
 })
 
 it('persists independent flags, half-star rating and a review across a reload', () => {

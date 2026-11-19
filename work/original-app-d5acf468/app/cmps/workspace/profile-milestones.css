@@ -13,4 +13,30 @@
 }
 .profile-milestones li strong { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: auto; font-size: 12px; }
 .profile-milestones li button { cursor: pointer; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
-.profile-milestones progress, .film-card-universe progress { accent-color: #d4ab6f; }
+.film-card-universe progress { accent-color: #d4ab6f; }
+.profile-milestones .profile-series-progress { display: grid; }
+.profile-series-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; }
+.profile-series-heading span { font-size: 12px; }
+.profile-progress-pill {
+  display: flex;
+  align-items: center;
+  flex: 1 1 250px;
+  gap: 10px;
+  padding: 5px 10px 5px 5px;
+  border-radius: 999px;
+  background: var(--workspace-panel, #303543);
+}
+.profile-progress-pill progress {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  height: 14px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--workspace-line, #141823);
+}
+.profile-progress-pill progress::-webkit-progress-bar { border-radius: 999px; background: transparent; }
+.profile-progress-pill progress::-webkit-progress-value { border-radius: 999px; background: currentColor; box-shadow: 0 0 7px currentColor; }
+.profile-progress-pill progress::-moz-progress-bar { border-radius: 999px; background: currentColor; box-shadow: 0 0 7px currentColor; }
+.profile-progress-pill strong { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }

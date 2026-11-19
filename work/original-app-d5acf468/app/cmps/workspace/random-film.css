@@ -25,6 +25,7 @@
   .random-film-dialog, .random-film-overlay { transition: none; }
 }
 .random-film-modes, .random-film-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.random-film-actions .random-film-draw { width: 44px; height: 44px; padding: 0; }
 .random-film-modes button, .random-film-options button {
   padding: 6px 10px;
   border: 1px solid #81899b60;
@@ -33,10 +34,25 @@
 }
 .random-film-modes { --selection-radius: 8px; }
 .random-film-modes button[data-selection-highlighted] { border-color: transparent; color: #25211b; }
+.random-film-genres { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid #81899b45; }
+.random-film-genres h3 { font-size: 12px; font-weight: 650; }
 .random-film-search { display: grid; gap: 9px; }
 .random-film-search input { width: 100%; min-width: 0; }
 .random-film-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.random-film-result { display: grid; gap: 6px; justify-items: center; text-align: center; }
+.random-film-result {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  justify-items: center;
+  text-align: center;
+  cursor: pointer;
+}
+.random-film-result:not(:disabled):is(:hover, :focus-visible) { background: #81899b14; border-color: #81899b60; }
+.random-film-result:focus-visible { outline: 2px solid #e6c58e; outline-offset: 2px; }
+.random-film-result:disabled { cursor: default; }
 .random-film-result img { width: 115px; max-height: 174px; object-fit: cover; border-radius: 7px; }
-.random-film-result h3 { margin: 0; font-size: 18px; }
-.random-film-result p { font-size: 12px; }
+.random-film-result-title { font-size: 18px; font-weight: 650; }
+.random-film-result-meta { font-size: 12px; }

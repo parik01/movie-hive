@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 import { filterCatalog } from './app/utils/workspace-films'
+import type { EpisodeProgress } from './app/store/library'
+import { fetchProviderEpisodes } from './app/cmps/views/film/view/episode-provider'
 
 const universes = [
   { name: 'Волшебный мир Гарри Поттера', ids: [671, 672, 673, 674, 675, 767, 12444, 12445, 259316, 338952, 338953] },
@@ -8,15 +10,58 @@ const universes = [
 ]
 
 function summarize(film: CatalogFilm): CatalogSummary {
-  const { id, title, kind, release_year, poster_path, poster_url, vote_average } = film
-  return { id, title, kind, release_year, poster_path, poster_url, vote_average }
+  const { id, title, kind, release_year, poster_path, poster_url, vote_average, tmdb_type, tmdb_id } = film
+  return { id, title, kind, release_year, poster_path, poster_url, vote_average, tmdb_type, tmdb_id }
 }
 
-export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Record<string, number>) {
-  const byId = new Map(catalog.map(film => [film.id, film]))
+export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Record<string, number>, hiveOnly: CatalogFilm[] = []) {
+  const episodeCache = new Map<number, { expires: number; request: Promise<EpisodeProgress[]> }>()
+  function loadEpisodes(film: CatalogFilm): Promise<EpisodeProgress[]> {
+    const cached = episodeCache.get(film.id)
+    if (cached && cached.expires > Date.now()) return cached.request
+    const request = fetchProviderEpisodes(film.id, String(film.imdb_id ?? ''), AbortSignal.timeout(8000)).catch(error => {
+      episodeCache.delete(film.id)
+      throw error
+    })
+    if (episodeCache.size >= 500) episodeCache.delete(episodeCache.keys().next().value!)
+    episodeCache.set(film.id, { expires: Date.now() + 3_600_000, request })
+    return request
+  }
+  const extraDetails = new Map<number, Promise<Partial<CatalogFilm>>>()
+  function loadExtra(film: CatalogFilm): Promise<Partial<CatalogFilm>> {
+    const existing = extraDetails.get(film.id)
+    if (existing) return existing
+    const task = (async (): Promise<Partial<CatalogFilm>> => {
+      if (film.id <= -1000000 && film.id > -2000000) {
+        const showId = -1000000 - film.id
+        const response = await fetch(`https://api.tvmaze.com/shows/${showId}?embed[]=cast&embed[]=akas`, { signal: AbortSignal.timeout(8000) })
+        if (!response.ok) throw new Error('TVmaze unavailable')
+        const show = await response.json() as { _embedded?: { cast?: { person?: { name?: string; image?: { medium?: string } } }[]; akas?: { name: string; country?: { code?: string } }[] } }
+        const cast = (show._embedded?.cast ?? []).flatMap(item => item.person?.name ? [item.person] : []).slice(0, 4)
+        const photos = Object.fromEntries(cast.flatMap(person => person.name && person.image?.medium ? [[person.name, person.image.medium]] : []))
+        const title = show._embedded?.akas?.find(aka => aka.country?.code === 'RU')?.name
+        return { ...(title && { title }), ...(showId === 19 && { overview: 'Братья Сэм и Дин Винчестеры путешествуют по Америке и охотятся на сверхъестественных существ.' }), ...(cast.length && { cast: cast.map(person => person.name).join('|'), people_photos: JSON.stringify(photos) }) }
+      }
+      if (film.id <= -2000000) {
+        const animeId = -2000000 - film.id
+        const response = await fetch(`https://shikimori.one/api/animes/${animeId}`, {
+          headers: { 'User-Agent': 'MovieHive local catalog' }, signal: AbortSignal.timeout(8000),
+        })
+        if (!response.ok) throw new Error('Shikimori unavailable')
+        const anime = await response.json() as { russian?: string; description?: string }
+        const overview = anime.description?.replace(/\[(?:\/)?(?:character|person|anime|manga|url|spoiler|b|i|s|u|quote|color|size)[^\]]*\]/gi, '').replace(/\[[^\]]*[\u3040-\u30ff\u4e00-\u9fff][^\]]*\]/g, '').trim()
+        return { ...(anime.russian && { title: anime.russian }), ...(overview && { overview, source_wikipedia: '' }) }
+      }
+      return {}
+    })().catch(() => { extraDetails.delete(film.id); return {} })
+    if (extraDetails.size >= 500) extraDetails.delete(extraDetails.keys().next().value!)
+    extraDetails.set(film.id, task)
+    return task
+  }
+  const byId = new Map([...hiveOnly, ...catalog].map(film => [film.id, film]))
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
   const genres = [...new Set(catalog.flatMap(film => String(film.genres || '').split(', ').filter(Boolean)))]
-  const movies = filterCatalog(catalog, '', 'movie', '', '')
+  const movies = catalog.filter(film => film.tmdb_type === 'movie' || film.kind === 'movie')
   const movieGenres = [...new Set(movies.flatMap(film => String(film.genres || '').split(', ').filter(Boolean)))]
   const collectionMembers = new Map<number, CatalogFilm[]>()
   for (const film of catalog) {
@@ -49,8 +94,14 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     const id = Number(param('id'))
 
     switch (route) {
+      case '/api/catalog/episodes': {
+        const film = byId.get(id)
+        if (!film || film.tmdb_type === 'movie' || (film.tmdb_type !== 'tv' && film.kind !== 'tv' && film.kind !== 'anime')) return send([])
+        return void loadEpisodes(film).then(episodes => { if (!response.destroyed) send(episodes) })
+          .catch(() => { if (!response.destroyed) send({ error: 'Episode provider unavailable' }, 502) })
+      }
       case '/api/catalog': {
-        const results = filterCatalog(catalog, param('q'), param('kind') || 'all', param('genre'), param('actor'))
+        const results = filterCatalog(catalog, param('q'), param('kind') || 'all', param('genre'), param('actor'), param('director'))
         const lastPage = Math.max(1, Math.ceil(results.length / CATALOG_PAGE_SIZE))
         const page = Math.min(lastPage, Math.max(1, Math.floor(Number(param('page')) || 1)))
         const start = (page - 1) * CATALOG_PAGE_SIZE
@@ -62,7 +113,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       case '/api/catalog/item': {
         const { universe, members } = seriesFor(id)
         const related = members.filter(item => item.id !== id).map(summarize)
-        return send({ film: byId.get(id) ?? null, related, ...(universe && { universe: universe.name }) })
+        const film = byId.get(id)
+        if (!film) return send({ film: null, related, ...(universe && { universe: universe.name }) })
+        return void loadExtra(film).then(extra => {
+          if (!response.destroyed) send({ film: { ...film, ...extra }, related, ...(universe && { universe: universe.name }) })
+        })
       }
       case '/api/catalog/series': {
         const ids = param('ids', 800).split(',').slice(0, CATALOG_PAGE_SIZE).map(Number)
@@ -89,7 +144,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           .slice(0, 2).flatMap(key => byId.get(key) ?? [])
         const excluded = new Set(param('excluded', 1024).split(',').map(Number))
         const genre = param('genre')
-        const candidates = filterCatalog(movies, '', 'movie', genre, '').filter(film =>
+        const candidates = filterCatalog(movies, '', 'all', genre, '').filter(film =>
           !excluded.has(film.id) && !references.some(reference => reference.id === film.id))
         const tags = (film: CatalogFilm) => [
           ...String(film.genres).split(', ').filter(Boolean).map(value => ['genre:' + value, 2] as const),
@@ -105,7 +160,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       }
       case '/api/catalog/similar': {
         const requestedKind = param('kind')
-        const kind = requestedKind === 'tv' || requestedKind === 'anime' ? requestedKind : 'movie'
+        const kind = requestedKind === 'tv' || requestedKind === 'anime' || requestedKind === 'cartoon' ? requestedKind : 'movie'
         const source = byId.get(id)
         const sourceGenres = String(source?.genres || param('genres', 320)).split(', ').filter(Boolean)
         const excluded = new Set(param('excluded', 1200).split(',').slice(0, 64).map(Number))

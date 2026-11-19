@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { selectIsPreviewMode, useShallowState } from '@/store'
+import { genreNames } from '@/utils/film-presentation'
 import {
   MIN_LERP_EASING_TYPES,
   type VoroforceCell,
@@ -360,7 +361,7 @@ export const FilmPreview = ({ poster = false }) => {
                       key={genre}
                       className='whitespace-nowrap text-[0.6rem] leading-none lg:text-xs'
                     >
-                      {genre}
+                      {genreNames[genre] ?? genre}
                     </Badge>
                   ))}
                 </div>

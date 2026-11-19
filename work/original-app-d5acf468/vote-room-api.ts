@@ -25,9 +25,9 @@ async function readTaste(request: IncomingMessage): Promise<Taste> {
 }
 
 export function createVoteRoomApi(catalog: CatalogFilm[]) {
-  const films = catalog.filter(film => film.kind === 'movie').map(film => {
-    const { id, title, kind, genres, release_year, poster_path, poster_url, vote_average } = film
-    return { id, title, kind, genres, release_year, poster_path, poster_url, vote_average }
+  const films = catalog.filter(film => film.tmdb_type === 'movie' || film.kind === 'movie').map(film => {
+    const { id, title, kind, genres, release_year, poster_path, poster_url, vote_average, tmdb_type, tmdb_id } = film
+    return { id, title, kind, genres, release_year, poster_path, poster_url, vote_average, tmdb_type, tmdb_id }
   })
   const draw = createVoteDraw(films, Math.random, catalog)
   const room = createVoteRoom(draw)

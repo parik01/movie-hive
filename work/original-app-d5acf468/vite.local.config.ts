@@ -1,23 +1,31 @@
 import { defineConfig, type ProxyOptions } from 'vite'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import upstream from './vite.config'
 import { createCatalogApi } from './catalog-api'
 import { createVoteRoomApi } from './vote-room-api'
-import { lampacPilotApi } from './lampac-pilot-api'
+import { createChoiceRoomApi } from './choice-room-api'
+import { createFriendsApi } from './friends-api'
+import { createLampacPlaybackApi } from './lampac-pilot-api'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 
 const russianLabels = JSON.parse(readFileSync(new URL('../catalog-data/tmdb-russian-labels-v7.json', import.meta.url), 'utf8')) as Record<string, { title: string }>
+russianLabels['635910'] = { title: 'Последнее путешествие «Деметра»' }
 const curatedCatalog = JSON.parse(readFileSync(new URL('../reference-adapter/src/catalog.json', import.meta.url), 'utf8')) as { id: number; tmdbId?: number; title: string; original: string; kind: string; year: number; genres: string[]; cast: string[]; description: string; posterSource: string; rating?: number }[]
 for (const film of curatedCatalog) if (film.tmdbId) russianLabels[String(film.tmdbId)] = { title: film.title }
 const originalMetadata = JSON.parse(readFileSync(new URL('../catalog-data/reference-metadata.json', import.meta.url), 'utf8')) as Record<string, string | number>[]
 const metadataById = new Map(originalMetadata.map(film => [Number(film.id), film]))
+// IMDb IDs verified against the TVmaze records in the curated catalog.
+const curatedImdbIds: Record<number, string> = {
+  42: 'tt0903747', 43: 'tt4574334', 44: 'tt5753856', 45: 'tt2560140',
+  46: 'tt0877057', 47: 'tt0213338', 48: 'tt11126994',
+}
 const localCatalog = curatedCatalog.flatMap<CatalogFilm>(film => {
   const metadata = film.tmdbId ? metadataById.get(film.tmdbId) : undefined
   if (film.kind !== 'movie') return [{
     id: -100000 - film.id, title: film.title, original_title: film.original,
     kind: film.kind, release_year: film.year, genres: film.genres.map(genre => genre === 'Science-Fiction' ? 'Science Fiction' : genre).join(', '),
     vote_average: '', popularity: 0, poster_path: '', poster_url: film.posterSource,
-    backdrop_path: '', imdb_id: '', tagline: '', overview: film.description,
+    backdrop_path: '', imdb_id: curatedImdbIds[film.id] ?? '', tagline: '', overview: film.description,
     cast: film.cast.slice(0, 4).join('|'),
   }]
   return metadata ? [{
@@ -43,8 +51,93 @@ for (const [id, title] of universeAdditions) {
   russianLabels[String(id)] = { title }
 }
 const collectionByFilm = JSON.parse(readFileSync(new URL('../catalog-data/film-collections.json', import.meta.url), 'utf8')) as Record<string, number>
-const catalogApi = createCatalogApi(localCatalog, collectionByFilm)
+const catalogOverrides = JSON.parse(readFileSync(new URL('../catalog-data/expansion-existing.json', import.meta.url), 'utf8')) as Record<string, Partial<CatalogFilm>>
+const extraMovies = JSON.parse(readFileSync(new URL('../catalog-data/expansion-movies.json', import.meta.url), 'utf8')) as CatalogFilm[]
+const extraShows = JSON.parse(readFileSync(new URL('../catalog-data/expansion-tvmaze.json', import.meta.url), 'utf8')) as CatalogFilm[]
+const tvTitlesPath = new URL('../catalog-data/tv-russian-titles.json', import.meta.url)
+const tvTitles = existsSync(tvTitlesPath) ? JSON.parse(readFileSync(tvTitlesPath, 'utf8')) as Record<string, string> : {}
+for (const film of extraShows) {
+  if (tvTitles[String(film.id)]) film.title = tvTitles[String(film.id)]
+}
+const extraAnime = JSON.parse(readFileSync(new URL('../catalog-data/expansion-anime.json', import.meta.url), 'utf8')) as CatalogFilm[]
+const animeTitles = JSON.parse(readFileSync(new URL('../catalog-data/anime-russian-titles.json', import.meta.url), 'utf8')) as Record<string, string>
+for (const film of extraAnime) {
+  if (animeTitles[String(film.id)]) film.title = animeTitles[String(film.id)]
+}
+for (const film of localCatalog) {
+  if (film.kind === 'movie') Object.assign(film, { tmdb_id: film.id, tmdb_type: 'movie' })
+  Object.assign(film, catalogOverrides[film.id])
+}
+localCatalog.push(...extraMovies, ...extraShows, ...extraAnime)
+const wikiPath = new URL('../catalog-data/russian-wikidata.json', import.meta.url)
+const wikiData = existsSync(wikiPath)
+  ? JSON.parse(readFileSync(wikiPath, 'utf8')) as Record<string, { title?: string; overview?: string; wikipedia?: string }>
+  : {}
+for (const film of localCatalog) {
+  if (film.overview && !film.source_wikipedia) film.game_plot = film.overview
+  const localized = wikiData[String(film.id)]
+  if (!localized) continue
+  if (localized.title && !/[А-Яа-яЁё]/.test(film.title)) film.title = localized.title
+  if (localized.overview && !/[А-Яа-яЁё]/.test(String(film.overview || ''))) {
+    film.overview = localized.overview
+    if (localized.wikipedia) film.source_wikipedia = localized.wikipedia
+  }
+}
+const catalogById = new Map(localCatalog.map(film => [film.id, film]))
+const filmCredits = JSON.parse(readFileSync(new URL('../catalog-data/film-credits.json', import.meta.url), 'utf8')) as Record<string, { director: string; cast: string; photos?: Record<string, string> }>
+const additionalActors = JSON.parse(readFileSync(new URL('../catalog-data/wikidata-actors.json', import.meta.url), 'utf8')) as Record<string, string>
+const tmdbLocalizationPath = new URL('../catalog-data/tmdb-localization.json', import.meta.url)
+const tmdbLocalization = existsSync(tmdbLocalizationPath)
+  ? JSON.parse(readFileSync(tmdbLocalizationPath, 'utf8')) as Record<string, Partial<CatalogFilm>>
+  : {}
+for (const film of localCatalog) {
+  if (film.tmdb_type !== 'movie') continue
+  const currentMetadata = metadataById.get(Number(film.tmdb_id))
+  if (currentMetadata?.poster_path) film.poster_path = String(currentMetadata.poster_path)
+  const credits = filmCredits[String(film.tmdb_id)]
+  if (credits) {
+    film.director = credits.director
+    film.people_photos = JSON.stringify(credits.photos ?? {})
+    if (!film.cast) film.cast = credits.cast
+  }
+  if (!film.cast && additionalActors[String(film.tmdb_id)]) film.cast = additionalActors[String(film.tmdb_id)]
+}
+for (const film of localCatalog) {
+  const localized = tmdbLocalization[String(film.id)]
+  if (!localized) continue
+  if (localized.title && !/[А-Яа-яЁё]/.test(film.title)) film.title = String(localized.title)
+  if (localized.overview && !/[А-Яа-яЁё]/.test(String(film.overview || ''))) {
+    film.overview = localized.overview
+    film.source_wikipedia = ''
+    film.game_plot = localized.overview
+  }
+  if (!film.cast && localized.cast) film.cast = String(localized.cast)
+  if (!film.director && localized.director) film.director = localized.director
+  if (!film.people_photos && localized.people_photos) film.people_photos = localized.people_photos
+  if (!film.tmdb_id && localized.tmdb_id) film.tmdb_id = localized.tmdb_id
+}
+const localizedDetails: Record<number, { title: string; overview: string }> = {
+  11660: { title: 'Преследование', overview: 'Молодой писатель следит за незнакомцами на улицах Лондона и оказывается втянут в преступный мир.' },
+  9289: { title: 'Самый длинный день', overview: 'История высадки союзников в Нормандии 6 июня 1944 года, показанная с разных сторон.' },
+  43629: { title: 'Жук-скакун', overview: 'Мужчина пытается поймать насекомое в своей квартире.' },
+  423204: { title: 'Падение Ангела', overview: 'Агента секретной службы обвиняют в покушении на президента. Спасаясь от преследования, он пытается выяснить правду.' },
+}
+for (const film of localCatalog) {
+  const localized = localizedDetails[film.id]
+  if (localized) Object.assign(film, localized)
+  if (film.id === 43629) film.poster_url = 'https://m.media-amazon.com/images/M/MV5BNGYyMmIwNzYtMzU5Ni00NjkzLWI2ZTYtNzAzZTViNTUxMDI0XkEyXkFqcGc%40._V1_.jpg'
+}
+const hiveOnly = [423204].flatMap(id => {
+  const source = metadataById.get(id)
+  if (!source) return []
+  return [{ ...source, ...localizedDetails[id], id, kind: 'movie', tmdb_type: 'movie', tmdb_id: id,
+    cast: 'Gerard Butler|Morgan Freeman|Danny Huston|Jada Pinkett Smith', director: 'Ric Roman Waugh' } as CatalogFilm]
+})
+const catalogApi = createCatalogApi(localCatalog, collectionByFilm, hiveOnly)
+const lampacPlaybackApi = createLampacPlaybackApi([...hiveOnly, ...localCatalog])
 const voteRoomApi = createVoteRoomApi(localCatalog)
+const choiceRoomApi = createChoiceRoomApi(localCatalog)
+const friendsApi = createFriendsApi([...hiveOnly, ...localCatalog])
 
 const assetProxy: Record<string, ProxyOptions> = {
   '^/original-localized/json/': {
@@ -56,8 +149,13 @@ const assetProxy: Record<string, ProxyOptions> = {
       })
       proxy.on('proxyRes', (incoming, _request, response) => {
         const chunks: Buffer[] = []
+        const sendAsset = (status: number, body: string, headers?: Record<string, string>) => {
+          if (response.headersSent || response.writableEnded || response.destroyed) return
+          response.writeHead(status, headers)
+          response.end(body)
+        }
         incoming.on('data', chunk => chunks.push(Buffer.from(chunk)))
-        incoming.on('error', () => { response.writeHead(502); response.end('Asset response failed') })
+        incoming.once('error', () => sendAsset(502, 'Asset response failed'))
         incoming.on('end', () => {
           try {
             const films = JSON.parse(Buffer.concat(chunks).toString('utf8'))
@@ -65,11 +163,17 @@ const assetProxy: Record<string, ProxyOptions> = {
             for (const film of films) {
               const label = russianLabels[String(film.id)]
               if (label) { film.original_title = film.title; film.title = label.title }
+              if (localizedDetails[Number(film.id)]) Object.assign(film, localizedDetails[Number(film.id)])
+              if (Number(film.id) === 635910) film.overview = 'Во время плавания из Карпат в Лондон экипаж торгового судна сталкивается с опасным существом.'
+              const local = catalogById.get(Number(film.id))
+              if (local) {
+                if (/[А-Яа-яЁё]/.test(local.title)) film.title = local.title
+                if (/[А-Яа-яЁё]/.test(String(local.overview || ''))) film.overview = local.overview
+              }
             }
-            response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' })
-            response.end(JSON.stringify(films))
+            sendAsset(200, JSON.stringify(films), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' })
           } catch {
-            response.writeHead(502); response.end('Invalid film metadata')
+            sendAsset(502, 'Invalid film metadata')
           }
         })
       })
@@ -99,12 +203,16 @@ export default defineConfig(async context => {
       configureServer(server) {
         server.middlewares.use(catalogApi)
         server.middlewares.use(voteRoomApi)
-        server.middlewares.use(lampacPilotApi)
+        server.middlewares.use(choiceRoomApi)
+        server.middlewares.use(friendsApi)
+        server.middlewares.use(lampacPlaybackApi)
       },
       configurePreviewServer(server) {
         server.middlewares.use(catalogApi)
         server.middlewares.use(voteRoomApi)
-        server.middlewares.use(lampacPilotApi)
+        server.middlewares.use(choiceRoomApi)
+        server.middlewares.use(friendsApi)
+        server.middlewares.use(lampacPlaybackApi)
       },
     }, {
       name: 'local-webgl-index-compat',

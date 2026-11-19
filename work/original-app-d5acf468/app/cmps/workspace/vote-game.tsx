@@ -135,6 +135,7 @@ export function VoteGame({ practice, onPractice, onBack }: { practice: boolean; 
         {room.matched ? <>
           <div className='vote-result-actions'>
             <button className='workspace-primary' onClick={() => openFilm(film)}>Открыть карточку</button>
+            <button type='button' className='vote-leave' onClick={() => useWorkspace.getState().openInvite(film)}>Позвать друга</button>
             <button className='vote-leave' onClick={() => void send('restart')} disabled={pending || offline}>Новая игра</button>
           </div>
           <p role='status' className='vote-status'>Совпали! Фильм выбран.</p>

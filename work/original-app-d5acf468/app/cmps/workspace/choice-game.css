@@ -1,0 +1,55 @@
+.choice-game { display:grid; justify-items:start; align-content:start; gap:14px; width:100%; padding-bottom:32px }
+.choice-game h1 { font-size:clamp(28px,5vw,44px); line-height:1.05 }
+.choice-game h2 { font-size:19px; font-weight:650 }
+.choice-lobby,.choice-options,.choice-search { display:flex; align-items:end; flex-wrap:wrap; gap:8px }
+.choice-form,.choice-label { display:grid; gap:8px; justify-items:start }
+.choice-lobby form { display:flex; align-items:end; gap:8px }
+.choice-game :is(input,.choice-options button,.choice-search button,.choice-lobby form button,.workspace-muted-action) {
+  border:1px solid #c6aac34d; border-radius:8px; background:var(--workspace-panel,#201d29); padding:9px 12px;
+}
+.choice-game input { width:min(100%,260px) }
+.choice-game button:disabled { cursor:default; opacity:.55 }
+.choice-game button:not(:disabled) { cursor:pointer }
+.choice-game .choice-options button { display:inline-flex; align-items:center; gap:6px }
+.choice-game .choice-options button[aria-pressed='true'] { background:#e6c58e; color:#251d20; border-color:#f7dbaf }
+.choice-game .choice-options button:not(:disabled):hover { border-color:#e6c58e }
+.choice-game button:focus-visible { outline:2px solid #e6c58e; outline-offset:3px }
+.choice-room-code { pointer-events:auto; user-select:text }
+.choice-room-code strong { letter-spacing:.1em }
+.choice-chain { display:flex; gap:8px; flex-wrap:wrap; color:var(--workspace-muted,#c2c6d2) }
+.choice-chain li { border:1px solid #c6aac34d; border-radius:8px; padding:5px 8px }
+.choice-candidates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; width:100%; align-items:stretch }
+.choice-candidates[data-count='1'] { grid-template-columns:minmax(0,260px) }
+.choice-candidates[data-count='2'] { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.choice-candidates[data-count='3'] { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.choice-candidates[data-phase='showdown'] > button { opacity:1 }
+.choice-candidates > button,.choice-winner { display:grid; align-content:start; gap:6px; text-align:left; padding:10px; background:var(--workspace-panel,#201d29); border:1px solid #c6aac34d; border-radius:10px }
+.choice-candidates > button:not(:disabled):hover,.choice-winner:hover { border-color:#e6c58e }
+.choice-poster { display:grid; place-content:center; justify-items:center; gap:6px; aspect-ratio:2/3; width:100%; max-width:170px; justify-self:center; border-radius:6px; overflow:hidden; background:radial-gradient(ellipse at 25% 0%,#50517c,#211d2b 80%); color:#f3dfba }
+.choice-poster:has(img) { display:block }
+.choice-poster img { display:block; width:100%; height:100%; object-fit:cover }
+.choice-film { grid-template-rows:auto auto }
+.choice-film > span { font-size:12px; color:var(--workspace-muted,#c2c6d2) }
+.choice-film .choice-plot { font-size:13px; line-height:1.45 }
+.choice-winner { max-width:185px }
+.choice-secret { min-height:110px; line-height:1.55 }
+.choice-secret svg { color:#e6c58e }
+.choice-candidates > .choice-reel {
+  aspect-ratio:1.35; min-height:130px; justify-items:center; align-content:center;
+  background:radial-gradient(ellipse at 50% 10%,#464053,#242135 72%); color:#f8e7cd; text-align:center;
+}
+.choice-reel-disc {
+  width:clamp(42px,8vw,106px); aspect-ratio:1; border-radius:50%; border:2px solid #e4b779;
+  background:
+    radial-gradient(circle at 50% 50%,#342a39 0 6%,transparent 7%),
+    radial-gradient(circle at 50% 24%,#302537 0 11%,transparent 12%),
+    radial-gradient(circle at 74% 50%,#302537 0 11%,transparent 12%),
+    radial-gradient(circle at 50% 76%,#302537 0 11%,transparent 12%),
+    radial-gradient(circle at 26% 50%,#302537 0 11%,transparent 12%),
+    repeating-radial-gradient(circle,#dba967 0 2px,#ba8552 3px 4px);
+  box-shadow:0 7px 16px #120d16a0; transform:rotate(-18deg); transition:transform .22s ease;
+}
+.choice-reel:is(:hover,:focus-visible) .choice-reel-disc { transform:rotate(12deg) }
+@media(max-width:900px){.choice-candidates:not([data-count='1'],[data-count='2']){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:580px){.choice-candidates:not([data-count='1']){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.choice-reel-disc{transition:none}}

@@ -2,7 +2,6 @@ import { useShallowState } from '@/store'
 import { useState } from 'react'
 import { THEME } from '../../../consts'
 import { reload } from '../../../utils/misc'
-import { CoreSettingsWidget } from '../../common/core-settings/core-settings-widget'
 import { Modal } from '../../common/modal'
 import { SmallScreenWarning } from '../../common/small-screen-warning'
 import { useTheme } from '../../layout'
@@ -64,7 +63,6 @@ export const Settings = () => {
           <SmallScreenWarning />
           <ThemeCord light={theme === THEME.light || (theme === THEME.system && window.matchMedia('(prefers-color-scheme: light)').matches)}
             toggle={() => setTheme(document.documentElement.classList.contains('light') ? THEME.dark : THEME.light)} />
-          <CoreSettingsWidget onSubmit={() => window.location.reload()} />
           <div className='flex flex-row flex-wrap gap-6'>
             <div className='flex flex-row items-center gap-2'>
               <Switch

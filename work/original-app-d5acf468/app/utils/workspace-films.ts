@@ -3,7 +3,7 @@ import type { Collection, FilmEntry } from '@/store/library'
 import { genreNames } from './film-presentation'
 
 const normalize = (text: string) => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase().trim()
-export function filterCatalog(catalog: CatalogFilm[], query: string, kind: string, genre: string, actor = '') {
+export function filterCatalog(catalog: CatalogFilm[], query: string, kind: string, genre: string, actor = '', director = '') {
   const words = normalize(query).split(/\s+/).filter(Boolean)
   const actorName = normalize(actor)
   return catalog.filter(item => {
@@ -11,8 +11,9 @@ export function filterCatalog(catalog: CatalogFilm[], query: string, kind: strin
     const genres = String(item.genres || '').split(', ')
     if (genre && !genres.includes(genre)) return false
     if (actorName && !item.cast.split('|').some(name => normalize(name) === actorName)) return false
+    if (director && !String(item.director || '').split('|').some(name => normalize(name) === normalize(director))) return false
     if (!words.length) return true
-    const text = normalize([item.title, item.original_title, item.cast, item.release_year, ...genres.map(name => genreNames[name] || name)].join(' '))
+    const text = normalize([item.title, item.original_title, item.search_aliases, item.cast, item.release_year, ...genres.map(name => genreNames[name] || name)].join(' '))
     return words.every(word => text.includes(word))
   })
 }

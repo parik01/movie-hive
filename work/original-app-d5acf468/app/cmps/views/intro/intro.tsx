@@ -3,19 +3,32 @@ import { useShallowState } from '../../../store'
 import { isDefined } from '../../../utils/misc'
 import { cn } from '../../../utils/tw'
 import { VOROFORCE_MODE } from '../../../vf'
-import { OBSCURE_VISUAL_DEFECTS } from '../../../vf/consts'
-import { CoreSettingsWidget } from '../../common/core-settings/core-settings-widget'
-import { DeviceClassWidget } from '../../common/device-class/device-class-widget'
+import { CELL_LIMIT, DEVICE_CLASS, OBSCURE_VISUAL_DEFECTS, VOROFORCE_PRESET } from '../../../vf/consts'
+import { estimateDeviceClass } from '../../../vf/utils/device-class'
 import { FadeTransition } from '../../common/fade-transition'
-import { SmallScreenWarning } from '../../common/small-screen-warning'
 
 export const Intro = () => {
-  const { preset, hasDeviceClass } = useShallowState((state) => ({
+  const { deviceClass, setDeviceClass, setPreset, setCellLimit, cellLimit } = useShallowState(state => ({
+    deviceClass: state.deviceClass, setDeviceClass: state.setDeviceClass,
+    setPreset: state.setPreset, setCellLimit: state.setCellLimit, cellLimit: state.cellLimit,
+  }))
+  const { preset } = useShallowState((state) => ({
     preset: state.preset,
-    hasDeviceClass: isDefined(state.deviceClass),
   }))
 
   const [initialPreset] = useState(preset)
+  useEffect(() => {
+    let active = true
+    const initialize = async () => {
+      const device = deviceClass ?? await estimateDeviceClass().catch(() => DEVICE_CLASS.low)
+      if (!active) return
+      if (!isDefined(deviceClass)) setDeviceClass(device)
+      if (!preset) setPreset(device === DEVICE_CLASS.mobile ? VOROFORCE_PRESET.mobile : VOROFORCE_PRESET.minimal)
+      if (!isDefined(cellLimit)) setCellLimit(device === DEVICE_CLASS.mobile ? CELL_LIMIT.xxs : CELL_LIMIT.xs)
+    }
+    void initialize()
+    return () => { active = false }
+  }, [deviceClass, preset, cellLimit, setDeviceClass, setPreset, setCellLimit])
 
   const visible = useIntroVisible()
 
@@ -65,42 +78,11 @@ export const Intro = () => {
             },
           )}
         >
-          <FadeTransition
-            visible={!hasDeviceClass}
-            className='absolute inset-x-0 bottom-12 w-full duration-1000 max-md:hidden max-lg:landscape:bottom-6'
-            transitionOptions={{
-              timeout: 500,
-            }}
-          >
-            <DeviceClassWidget />
-            <MoviesDatasetLicenseInfo />
-          </FadeTransition>
-          <FadeTransition
-            visible={hasDeviceClass && !preset}
-            className='absolute inset-x-0 bottom-12 w-full duration-1000 max-lg:landscape:bottom-6'
-            transitionOptions={{
-              timeout: 500,
-            }}
-          >
-            <SmallScreenWarning />
-            <CoreSettingsWidget
-              submitLabel='Continue'
-              submitVisibility='always'
-            />
-            <MoviesDatasetLicenseInfo />
-          </FadeTransition>
         </div>
       </div>
     </FadeTransition>
   )
 }
-
-const MoviesDatasetLicenseInfo = () => (
-  <span className='inline-flex text-xxs text-zinc-600 leading-none dark:text-zinc-300'>
-    Contains information from Kaggle's "Full TMDB Movies Dataset" which is made
-    available under the ODC Attribution License.
-  </span>
-)
 
 const DEFAULT_REVEAL_SCREEN_DELAY = 1200
 const DEFAULT_PREVIEW_MODE_REVEAL_SCREEN_DELAY = 600

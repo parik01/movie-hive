@@ -1,9 +1,11 @@
 import type { FilmData, Film } from '../../../../vf/utils/films'
+import type { EpisodeProgress } from '../../../../store/library'
+import { fetchProviderEpisodes } from './episode-provider'
 
 export interface CatalogSummary extends FilmData { id: number; title: string }
 export interface CatalogFilm extends CatalogSummary { cast: string }
 export const CATALOG_PAGE_SIZE = 48
-export interface CatalogFilters { query: string; kind: string; genre: string; actor: string; pageNumber: number }
+export interface CatalogFilters { query: string; kind: string; genre: string; actor: string; director: string; pageNumber: number }
 export interface CatalogPage {
   items: CatalogSummary[]
   total: number
@@ -21,7 +23,7 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
 }
 export function loadCatalogPage(filters: CatalogFilters, signal: AbortSignal) {
   return catalogRequest<CatalogPage>('', {
-    q: filters.query, kind: filters.kind, genre: filters.genre, actor: filters.actor, page: String(filters.pageNumber),
+    q: filters.query, kind: filters.kind, genre: filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
   }, signal)
 }
 export function loadCatalogDetails(id: number, signal: AbortSignal) {
@@ -32,6 +34,12 @@ export function lookupCatalog(ids: string, signal: AbortSignal) {
 }
 export function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   return catalogRequest<CatalogSeries[]>('/series', { ids: ids.join(',') }, signal)
+}
+export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<EpisodeProgress[]> {
+  const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
+  if (response.status === 404) return fetchProviderEpisodes(id, imdbId, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
+  if (!response.ok) throw new Error('Episode data unavailable')
+  return await response.json() as EpisodeProgress[]
 }
 export function drawCatalogFilm(genre: string, references: number[], excluded: number[], signal: AbortSignal) {
   return catalogRequest<CatalogSummary | null>('/random', {

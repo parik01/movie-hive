@@ -67,6 +67,16 @@ const items = [
         </p>
         <br />
         <p>
+          Данные сериалов предоставлены <Link href='https://www.tvmaze.com/'>TVmaze</Link> по лицензии{' '}
+          <Link href='https://creativecommons.org/licenses/by-sa/4.0/'>CC BY-SA</Link>. Данные аниме получены из{' '}
+          <Link href='https://github.com/manami-project/anime-offline-database'>Anime Offline Database</Link> по лицензиям{' '}
+          <Link href='https://opendatacommons.org/licenses/odbl/1-0/'>ODbL</Link> и{' '}
+          <Link href='https://opendatacommons.org/licenses/dbcl/1-0/'>DbCL</Link>. Русские названия и описания аниме: <Link href='https://shikimori.one/'>Shikimori</Link>.
+          Русские названия: <Link href='https://www.wikidata.org/'>Wikidata</Link>. Описания из Википедии доступны по лицензии{' '}
+          <Link href='https://creativecommons.org/licenses/by-sa/4.0/'>CC BY-SA</Link>, авторы указаны в истории соответствующей статьи.
+        </p>
+        <br />
+        <p>
           Much of the shader code is heavily inspired by - and in some cases
           directly copied from - the work of talented creators on{' '}
           <Link href='https://shadertoy.com'>Shadertoy</Link>. Many of the

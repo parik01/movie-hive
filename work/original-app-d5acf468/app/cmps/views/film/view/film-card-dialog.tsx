@@ -13,6 +13,7 @@ import { loadCatalogDetails, loadSimilarFilm, type CatalogDetails, type CatalogF
 import './film-card.css'
 
 const ratingLabel = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+const personPhoto = (path: string) => path.startsWith('https://') ? path : `https://image.tmdb.org/t/p/w185${path}`
 
 export function FilmCardDialog() {
   const { activeFilm: hiveFilm, open: hiveOpen, close: closeHive } = useShallowState(state => ({
@@ -114,7 +115,7 @@ export function FilmCardDialog() {
     shown.current.add(item.id)
     setSelection(new Film(item))
   }
-  const openFilteredCatalog = (filter: Partial<Pick<CatalogFilters, 'genre' | 'actor'>>) => {
+  const openFilteredCatalog = (filter: Partial<Pick<CatalogFilters, 'genre' | 'actor' | 'director'>>) => {
     close()
     browseCatalog(filter)
   }
@@ -143,7 +144,7 @@ export function FilmCardDialog() {
             {relatedMessage && <p role='status' className='film-card-hint'>{relatedMessage}</p>}
           </aside>
           <div className='film-card-details'>
-            {film.kind === 'movie' && film.tmdbId === 157336 && <FilmCardPlayback />}
+            <FilmCardPlayback key={film.tmdbId} film={film} progress={entry.progress} />
             <div className='film-card-eyebrow'>{kindNames[film.kind].toLocaleUpperCase('ru')} <span>{film.year || '—'}</span></div>
             <Dialog.Title className='film-card-title'>{film.title}</Dialog.Title>
             <div className='film-card-meta'>
@@ -158,8 +159,9 @@ export function FilmCardDialog() {
               <button aria-pressed={!!entry.watched} onClick={() => updateEntry(film.tmdbId, { watched: !entry.watched })}><CheckCheck size={17} />Просмотрено</button>
               <button aria-pressed={!!entry.favorite} onClick={() => updateEntry(film.tmdbId, { favorite: !entry.favorite })}><Heart size={17} fill={entry.favorite ? 'currentColor' : 'none'} />Любимое</button>
               <button aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(value => !value)}><FolderPlus size={17} />В коллекцию{membershipCount > 0 && <span className='film-card-count'>{membershipCount}</span>}</button>
+              <button type='button' onClick={() => { close(); useWorkspace.getState().openInvite(film) }}>Позвать друга</button>
             </div>
-            {film.kind !== 'movie' && <EpisodeProgress key={film.tmdbId} progress={entry.progress}
+            {film.mediaType === 'tv' && <EpisodeProgress key={film.tmdbId} film={film} watched={entry.watched} progress={entry.progress}
               save={progress => updateEntry(film.tmdbId, { progress })} />}
             {collectionsOpen && <section className='film-card-collections' aria-label='Коллекции'>
               <h3>Мои коллекции</h3>
@@ -174,12 +176,20 @@ export function FilmCardDialog() {
             </section>}
             <Dialog.Description id='film-card-description' className='film-card-description'>
               {film.overview || 'Описание этого фильма пока недоступно.'}
+              {film.wikipediaSource && <> <a href={film.wikipediaSource} target='_blank' rel='noreferrer'>Википедия</a></>}
             </Dialog.Description>
-            <section className='film-card-cast' aria-label='Главные актёры'>
+            {film.director && <section className='film-card-cast' aria-label='Режиссёр'>
+              <h3>Режиссёр</h3>
+              <div className='film-card-actors'>{film.director.split('|').filter(Boolean).slice(0, 1).map(director => <button key={director} onClick={() => openFilteredCatalog({ director })}>
+                <span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(director)}{film.peoplePhotos[director] && <img src={personPhoto(film.peoplePhotos[director])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
+                <span className='film-card-actor-name'>{director}</span>
+              </button>)}</div>
+            </section>}
+            {film.kind !== 'anime' && film.kind !== 'cartoon' && <section className='film-card-cast' aria-label='Главные актёры'>
               <h3>В главных ролях</h3>
-              {cast.length ? <div className='film-card-actors'>{cast.map(actor => <button key={actor} onClick={() => openFilteredCatalog({ actor })}><span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(actor)}</span><span className='film-card-actor-name'>{actor}</span></button>)}</div>
+              {cast.length ? <div className='film-card-actors'>{cast.map(actor => <button key={actor} onClick={() => openFilteredCatalog({ actor })}><span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(actor)}{film.peoplePhotos[actor] && <img src={personPhoto(film.peoplePhotos[actor])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span><span className='film-card-actor-name'>{actor}</span></button>)}</div>
                 : <p className='film-card-muted'>{loading ? 'Загружаем актёров…' : 'Данные об актёрах пока недоступны.'}</p>}
-            </section>
+            </section>}
             <section className='film-card-personal'>
               <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
               <div className='film-card-rating-row'>
