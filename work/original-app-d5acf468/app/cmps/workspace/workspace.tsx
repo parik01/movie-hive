@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, CheckCheck, ChevronDown, Film as FilmIcon, Heart, Play, Plus, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react'
 import { useAccount } from '@/store/account-state'
 import { collectionColors, latestPlayback, resumablePlayback, selectShowcaseTicket, useLibrary, type Collection, type FilmEntry } from '@/store/library'
@@ -73,7 +73,7 @@ const diaryFilters: { id: LibraryFilter; label: string }[] = [
 const isDiaryFilter = (filter: LibraryFilter) => diaryFilters.some(item => item.id === filter)
 const pluralWorks = (count: number) => ({ one: 'произведение', few: 'произведения', many: 'произведений', other: 'произведения', zero: 'произведений', two: 'произведения' })[new Intl.PluralRules('ru').select(count)]
 
-function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
+const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
   const openFilm = useWorkspace(state => state.openFilm)
   const entry = useLibrary(state => state.films[data.id])
   const isCatalog = catalogIndex !== undefined
@@ -127,7 +127,7 @@ function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data
     {onRemove && <button type='button' className='profile-remove-collection-item' aria-label={`Убрать «${film.title}» из коллекции`}
       onClick={onRemove}><X size={14} aria-hidden='true' /> Убрать</button>}
   </article>
-}
+})
 
 function CatalogPagination({ page, total, onChange, prefetchNext }: { page: number; total: number; onChange: (page: number) => void; prefetchNext?: () => void }) {
   const last = Math.ceil(total / CATALOG_PAGE_SIZE)
@@ -205,7 +205,7 @@ export function Workspace() {
   const profileUserId = page === 'profile' && accountReady ? userId : null
   const profile = Boolean(profileUserId)
   const pageNeedsSignIn = (page === 'profile' || page === 'friends') && (!accountReady || !userId)
-  const showcaseTicket = selectShowcaseTicket(library)
+  const showcaseTicket = profile ? selectShowcaseTicket(library) : undefined
   const [catalog, setCatalog] = useState<CatalogPage>()
   const [catalogResultKey, setCatalogResultKey] = useState('')
   const [compactCatalog, setCompactCatalog] = useState(() => matchMedia('(max-width: 660px)').matches)
@@ -231,7 +231,7 @@ export function Workspace() {
   const contentRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const catalogCache = useRef(new Map<string, { result: CatalogPage; expiresAt: number }>())
-  const excludedKey = hideWatched ? Object.keys(library.films).filter(id => library.films[id].watched).join(',') : ''
+  const excludedKey = useMemo(() => hideWatched ? Object.keys(library.films).filter(id => library.films[id].watched).join(',') : '', [hideWatched, library.films])
   const catalogKey = catalogCacheKey(catalogFilters, excludedKey)
   const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey)
   const selectedGenres = useMemo(() => [...new Set([genre, ...(catalogFilters.genres ?? [])].filter(Boolean))], [genre, catalogFilters.genres])
@@ -324,7 +324,7 @@ export function Workspace() {
 
   const genres = useMemo(() => [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && (includeAdult || item !== 'Adult')), ...selectedGenres])]
     .sort((a, b) => (genreNames[a] || a).localeCompare(genreNames[b] || b, 'ru')), [catalog, selectedGenres, includeAdult])
-  const saved = useMemo(() => savedFilms(profileCatalog, library.films, library.collections), [profileCatalog, library.films, library.collections])
+  const saved = useMemo(() => profile ? savedFilms(profileCatalog, library.films, library.collections) : [], [profile, profileCatalog, library.films, library.collections])
   const selectedCollection = library.collections.find(collection => collection.id === collectionId)
   const [creatingTape, setCreatingTape] = useState(false)
   const [tapeColor, setTapeColor] = useState<Collection['color']>()
@@ -332,14 +332,14 @@ export function Workspace() {
   const showingCollections = page === 'profile' && profileSection === 'library' && libraryFilter === 'collections'
   const diaryFilter = isDiaryFilter(libraryFilter)
   const showingDiary = page === 'profile' && profileSection === 'library' && diaryFilter && libraryFilter !== 'favorite'
-  const byWatchDate = (a: CatalogSummary, b: CatalogSummary) => (library.films[b.id]?.watchedAt ?? 0) - (library.films[a.id]?.watchedAt ?? 0)
-  const watchedFilms = saved.filter(item => library.films[item.id]?.watched).sort(byWatchDate)
-  const latestWatched = watchedFilms.filter(item => library.films[item.id]?.watchedAt)
-  const recentFilms = (latestWatched.length ? latestWatched : watchedFilms).slice(0, 5)
-  const profileBackdrop = profile ? saved
+  const byWatchDate = useCallback((a: CatalogSummary, b: CatalogSummary) => (library.films[b.id]?.watchedAt ?? 0) - (library.films[a.id]?.watchedAt ?? 0), [library.films])
+  const watchedFilms = useMemo(() => saved.filter(item => library.films[item.id]?.watched).sort(byWatchDate), [saved, library.films, byWatchDate])
+  const latestWatched = useMemo(() => watchedFilms.filter(item => library.films[item.id]?.watchedAt), [watchedFilms, library.films])
+  const recentFilms = useMemo(() => (latestWatched.length ? latestWatched : watchedFilms).slice(0, 5), [latestWatched, watchedFilms])
+  const profileBackdrop = useMemo(() => profile ? saved
     .filter(item => library.films[item.id]?.favorite || library.films[item.id]?.rating === 5)
-    .sort(byWatchDate).map(item => new Film(item).backdrop).find(Boolean) : undefined
-  const continueFilms = profile ? saved.flatMap(item => {
+    .sort(byWatchDate).map(item => new Film(item).backdrop).find(Boolean) : undefined, [profile, saved, library.films, byWatchDate])
+  const continueFilms = useMemo(() => profile ? saved.flatMap(item => {
     const entry = library.films[item.id]
     if (entry?.resumeHidden) return []
     const playback = resumablePlayback(entry)
@@ -353,30 +353,34 @@ export function Workspace() {
     const duration = playback?.[1].duration ?? 0
     const percent = duration > 0 ? Math.min(100, Math.max(0, seconds / duration * 100)) : undefined
     return [{ item, label, percent, updatedAt: playback?.[1].updatedAt ?? entry?.progressUpdatedAt ?? 0 }]
-  }).sort((a, b) => b.updatedAt - a.updatedAt) : []
-  const profileFilms = saved.filter(item => {
-    const entry = library.films[item.id]
-    if (libraryFilter === 'diary') return !!(entry?.watched || entry?.review?.trim() || entry?.rating)
-    if (libraryFilter === 'collections') return !!selectedCollection?.films.includes(item.id)
-    if (libraryFilter === 'rated') return !!entry?.rating
-    if (libraryFilter === 'reviews') return !!entry?.review
-    return !!entry?.[libraryFilter]
-  }).filter(item => {
-    if (showingCollections) return true
-    const film = new Film(item)
+  }).sort((a, b) => b.updatedAt - a.updatedAt) : [], [profile, saved, library.films])
+  const profileFilms = useMemo(() => {
+    if (!profile) return []
     const term = profileQuery.trim().toLocaleLowerCase('ru')
-    return (profileKind === 'all' || film.kind === profileKind) &&
-      (!term || `${film.title} ${film.originalTitle ?? ''} ${film.year || ''}`.toLocaleLowerCase('ru').includes(term))
-  })
-  if (!showingCollections && profileSort === 'rating') profileFilms.sort((a, b) =>
-    (library.films[b.id]?.rating ?? 0) - (library.films[a.id]?.rating ?? 0) || byWatchDate(a, b) || a.title.localeCompare(b.title, 'ru'))
-  else if (!showingCollections && profileSort === 'title') profileFilms.sort((a, b) => a.title.localeCompare(b.title, 'ru'))
-  else if (diaryFilter || !showingCollections && profileSort === 'date') profileFilms.sort(byWatchDate)
+    const films = saved.filter(item => {
+      const entry = library.films[item.id]
+      if (libraryFilter === 'diary') return !!(entry?.watched || entry?.review?.trim() || entry?.rating)
+      if (libraryFilter === 'collections') return !!selectedCollection?.films.includes(item.id)
+      if (libraryFilter === 'rated') return !!entry?.rating
+      if (libraryFilter === 'reviews') return !!entry?.review
+      return !!entry?.[libraryFilter]
+    }).filter(item => {
+      if (showingCollections) return true
+      const film = new Film(item)
+      return (profileKind === 'all' || film.kind === profileKind) &&
+        (!term || `${film.title} ${film.originalTitle ?? ''} ${film.year || ''}`.toLocaleLowerCase('ru').includes(term))
+    })
+    if (!showingCollections && profileSort === 'rating') films.sort((a, b) =>
+      (library.films[b.id]?.rating ?? 0) - (library.films[a.id]?.rating ?? 0) || byWatchDate(a, b) || a.title.localeCompare(b.title, 'ru'))
+    else if (!showingCollections && profileSort === 'title') films.sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+    else if (diaryFilter || !showingCollections && profileSort === 'date') films.sort(byWatchDate)
+    return films
+  }, [profile, saved, library.films, libraryFilter, selectedCollection, showingCollections, profileQuery, profileKind, profileSort, diaryFilter, byWatchDate])
   const effectiveProfilePage = Math.min(profilePage, Math.max(1, Math.ceil(profileFilms.length / CATALOG_PAGE_SIZE)))
   const profileStart = (effectiveProfilePage - 1) * CATALOG_PAGE_SIZE
-  const profileItems = profileFilms.slice(profileStart, profileStart + CATALOG_PAGE_SIZE)
-  const profileIds = [...new Set((profile ? saved : [])
-    .filter(item => !library.films[item.id]?.details).map(item => item.id))].join(',')
+  const profileItems = useMemo(() => profileFilms.slice(profileStart, profileStart + CATALOG_PAGE_SIZE), [profileFilms, profileStart])
+  const profileIds = useMemo(() => [...new Set((profile ? saved : [])
+    .filter(item => !library.films[item.id]?.details).map(item => item.id))].join(','), [profile, saved, library.films])
   useEffect(() => {
     if (!profile || !profileIds) return
     const request = new AbortController()
