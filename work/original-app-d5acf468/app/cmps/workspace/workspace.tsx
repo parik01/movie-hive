@@ -87,17 +87,24 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
   const posterSizes = `${eagerPoster ? '' : 'auto, '}(max-width: 363px) calc(100vw - 56px), (max-width: 526px) calc((100vw - 74px) / 2), 185px`
   const prefetch = useRef<number>(undefined)
   const clearPrefetch = () => window.clearTimeout(prefetch.current)
+  const warmFilm = () => {
+    void import('../views/film/view/film-card-dialog').catch(() => {})
+    void loadCatalogDetails(data.id, AbortSignal.timeout(7000)).catch(() => {})
+  }
   const prefetchDetails = () => {
     if (!isCatalog) return
     clearPrefetch()
-    prefetch.current = window.setTimeout(() => {
-      void import('../views/film/view/film-card-dialog').catch(() => {})
-      void loadCatalogDetails(data.id, AbortSignal.timeout(7000)).catch(() => {})
-    }, 180)
+    prefetch.current = window.setTimeout(warmFilm, 180)
+  }
+  const openTile = () => {
+    clearPrefetch()
+    // Start metadata and the dialog chunk together, including on touch devices.
+    warmFilm()
+    openFilm(film)
   }
   useEffect(() => () => window.clearTimeout(prefetch.current), [])
   return <article className='workspace-film-tile'>
-    <button onClick={() => openFilm(film)} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
+    <button onClick={openTile} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
       onPointerEnter={event => { if (event.pointerType === 'mouse') prefetchDetails() }} onPointerLeave={clearPrefetch}
       onFocus={prefetchDetails} onBlur={clearPrefetch}>
       <div className='workspace-tile-poster'>
