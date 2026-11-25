@@ -69,4 +69,14 @@ describe('film details request sharing', () => {
     expect(await loadCatalogDetails(81004)).toEqual(fixture(81004))
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it('does not cache a missing film', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ film: null, related: [] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify(fixture(81005))))
+    vi.stubGlobal('fetch', fetchMock)
+    expect((await loadCatalogDetails(81005)).film).toBeNull()
+    expect(await loadCatalogDetails(81005)).toEqual(fixture(81005))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
 })
