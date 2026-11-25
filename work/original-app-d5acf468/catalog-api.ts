@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
-import { alternateCatalogQuery, filterCatalog } from './app/utils/workspace-films'
+import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
 import { fetchProviderEpisodes, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
 
 const universes = [
@@ -211,6 +211,12 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     }
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
+  const searchCatalog = createCatalogFilter(catalog)
+  // Cache full public result order, not individual pages. Personal POSTs never
+  // enter this cache. Bound both memory and the lifetime of ranked selections.
+  const selectionCache = new Map<string, { results: CatalogFilm[]; correctedQuery: string; expires: number }>()
+  const selectionCacheLimit = 24
+  const selectionCacheTtl = 60_000
   const genres = [...new Set(catalog.flatMap(film => String(film.genres || '').split(', ').filter(Boolean)))]
   const movies = catalog.filter(film => film.tmdb_type === 'movie' || film.kind === 'movie')
   const movieGenres = [...new Set(movies.flatMap(film => String(film.genres || '').split(', ').filter(Boolean)))]
@@ -283,25 +289,49 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const includeAdult = param('adult') === '1'
           const query = param('q')
           const moreGenres = url.searchParams.getAll('genres').slice(0, 3).map(value => value.slice(0, 120))
-          const find = (text: string) => filterCatalog(catalog, text, param('kind') || 'all', param('genre'), param('actor'), param('director'), moreGenres)
+          const kind = param('kind') || 'all'
+          const genre = param('genre')
+          const actor = param('actor')
+          const director = param('director')
+          const sort = param('sort') || 'default'
+          const seed = Number(param('seed')) >>> 0
+          const cacheKey = request.method === 'GET'
+            ? JSON.stringify([query, kind, genre, actor, director, moreGenres, decade, minRating, beforeYear, maxRuntime, includeAdult, sort, seed,
+              sort === 'default' && !query.trim() ? new Date().toISOString().slice(0, 10) : ''])
+            : undefined
+          const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
+          const find = (text: string) => searchCatalog(text, kind, genre, actor, director, moreGenres)
             .filter(item => !excluded.has(item.id) &&
               (includeAdult || !adultTitle(item)) &&
               (!decade || Math.floor(Number(item.release_year) / 10) * 10 === decade) &&
               (!beforeYear || Number(item.release_year) > 0 && Number(item.release_year) < beforeYear) &&
               (!maxRuntime || Number(item.runtime) > 0 && Number(item.runtime) <= maxRuntime) &&
               (!minRating || Number(item.vote_average) >= minRating))
-          let results = find(query)
-          const alternative = !results.length && query ? alternateCatalogQuery(query) : ''
-          if (alternative) results = find(alternative)
-          const sort = param('sort') || 'default'
-          if (sort === 'rating') results.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))
-          if (sort === 'default' && !query.trim()) results = rankDiscovery(results)
-          if (sort === 'newest' || sort === 'default' && query.trim()) results.sort(compareNewest)
-          if (sort === 'oldest') results.sort((a, b) => (Number(a.release_year) || Infinity) - (Number(b.release_year) || Infinity))
-          if (sort === 'popular') results.sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0))
-          if (sort === 'shuffle') {
-            const seed = Number(param('seed')) >>> 0
-            results.sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed) || a.id - b.id)
+          let results: CatalogFilm[]
+          let alternative: string
+          if (cached && cached.expires > Date.now()) {
+            results = cached.results
+            alternative = cached.correctedQuery
+            // Refresh LRU order, but do not extend the original TTL.
+            selectionCache.delete(cacheKey!)
+            selectionCache.set(cacheKey!, cached)
+          } else {
+            results = find(query)
+            alternative = !results.length && query ? alternateCatalogQuery(query) : ''
+            if (alternative) results = find(alternative)
+            if (sort === 'rating') results.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))
+            if (sort === 'default' && !query.trim()) results = rankDiscovery(results)
+            if (sort === 'newest' || sort === 'default' && query.trim()) results.sort(compareNewest)
+            if (sort === 'oldest') results.sort((a, b) => (Number(a.release_year) || Infinity) - (Number(b.release_year) || Infinity))
+            if (sort === 'popular') results.sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0))
+            if (sort === 'shuffle') {
+              results.sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed) || a.id - b.id)
+            }
+            if (cacheKey !== undefined) {
+              selectionCache.delete(cacheKey)
+              selectionCache.set(cacheKey, { results, correctedQuery: alternative, expires: Date.now() + selectionCacheTtl })
+              if (selectionCache.size > selectionCacheLimit) selectionCache.delete(selectionCache.keys().next().value!)
+            }
           }
           const lastPage = Math.max(1, Math.ceil(results.length / CATALOG_PAGE_SIZE))
           const page = Math.min(lastPage, Math.max(1, Math.floor(Number(param('page')) || 1)))
