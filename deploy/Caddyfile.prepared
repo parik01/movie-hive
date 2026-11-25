@@ -1,0 +1,68 @@
+clipport.48-102-181-54.sslip.io {
+    bind 127.0.0.1
+	reverse_proxy 127.0.0.1:8388
+}
+
+
+# Money Room: dedicated host; existing sites preserved.
+money-room.duckdns.org {
+    bind 127.0.0.1
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+    reverse_proxy 127.0.0.1:3031
+}
+
+48-102-181-54.sslip.io {
+    bind 127.0.0.1
+
+    reverse_proxy 127.0.0.1:4191 {
+        header_up Host 127.0.0.1:4191
+    }
+}
+
+serprosto.duckdns.org {
+    bind 127.0.0.1
+    root * /var/www/serprosto
+    file_server
+}
+
+lampac.48-102-181-54.sslip.io {
+    bind 127.0.0.1
+
+    handle_path /movie-hive-api/* {
+        rewrite * /api{uri}
+        reverse_proxy 127.0.0.1:4189 {
+            header_up Host 127.0.0.1:4189
+        }
+    }
+    handle_path /movie-hive-assets/* {
+        rewrite * /original-assets{uri}
+        reverse_proxy 127.0.0.1:4189 {
+            header_up Host 127.0.0.1:4189
+        }
+    }
+    handle_path /movie-hive-localized/* {
+        rewrite * /original-localized{uri}
+        reverse_proxy 127.0.0.1:4189 {
+            header_up Host 127.0.0.1:4189
+        }
+    }
+
+    @lampa {
+        path /online.js /online/js/* /lite/* /externalids /lifeevents
+    }
+
+    handle @lampa {
+        reverse_proxy 127.0.0.1:9118 {
+            header_up xscheme https
+        }
+    }
+
+    handle {
+        respond "Forbidden" 403
+    }
+}

@@ -2,29 +2,31 @@
 .workspace-together :is(button,input,.workspace-search){pointer-events:auto}
 .together-intro{margin-bottom:30px}
 .together-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:22px}
-.together-card{display:block;width:100%;text-align:left;cursor:pointer;border-radius:14px}
-.together-card:focus-visible{outline:2px solid #e6c58e;outline-offset:5px}
+.together-card{display:block;width:100%;text-align:left;cursor:pointer;border-radius:var(--cinema-radius-panel)}
+.together-card:focus-visible{outline:2px solid var(--cinema-accent);outline-offset:5px}
 .together-card-art{
-  --card-left:#3f9ced;--card-right:#ed5067;--card-left-shadow:#16274a;--card-right-shadow:#461828;
+  --card-left:#527d91;--card-right:#a85f59;
+  --card-left-shadow:color-mix(in srgb,var(--card-left) 32%,#211913);
+  --card-right-shadow:color-mix(in srgb,var(--card-right) 32%,#211913);
   position:relative;display:grid;place-content:center;isolation:isolate;aspect-ratio:16/10;overflow:hidden;
-  border:1px solid #8c8ca454;border-radius:14px;
-  background:radial-gradient(ellipse at 27% 25%,#20334f,transparent 58%),radial-gradient(ellipse at 85% 80%,#552135,transparent 60%),#171b2a;
-}
-.together-card-art[data-game]{
-  --card-left-shadow:color-mix(in srgb,var(--card-left) 30%,#141724);
-  --card-right-shadow:color-mix(in srgb,var(--card-right) 30%,#211421);
+  border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);
   background:radial-gradient(ellipse at 27% 25%,var(--card-left-shadow),transparent 62%),
-    radial-gradient(ellipse at 85% 80%,var(--card-right-shadow),transparent 64%),#171b2a;
+    radial-gradient(ellipse at 85% 80%,var(--card-right-shadow),transparent 64%),#211913;
 }
-.together-card-art[data-game='elimination']{--card-left:#756ee0;--card-right:#ed6665}
-.together-card-art[data-game='evening']{--card-left:#5574e8;--card-right:#d89542}
-.together-card-art[data-game='veto']{--card-left:#d95d70;--card-right:#379e80}
-.together-card-art[data-game='blind']{--card-left:#8e67d5;--card-right:#4797a5}
-.together-card-art[data-game='chain']{--card-left:#379e80;--card-right:#507bdf}
-.together-card-art[data-game='envelopes']{--card-left:#cc8c46;--card-right:#ca6076}
+.together-card-art[data-game='elimination']{--card-left:#786f9b;--card-right:#af6857}
+.together-card-art[data-game='evening']{--card-left:#58768e;--card-right:#b58249}
+.together-card-art[data-game='veto']{--card-left:#a45f64;--card-right:#58836e}
+.together-card-art[data-game='blind']{--card-left:#816f97;--card-right:#54838a}
+.together-card-art[data-game='chain']{--card-left:#5d8168;--card-right:#57738f}
+.together-card-art[data-game='envelopes']{--card-left:#b08151;--card-right:#a15f70}
+.together-card-art[data-game='vote']{--card-left:#688465;--card-right:#ad6353}
+.together-card-art[data-game='tournament']{--card-left:#b18b57;--card-right:#8a7298}
+.together-card-art[data-game='shelves']{--card-left:#63828d;--card-right:#9c707c}
+.together-card-format{display:block;margin:10px 0 0;color:var(--workspace-muted,#aeb5c5);font-size:11px;text-align:center}
+.together-card-format + .together-card-caption{padding-top:4px}
 .together-card-plate{
   position:absolute;top:50%;left:50%;display:grid;place-items:center;width:25%;aspect-ratio:4/5;
-  border:1px solid #ffffff48;border-radius:10px;color:#fff;box-shadow:0 10px 26px #04050b78;
+  border:1px solid #efd3a34d;border-radius:var(--cinema-radius);color:#fff5e5;box-shadow:0 10px 26px #160d0878;
   transition:transform .22s ease-out;
 }
 .together-card-left{background:linear-gradient(155deg,var(--card-left),var(--card-left-shadow));transform:translate(-88%,-52%) rotate(-13deg)}

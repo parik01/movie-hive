@@ -20,7 +20,7 @@ const Link = ({ children, href }: PropsWithChildren<{ href: string }>) => (
     href={href}
     target='_blank'
     rel='noreferrer noopener noreferer'
-    className='font-bold underline underline-offset-2'
+    className='font-bold hover:text-primary focus-visible:outline-2'
   >
     {children}
   </a>
@@ -35,32 +35,29 @@ const ToggleVoroforceDevMode = () => {
       size='sm'
       className='mx-1 cursor-pointer'
     >
-      Toggle
+      Показать или скрыть
     </Button>
   )
 }
 
 const items = [
   {
-    title: 'Copyright Disclaimer',
+    title: 'Источники и права',
     content: (
       <>
         <p>
-          <b>This is a non-commercial project</b>. The content is intended
-          solely for educational and informational purposes. All rights to the
-          materials used remain with their respective owners. I do not claim
-          ownership of any third-party content. If you are the rightful owner of
-          any material featured here and have concerns about its use, please{' '}
-          <Link href={`mailto:${config.contactEmail}`}>contact</Link> me - I
-          will address the issue promptly.
+          <b>Это некоммерческий проект.</b> Материалы используются в информационных
+          и образовательных целях. Права на них принадлежат правообладателям.
+          По вопросам использования материалов можно{' '}
+          <Link href={`mailto:${config.contactEmail}`}>связаться с автором</Link>.
         </p>
         <br />
         <p>
-          The dataset is made available under the{' '}
+          Данные фильмов доступны по лицензии{' '}
           <Link href='http://opendatacommons.org/licenses/by/1.0/'>
             Open Data Commons Attribution License
           </Link>{' '}
-          and is sourced from{' '}
+          и взяты из набора{' '}
           <Link href='https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies/data'>
             Kaggle's TMDB Movies Dataset
           </Link>
@@ -77,55 +74,58 @@ const items = [
         </p>
         <br />
         <p>
-          Much of the shader code is heavily inspired by - and in some cases
-          directly copied from - the work of talented creators on{' '}
-          <Link href='https://shadertoy.com'>Shadertoy</Link>. Many of the
-          underlying algorithms they use are themselves adapted from other
-          sources.
+          В шейдерах использованы и адаптированы работы авторов{' '}
+          <Link href='https://shadertoy.com'>Shadertoy</Link>.
+          Некоторые алгоритмы сами основаны на других работах.
         </p>
       </>
     ),
   },
   {
-    title: 'About',
+    title: 'О проекте',
     content: (
       <>
         <p>
-          The silver screen's heyday is arguably behind us. Luckily, we have
-          over a hundred years of cinema to fall back on.
+          В Улье можно исследовать кино по интерактивной карте постеров.
         </p>
         <br />
         <p>
-          This gallery features a collection of the 50,000 most <i>popular*</i>{' '}
-          movies according to <Link href={config.tmdbUrl}>TMDB</Link>, with data
-          current as of early 2025. The movies are sorted by popularity in
-          descending order, starting from the center of the grid and moving
-          outward.
+          Исходная карта использует снимок популярных фильмов{' '}
+          <Link href={config.tmdbUrl}>TMDB</Link> на начало 2025 года.
+          Порядок идёт от центра к краям по убыванию популярности.
+        </p>
+        <p>
+          <Link href='https://www.themoviedb.org/'>
+            <img
+              alt='TMDB'
+              width={82}
+              src='https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg'
+            />
+          </Link>
+          This product uses the TMDB API but is not endorsed or certified by TMDB.
         </p>
         <br />
         <p>
           <small>
-            <i>*Not to be confused with the highest rated movies</i>
+            <i>Популярность и зрительская оценка — разные показатели.</i>
           </small>
         </p>
       </>
     ),
   },
   {
-    title: 'Controls',
+    title: 'Управление',
     content: <Hotkeys />,
     className: 'hidden mouse:block',
   },
   {
-    title: 'Technical TL;DR',
+    title: 'Как устроен Улей',
     content: (
       <>
         <p>
-          This is an experimental gallery designed to visualize tens of
-          thousands of images as a Voronoi diagram. The Voronoi seeds are
-          generated using a custom grid-constrained force graph layout. The
-          simulation layer runs in JavaScript with multithreading support, while
-          the visualization layer uses WebGL2.
+          Постеры образуют диаграмму Вороного. Положение центров ячеек рассчитывает
+          силовая симуляция с ограничениями сетки. Расчёты выполняются в Web Workers,
+          а WebGL2 рисует результат.
         </p>
         <br />
         <Button variant='default' asChild>
@@ -134,109 +134,89 @@ const items = [
             target='_blank'
             rel='noreferrer noopener noreferer'
           >
-            <GithubIcon /> Source code
+            <GithubIcon /> Исходный код
           </a>
         </Button>
       </>
     ),
   },
   {
-    title: 'Voronoi',
+    title: 'Диаграмма Вороного',
     content: (
       <>
         <p>
           <Link href='https://en.wikipedia.org/wiki/Voronoi_diagram'>
-            Voronoi diagrams
+            Диаграммы Вороного
           </Link>{' '}
-          are fascinating. Once you're aware of them, you'll start noticing them
-          everywhere - from{' '}
+          встречаются и в{' '}
           <Link href='https://www.google.com/search?q=examples+of+voronoi+patterns+in+nature'>
-            nature
+            природе
           </Link>{' '}
-          to art and architecture. While they’re aesthetically pleasing, they
-          haven’t traditionally had a strong use case in user interfaces. This
-          is an attempt to give them one - though admittedly, a similar effect
-          could be achieved by simply distorting a grid.
+          и в архитектуре. Здесь они помогают собрать постеры в интерактивное поле.
         </p>
         <br />
         <p>
-          It’s worth noting that this is not a typical Voronoi diagram. The
-          seeds are loosely constrained to a grid, which makes the resulting
-          cells fairly uniform. The distance metric is biased 1.5x along the
-          y-axis. Depending on the view mode, there are also cell weights and
-          various distortion effects.
+          Центры привязаны к сетке, поэтому размеры ячеек близки. При вычислении
+          расстояния вертикальная составляющая увеличивается в 1,5 раза.
+          В отдельных режимах применяются веса ячеек и искажения.
         </p>
         <br />
         <p className='hidden md:inline-block'>
-          You can <ToggleVoroforceDevMode /> to see the Voronoi cell seeds but
-          depending on the level of distortion these may not be representative
-          of the actual Voronoi diagram.
+          <ToggleVoroforceDevMode /> центры ячеек. При сильных искажениях центры
+          могут визуально расходиться с итоговой геометрией.
         </p>
       </>
     ),
   },
   {
-    title: 'Force-directed graph layout',
+    title: 'Силовая раскладка',
     content: (
       <>
         <p>
-          The force simulation runs on the CPU in a JavaScript web worker. It's
-          heavily inspired by{' '}
-          <Link href='https://github.com/d3/d3-force'>D3-force</Link> and its
-          use of velocity Verlet integration.
+          Силовая симуляция выполняется на процессоре в Web Worker.
+          В её основе подход{' '}
+          <Link href='https://github.com/d3/d3-force'>D3-force</Link> с интегрированием Верле.
         </p>
         <br />
         <p>
-          The simulation could potentially be implemented on the GPU with WebGL
-          - though WebGPU would be a better fit once it gains broader adoption.
+          Расчёт на видеокарте можно было бы реализовать средствами WebGL или WebGPU.
         </p>
         <br />
         <p>
-          Alternatively, potential performance gains could be achieved by
-          simulating only a subset of the cells and interpolating the rest.{' '}
+          Другой способ ускорения — рассчитывать часть ячеек и интерполировать остальные.
         </p>
       </>
     ),
   },
   {
-    title: 'Shaders',
+    title: 'Шейдеры',
     content: (
       <>
         <p>
-          Many of the shader algorithms draw heavy inspiration from - if not
-          directly reinterpret - the work of several brilliant creators on{' '}
+          Алгоритмы шейдеров опираются на работы авторов{' '}
           <Link href='https://shadertoy.com'>Shadertoy</Link>.
         </p>
         <br />
         <p>
-          The{' '}
-          <Link href='https://en.wikipedia.org/wiki/Jump_flooding_algorithm'>
-            Jump Flooding algorithm
-          </Link>
-          is not employed. Instead, the Voronoi diagram is generated in a single
-          pass through a two-pronged approach: comparing distances with
-          immediate grid neighbors and with additional neighbors located within
-          a small pixel-radius search area. Although cell propagation is
-          relatively slow, this can be reasonably masked using simulation speed
-          limits and other visual tricks.
+          За один проход шейдер сравнивает расстояния до ближайших соседей по
+          сетке и до соседей в небольшом радиусе. Ограничение скорости движения
+          ячеек сглаживает задержку обновления.
         </p>
       </>
     ),
   },
   {
-    title: 'Visualizing large image datasets',
+    title: 'Как загружаются постеры',
     content: (
       <>
         <p>
-          The film posters are packed into image montages, also known as texture
-          atlases. These montages are served on demand as compressed textures,
-          with multiple quality levels available. The lowest quality level
-          delivers images as small as 4×6 pixels.
+          Постеры собраны в сжатые текстурные атласы. Они загружаются по мере
+          необходимости на нескольких уровнях качества. На самом низком уровне
+          размер одного постера составляет 4×6 пикселей.
         </p>
         <br />
         <p className='pb-6'>
-          If you're just interested in visualizing large amounts of images but
-          find this project a bit silly, check out the (unrelated) project{' '}
+          Другой пример визуализации больших наборов изображений — проект{' '}
           <Link href='https://github.com/pleonard212/pix-plot'>pix-plot</Link>.
         </p>
       </>
@@ -263,7 +243,7 @@ export const About = () => {
       footer={
         <div className='flex w-full flex-row justify-between gap-3 bg-gradient-to-b from-0% from-transparent via-60% via-background to-100% to-background p-6 pt-24 md:gap-6'>
           <Button variant='outline' onClick={() => setOpen(false)}>
-            Close
+            Закрыть
           </Button>
         </div>
       }

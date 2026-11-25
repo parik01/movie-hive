@@ -1,13 +1,28 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { Readable } from 'node:stream'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
+import { isRejectedRelease, isRussianDub } from './app/utils/playback-audio'
 
 const lampac = new URL(process.env.MOVIE_HIVE_LAMPAC_ORIGIN ?? 'http://127.0.0.1:19118').origin
 const legacyPath = '/api/playback/interstellar'
 const playbackPath = '/api/playback'
+const streamPath = '/api/playback-stream'
+const streamSecret = process.env.MOVIE_HIVE_STREAM_SECRET
+const moanaRemakeId = 1108427
 
-type Stream = { method?: string; url?: string; title?: string; quality?: Record<string, string>; s?: number | string; e?: number | string }
-type PlaybackResult = { type?: string; data?: Stream[] }
-const movieProviders = ['kinogo', 'lordfilm', 'vkmovie'] as const
+type Stream = { method?: string; url?: string; title?: string; translate?: string | number; year?: number | string; quality?: Record<string, string>; s?: number | string; e?: number | string }
+type PlaybackResult = Stream & { type?: string; data?: Stream[] }
+const movieProviders = ['veoveo', 'kinogo', 'lordfilm'] as const
+const animeProviders = ['aniliberty', 'kodik', ...movieProviders] as const
+const animeMovieProviders = ['kodik', ...movieProviders] as const
+const animeTitleAliases: Record<number, string[]> = {
+  [-2057555]: ['Gekijouban Chainsaw Man: Reze Hen'],
+  [-2037991]: ['JoJo no Kimyou na Bouken: Ougon no Kaze'],
+}
+const providerLabels: Record<string, string> = {
+  veoveo: 'VeoVeo', kinogo: 'Kinogo', lordfilm: 'LordFilm', aniliberty: 'AniLiberty', kodik: 'Kodik',
+}
 
 function trustedStream(value: unknown) {
   if (typeof value !== 'string' || !URL.canParse(value)) return
@@ -15,13 +30,56 @@ function trustedStream(value: unknown) {
   if (url.origin === lampac && !url.username && !url.password && url.pathname.startsWith('/proxy/')) return url.href
 }
 
-function listSources(item: Stream) {
+function publicStream(value: string) {
+  if (!streamSecret) return value
+  const payload = Buffer.from(JSON.stringify({ url: value, expires: Date.now() + 12 * 60 * 60 * 1000 })).toString('base64url')
+  const signature = createHmac('sha256', streamSecret).update(payload).digest('base64url')
+  return `${streamPath}?token=${payload}.${signature}`
+}
+
+function verifyStream(token: string | null) {
+  if (!streamSecret || !token || token.length > 8192) return
+  const [payload, signature, extra] = token.split('.')
+  if (!payload || !signature || extra) return
+  const expected = createHmac('sha256', streamSecret).update(payload).digest()
+  const actual = Buffer.from(signature, 'base64url')
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { url?: string; expires?: number }
+    if (!data.expires || data.expires < Date.now()) return
+    return trustedStream(data.url)
+  } catch { return }
+}
+
+async function resolveVeoVeoStream(item: Stream, signal: AbortSignal) {
+  const url = localProviderUrl(item.url, '/lite/veoveo/parsed.m3u8')
+  if (!url) return item
+  const response = await fetch(url, { redirect: 'manual', signal })
+  await response.body?.cancel()
+  const location = response.headers.get('location')
+  if (response.status !== 302 || !location || !URL.canParse(location)) return null
+  const target = new URL(location)
+  if (!target.pathname.startsWith('/content-router/')) return null
+  return { ...item, url: target.href }
+}
+
+function listSources(item: Stream, provider: string) {
+  function playbackUrl(value: unknown) {
+    const local = trustedStream(value)
+    if (local) return publicStream(local)
+    if (typeof value !== 'string' || !URL.canParse(value)) return
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.port || url.username || url.password || !url.pathname.endsWith('.m3u8')) return
+    if (provider === 'veoveo' && url.hostname === 'api.rstprgapipt.com') return url.href
+    if (provider === 'aniliberty' && url.hostname === 'cache.libria.fun') return url.href
+    if (provider === 'kodik' && /^p\d+\.solodcdn\.com$/.test(url.hostname)) return url.href
+  }
   const qualities = Object.entries(item.quality ?? {}).flatMap(([label, value]) => {
-    const url = trustedStream(value)
+    const url = playbackUrl(value)
     return url && /^[1-9]\d{2,3}p$/.test(label) ? [{ label, url }] : []
   }).sort((a, b) => Number.parseInt(b.label) - Number.parseInt(a.label))
   if (qualities.length) return qualities
-  const url = trustedStream(item.url)
+  const url = playbackUrl(item.url)
   return url ? [{ label: 'Авто', url }] : []
 }
 
@@ -35,20 +93,79 @@ async function lookup(url: URL, signal: AbortSignal): Promise<PlaybackResult | n
   return response.ok ? response.json().catch(() => null) : null
 }
 
-async function followMovieMatch(result: PlaybackResult | null, path: string, titles: string[], year: string, signal: AbortSignal) {
+async function followMovieMatch(result: PlaybackResult | null, path: string, titles: string[], year: string, signal: AbortSignal, requireReleaseYear = false) {
   if (result?.type !== 'similar' || !Array.isArray(result.data)) return result
   const names = titles.map(title => title.trim().toLowerCase())
   const matches = result.data.flatMap(item => {
     if (item?.method !== 'link' || typeof item.url !== 'string' || !URL.canParse(item.url, lampac)) return []
     const url = new URL(item.url, lampac)
     if (url.origin !== lampac || url.pathname !== path || url.username || url.password) return []
-    const title = (url.searchParams.get('title') || item.title || '').trim().toLowerCase()
-    if (!names.includes(title) || url.searchParams.get('year') !== year || url.searchParams.get('serial') === '1') return []
+    const title = (url.searchParams.get('title') || item.title || '').trim().toLowerCase().replace(/\s*\(\d{4}\)$/, '')
+    const resultYear = url.searchParams.get('year') || String(item.year ?? '')
+    if (!names.includes(title) || resultYear !== year || url.searchParams.get('serial') === '1') return []
     return [url]
   })
   if (matches.length !== 1) return null
   matches[0].searchParams.set('rjson', 'true')
-  return lookup(matches[0], signal)
+  const match = await lookup(matches[0], signal)
+  return requireReleaseYear && match?.type === 'movie' ? { ...match, year: match.year ?? year } : match
+}
+
+function localProviderUrl(value: unknown, path: string) {
+  if (typeof value !== 'string' || !URL.canParse(value, lampac)) return
+  const url = new URL(value, lampac)
+  if (url.origin === lampac && url.pathname === path && !url.username && !url.password) return url
+}
+
+function normalizeAnimeTitle(title: string) {
+  return title.normalize('NFKC').toLowerCase()
+    .replace(/\s*(?:\[(?:tv|тв)-\d+\]|\(tv\)|\(\d{4}\))\s*$/u, '')
+    .replace(/[\p{P}\s]+/gu, ' ').trim()
+}
+
+async function followAnimeMatch(result: PlaybackResult | null, path: string, titles: string[], year: string, signal: AbortSignal) {
+  if (result?.type !== 'similar' || !Array.isArray(result.data)) return null
+  const names = titles.map(normalizeAnimeTitle).filter(Boolean)
+  const matches = new Map<string, URL>()
+  for (const item of result.data) {
+    if (item?.method !== 'link' || String(item.year) !== year) continue
+    if (!item.title?.split(' / ').some(title => names.includes(normalizeAnimeTitle(title)))) continue
+    const url = localProviderUrl(item.url, path)
+    if (!url) continue
+    const key = path === '/lite/kodik' ? url.searchParams.get('pick') : url.searchParams.get('releases')
+    if (key && (path === '/lite/kodik' || /^\d+$/.test(key))) matches.set(key, url)
+  }
+  if (matches.size !== 1) return null
+  const [match] = matches.values()
+  match.searchParams.delete('similar')
+  match.searchParams.set('rjson', 'true')
+  return lookup(match, signal)
+}
+
+async function followKodikSeason(result: PlaybackResult, season: number, standaloneRelease: boolean, signal: AbortSignal) {
+  const seasons = new Map<number, URL>()
+  for (const item of result.data ?? []) {
+    if (item?.method !== 'link') continue
+    const url = localProviderUrl(item.url, '/lite/kodik')
+    if (!url) continue
+    const number = episodeNumber(url.searchParams.get('s'))
+    if (number) seasons.set(number, url)
+  }
+  const providerSeason = standaloneRelease && season === 1 && seasons.size === 1
+    ? [...seasons.keys()][0]
+    : season
+  const url = seasons.get(providerSeason)
+  if (!url) return { result: null, providerSeason }
+  url.searchParams.set('rjson', 'true')
+  return { result: await lookup(url, signal), providerSeason }
+}
+
+async function resolveKodikStream(item: Stream, path: string, signal: AbortSignal) {
+  if (item.method !== 'call') return item
+  const url = localProviderUrl(item.url, `${path}/video`)
+  if (!url) return null
+  url.searchParams.set('rjson', 'true')
+  return lookup(url, signal)
 }
 
 export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
@@ -56,24 +173,64 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
   return async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const legacy = url.pathname === legacyPath
-    if (!legacy && url.pathname !== playbackPath) return next()
+    if (!legacy && url.pathname !== playbackPath && url.pathname !== streamPath) return next()
     const send = (status: number, data: unknown) => {
       if (response.destroyed) return
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
       response.end(JSON.stringify(data))
     }
     if (request.method !== 'GET') return send(405, { error: 'Метод не поддерживается.' })
+    if (url.pathname === streamPath) {
+      const target = verifyStream(url.searchParams.get('token'))
+      if (!target) return send(403, { error: 'Ссылка на видео недействительна или устарела.' })
+      try {
+        const headers: Record<string, string> = {}
+        if (request.headers.range && /^bytes=\d*-\d*$/.test(request.headers.range)) headers.range = request.headers.range
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 30_000)
+        response.once('close', () => controller.abort())
+        let upstream: Response
+        try { upstream = await fetch(target, { headers, redirect: 'error', signal: controller.signal }) }
+        finally { clearTimeout(timeout) }
+        if (!upstream.ok || !upstream.body) return send(502, { error: 'Не удалось получить видео.' })
+        if (upstream.headers.get('content-type')?.toLowerCase().includes('mpegurl')) {
+          const declaredLength = Number(upstream.headers.get('content-length') || 0)
+          if (declaredLength > 2_000_000) return send(502, { error: 'Список видео слишком большой.' })
+          const playlist = await upstream.text()
+          if (playlist.length > 2_000_000 || !playlist.startsWith('#EXTM3U')) return send(502, { error: 'Неверный список видео.' })
+          const rewritten = playlist.replace(/https?:\/\/[^\s"']+/g, value => {
+            const trusted = trustedStream(value)
+            return trusted ? publicStream(trusted) : value
+          })
+          response.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'private, no-store' })
+          response.end(rewritten)
+          return
+        }
+        const outputHeaders: Record<string, string> = { 'Cache-Control': 'private, no-store' }
+        for (const name of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+          const value = upstream.headers.get(name)
+          if (value) outputHeaders[name] = value
+        }
+        response.writeHead(upstream.status, outputHeaders)
+        const body = Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream)
+        response.once('close', () => body.destroy())
+        body.once('error', () => response.destroy())
+        body.pipe(response)
+      } catch { if (!response.headersSent) send(502, { error: 'Источник видео недоступен.' }); else response.destroy() }
+      return
+    }
     const film = byId.get(legacy ? 157336 : Number(url.searchParams.get('id')))
     if (!film) return send(404, { error: 'Карточка не найдена в каталоге.' })
 
     const episodic = film.tmdb_type === 'tv' ||
       (film.tmdb_type !== 'movie' && (film.kind === 'tv' || film.kind === 'anime'))
+    const anime = film.kind === 'anime'
     const season = episodeNumber(url.searchParams.get('season'))
     const episode = episodeNumber(url.searchParams.get('episode'))
     if (episodic && (!season || !episode)) return send(400, { error: 'Выберите сезон и серию.' })
 
     const imdbId = /^tt\d+$/.test(String(film.imdb_id)) ? String(film.imdb_id) : ''
-    if (episodic && !imdbId) return send(404, { error: 'У этой карточки пока нет связи с видеоисточником.' })
+    if (episodic && !anime && !imdbId) return send(404, { error: 'У этой карточки пока нет связи с видеоисточником.' })
     const original = String(film.original_title || film.title)
     const query = new URLSearchParams({
       original_title: original, imdb_id: imdbId, rjson: 'true',
@@ -91,36 +248,89 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
       query.set('serial', '0')
     }
 
-    const providers = episodic ? ['collaps'] as const : movieProviders
+    const requestedProvider = url.searchParams.get('provider')
+    if (requestedProvider === 'collaps') {
+      return send(410, { error: 'Collaps отключён. Выберите другой источник.' })
+    }
+    const availableProviders = anime ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
+    if (requestedProvider && !availableProviders.some(provider => provider === requestedProvider)) {
+      return send(400, { error: 'Неизвестный источник видео.' })
+    }
+    const providersWithoutImdb = availableProviders.filter(provider => provider === 'aniliberty' || provider === 'kodik')
+    const needsAnimeLookup = anime && !imdbId && (episodic || !providerId)
+    if (needsAnimeLookup && requestedProvider && !providersWithoutImdb.some(provider => provider === requestedProvider)) {
+      return send(404, { error: 'Для этого источника ещё нет связи с карточкой. Попробуйте Kodik.' })
+    }
+    const providers: readonly string[] = requestedProvider ? [requestedProvider]
+      : needsAnimeLookup ? providersWithoutImdb : availableProviders
+    const isMoanaRemake = film.id === moanaRemakeId
+    const releaseYear = String(film.release_year)
     const movieTitles = [...new Set([original, film.title])]
+    const animeTitles = [...new Set([film.title, original, ...(animeTitleAliases[film.id] ?? [])])]
+    const dubbedOnly = film.kind === 'movie' || film.kind === 'cartoon'
+    let fallback: { sources: ReturnType<typeof listSources>; provider: string } | undefined
     let completedLookup = false
     for (const provider of providers) {
       if (response.destroyed) return
+      // VeoVeo currently returns the 2016 animation for the remake's TMDB ID.
+      if (isMoanaRemake && provider === 'veoveo') continue
       const path = `/lite/${provider}`
       const signal = AbortSignal.timeout(provider === 'kinogo' || provider === 'lordfilm' ? 5_000 : 10_000)
-      const titles = episodic || (legacy && provider === 'vkmovie') ? [original] : movieTitles
+      const searchAnimeByTitle = provider === 'aniliberty' || (provider === 'kodik' && !imdbId)
+      const titles = searchAnimeByTitle ? animeTitles : episodic ? [original] : movieTitles
       for (const title of titles) {
         if (response.destroyed || signal.aborted) break
-        query.set('title', title)
+        const params = new URLSearchParams(query)
+        params.set('title', title)
+        if (searchAnimeByTitle) {
+          params.set('similar', 'true')
+          if (provider === 'kodik') {
+            params.set('original_title', title)
+            params.delete('s')
+          }
+        }
         try {
-          let result = await lookup(new URL(`${path}?${query}`, lampac), signal)
-          if (!episodic && provider !== 'vkmovie') {
-            result = await followMovieMatch(result, path, movieTitles, String(film.release_year), signal)
+          let providerSeason = season
+          let result = await lookup(new URL(`${path}?${params}`, lampac), signal)
+          if (searchAnimeByTitle) {
+            result = await followAnimeMatch(result, path, animeTitles, String(film.release_year), signal)
+          } else if (!episodic && provider !== 'kodik') {
+            result = await followMovieMatch(result, path, movieTitles, releaseYear, signal, isMoanaRemake)
+          }
+          if (provider === 'kodik' && episodic && result?.type === 'season') {
+            ({ result, providerSeason } = await followKodikSeason(result, season, searchAnimeByTitle && film.id <= -2000000, signal))
           }
           completedLookup = true
           if (result?.type !== (episodic ? 'episode' : 'movie') || !Array.isArray(result.data)) continue
+          if (isMoanaRemake && result.year != null && String(result.year) !== releaseYear) continue
           for (const item of result.data) {
-            if (item?.method !== 'play') continue
-            if (episodic && (Number(item.s) !== season || Number(item.e) !== episode)) continue
-            const sources = listSources(item)
-            if (sources.length) return send(200, { sources, provider })
+            if (!item) continue
+            if (episodic && (Number(item.s) !== providerSeason || Number(item.e) !== episode)) continue
+            if (isMoanaRemake && String(item.year ?? result.year ?? '') !== releaseYear) continue
+            // Film titles may contain words that also occur in release tags. Check the provider's track label only.
+            const audioLabel = [typeof item.translate === 'string' ? item.translate : '', item.title?.match(/\(([^()]*)\)\s*$/u)?.[1]]
+              .filter(Boolean).join(' ')
+            const dubbed = isRussianDub(audioLabel)
+            if (dubbedOnly && isRejectedRelease(audioLabel)) continue
+            if (provider === 'veoveo' && film.id === 569094 && !dubbed) continue
+            let stream: Stream | null = item
+            if (provider === 'kodik') stream = await resolveKodikStream(item, path, signal)
+            if (provider === 'veoveo' && item.method === 'play') stream = await resolveVeoVeoStream(item, signal)
+            if (stream?.method !== 'play') continue
+            const sources = listSources(stream, provider)
+            if (!sources.length) continue
+            if (dubbed) return send(200, { sources, provider })
+            fallback ??= { sources, provider }
           }
         } catch {
           // A failed lookup must not prevent the next provider from responding.
         }
       }
     }
-    if (!completedLookup) return send(503, { error: 'Источник видео недоступен. Проверьте подключение к Lampac.' })
-    return send(404, { error: episodic ? 'Источник не нашёл видео для этой серии.' : 'Источник не нашёл видео для этого фильма.' })
+    if (fallback) return send(200, fallback)
+    if (isMoanaRemake) return send(404, { error: 'Видео для «Моаны» (2026) пока недоступно.' })
+    const source = requestedProvider ? providerLabels[requestedProvider] : 'Доступные источники'
+    const target = episodic ? 'этой серии' : 'этого фильма'
+    return send(completedLookup ? 404 : 503, { error: `${source}: не удалось получить видео для ${target}. Попробуйте другой источник.` })
   }
 }

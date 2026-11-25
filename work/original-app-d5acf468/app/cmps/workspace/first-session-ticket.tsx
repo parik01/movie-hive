@@ -1,110 +1,272 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Lock, X } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type CSSProperties } from 'react'
 import { useLibrary } from '@/store/library'
+import { achievementTickets, ticketIds, ticketRarities, type AchievementTicketId, type achievementLeaders } from '@/store/achievement-tickets'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
+import { ProgressPill } from '../views/film/view/episode-count'
 import './first-session-ticket.css'
 
-type TicketRarity = 'regular' | 'rare'
-const ticketArtwork = {
-  regular: {
-    viewBox: '3 21 259 612',
-    label: 'Первый сеанс. Киноальбом, серия К-01. Награда за первый просмотр.',
-    outline: `M27 24 H40 Q47 42 55 24 H74 Q81 42 89 24 H107 Q115 42 123 24
-      H141 Q149 42 157 24 H175 Q183 42 191 24 H209 Q217 42 225 24 H239
-      Q247 38 259 43 V613 Q246 620 242 630 H225 Q216 613 208 630
-      H191 Q183 612 174 630 H157 Q149 612 140 630 H122 Q114 612 105 630
-      H88 Q79 612 71 630 H54 Q45 612 37 630 H24 Q15 615 5 612 V63
-      Q7 44 14 39 Q24 33 27 24 Z`,
-  },
-  rare: {
-    viewBox: '544 21 258 612',
-    label: 'Редкий билет «100 фильмов». Награда за сто просмотренных фильмов.',
-    outline: `M568 24 H580 Q588 42 596 24 H614 Q622 42 630 24 H648 Q656 42 664 24
-      H682 Q690 42 698 24 H716 Q724 42 732 24 H750 Q758 42 766 24 H780
-      Q787 37 799 43 V612 Q788 619 781 630 H765 Q757 613 748 630
-      H731 Q723 613 714 630 H698 Q688 613 680 630 H664 Q655 613 646 630
-      H630 Q621 613 612 630 H597 Q588 613 579 630 H565 Q560 617 546 611
-      V44 Q557 39 568 24 Z`,
-  },
-} satisfies Record<TicketRarity, { viewBox: string; label: string; outline: string }>
+const artwork = import.meta.glob<string>('./ticket-art/*.webp', { eager: true, query: '?url', import: 'default' })
+const rarityNames = ['Обычное', 'Редкое', 'Легендарное'] as const
+const rarityStyles = ['regular', 'rare', 'legendary'] as const
+// Source rectangles exclude the borders and gutters of the shared artwork sheets.
+const ticketArtCrops: Partial<Record<AchievementTicketId, { x: number; width: number; height: number; sheetWidth: number }>> = {
+  'to-the-credits': { x: 70, width: 194, height: 276, sheetWidth: 580 },
+  'time-machine': { x: 314, width: 196, height: 276, sheetWidth: 580 },
+  'six-doors': { x: 859, width: 220, height: 312, sheetWidth: 1160 },
+}
+const ticketDate = (date?: number) => date ? new Date(date).toLocaleDateString('ru-RU') : '—'
+const ticketFields = (ticket: AchievementTicketId, date?: number) => {
+  const { rarity, category, condition } = achievementTickets[ticket]
+  return [['Архив', 'Киноальбом'], ['Категория', category], ['Условие', condition], ['Редкость', rarityNames[rarity]], ['Выпуск', ticketDate(date)]]
+}
 
-export const FIRST_SESSION_TITLE = 'Первый сеанс'
+async function downloadTicket(ticket: AchievementTicketId, date?: number) {
+  const { title, rarity, code, sheet, column, columns } = achievementTickets[ticket]
+  const source = new Image()
+  source.src = artwork[`./ticket-art/${sheet}.webp`]
+  await source.decode()
+  const font = '"PT Sans Narrow", "Arial Narrow", sans-serif'
+  await document.fonts.load('700 27px "PT Sans Narrow"', 'КИНОАЛЬБОМ').catch(() => {})
+  const canvas = document.createElement('canvas')
+  canvas.width = 720
+  canvas.height = 1700
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  const ink = ['#23190f', '#243d60', '#f0cc83'][rarity]
+  const colors = [['#e7be8b', '#f6d6a2', '#bf895b'], ['#e8ded0', '#dbe6ea', '#efe0e8'], ['#321d15', '#171313', '#100f11']][rarity]
+  const paper = ctx.createLinearGradient(0, 0, 720, 1700)
+  colors.forEach((color, index) => paper.addColorStop(index / 2, color))
+  ctx.fillStyle = paper
+  ctx.fillRect(0, 0, 720, 1700)
+  ctx.fillStyle = ctx.strokeStyle = ink
+  ctx.font = `700 27px ${font}`
+  ctx.fillText('КИНОАЛЬБОМ', 44, 83)
+  ctx.textAlign = 'right'
+  ctx.fillText(code, 676, 83)
+  ctx.textAlign = 'left'
+  ctx.fillRect(44, 112, 632, 2)
+  const bottom = rarity === 2 ? 1540 : 1635
+  const artHeight = bottom - 444
+  const artWidth = 632
+  const pan = sheet === 'foil' ? (column ? -0.09 : 0.12) : 0
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(44, 133, artWidth, artHeight)
+  ctx.clip()
+  const crop = ticketArtCrops[ticket]
+  if (crop) {
+    const scale = Math.max(artWidth / crop.width, artHeight / crop.height)
+    const width = artWidth / scale
+    const height = artHeight / scale
+    ctx.drawImage(source, crop.x + (crop.width - width) / 2, (crop.height - height) / 2, width, height, 44, 133, artWidth, artHeight)
+  } else {
+    ctx.drawImage(source, 44 + (-column * 1.12 - 0.06 + pan) * artWidth, 133, columns * artWidth * 1.12, artHeight)
+  }
+  ctx.restore()
+  ctx.strokeRect(44, 133, artWidth, artHeight)
 
-export function FirstSessionTicketArt({ rarity = 'regular', decorative = false }: { rarity?: TicketRarity; decorative?: boolean }) {
-  const { viewBox, label, outline } = ticketArtwork[rarity]
-  const clipId = useId()
-  return <span className='first-session-ticket' data-rarity={rarity}>
-    <svg viewBox={viewBox} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : label} aria-hidden={decorative || undefined}>
-      <defs><clipPath id={clipId}><path d={outline} /></clipPath></defs>
-      <image href={`${import.meta.env.BASE_URL}assets/first-session-art.png?v=2`} width='1350' height='647' clipPath={`url(#${clipId})`} />
-    </svg>
+  ctx.font = `700 49px ${font}`
+  ctx.textAlign = 'center'
+  ctx.fillText(title.toLocaleUpperCase('ru'), 360, artHeight + 185, artWidth)
+  ctx.textAlign = 'left'
+  ctx.font = `700 23px ${font}`
+  const fields = ticketFields(ticket, date)
+  const rowHeight = 50
+  const top = bottom - fields.length * rowHeight
+  ctx.fillRect(44, top, artWidth, 2)
+  ctx.fillRect(236, top, 1, fields.length * rowHeight)
+  for (const [index, [label, value]] of fields.entries()) {
+    const y = top + index * rowHeight
+    ctx.fillText(label.toLocaleUpperCase('ru'), 50, y + 32, 182)
+    const words = value.toLocaleUpperCase('ru').split(' ')
+    const lines: string[] = []
+    for (const word of words) {
+      const previous = lines.at(-1)
+      if (!previous || ctx.measureText(previous + ' ' + word).width > 416 && lines.length < 2) lines.push(word)
+      else lines[lines.length - 1] = previous + ' ' + word
+    }
+    lines.forEach((line, index) => ctx.fillText(line, 250, y + (lines.length > 1 ? 21 + index * 23 : 32), 420))
+    ctx.fillRect(44, y + rowHeight, artWidth, 1)
+  }
+  if (rarity === 2) {
+    const foil = ctx.createLinearGradient(44, 0, 676, 0)
+    for (const [offset, color] of [[0, '#a45f3a'], [0.45, '#f9d68a'], [1, '#a85b39']] as const) foil.addColorStop(offset, color)
+    ctx.fillStyle = foil
+    ctx.fillRect(44, 1564, 632, 62)
+    ctx.fillStyle = '#26150e'
+    ctx.textAlign = 'center'
+    ctx.fillText('ЛЕГЕНДАРНОЕ', 360, 1603)
+  }
+  ctx.globalCompositeOperation = 'destination-out'
+  for (let x = 42; x < 720; x += 86) for (const y of [0, 1700]) {
+    ctx.beginPath()
+    ctx.arc(x, y, 17, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(value => value ? resolve(value) : reject(new Error('PNG unavailable')), 'image/png'))
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `movie-hive-${ticket}.png`
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function TicketArt({ ticket, date, decorative = false }: { ticket: AchievementTicketId; date?: number; decorative?: boolean }) {
+  const { title, rarity, code, condition, sheet, column, columns } = achievementTickets[ticket]
+  const fields = ticketFields(ticket, date)
+  const crop = ticketArtCrops[ticket]
+  const source = artwork[`./ticket-art/${sheet}.webp`]
+  const foil = sheet === 'foil'
+  const style = {
+    '--art-columns': columns, '--art-column': column,
+    '--art-pan': foil ? (column ? '-9%' : '12%') : '0%',
+  } as CSSProperties
+  return <span className='first-session-ticket ticket-edition' data-rarity={rarityStyles[rarity]}
+    role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : `${title} · ${rarityNames[rarity]} · ${condition} · ${ticketDate(date)}`}
+    aria-hidden={decorative || undefined}>
+    <span className='ticket-edition-paper'>
+      <span className='ticket-edition-header'><span>Киноальбом</span><span>{code}</span></span>
+      <span className='ticket-edition-art' style={style}>
+        {crop ? <svg viewBox={`${crop.x} 0 ${crop.width} ${crop.height}`} preserveAspectRatio='xMidYMid slice' aria-hidden='true'>
+          <image href={source} width={crop.sheetWidth} height={crop.height} />
+        </svg> : <img alt='' src={source} loading='lazy' decoding='async' />}
+      </span>
+      <strong>{title}</strong>
+      <span className='ticket-edition-fields'>
+        {fields.map(([label, value]) => <span className='ticket-edition-field' key={label}><span>{label}</span><span>{value}</span></span>)}
+      </span>
+      {rarity === 2 && <span className='ticket-edition-footer'>{rarityNames[rarity]}</span>}
+    </span>
   </span>
 }
 
-export function FirstSessionTicket({ eligible }: { eligible: boolean }) {
-  const opened = useLibrary(state => state.earnedTickets.includes('first-session'))
-  const openTicket = useLibrary(state => state.openFirstTicket)
-  const featured = useLibrary(state => state.featuredTicket === 'first-session')
+export function AchievementAlbum({ progress, leaders }: { progress: Record<AchievementTicketId, number>; leaders: ReturnType<typeof achievementLeaders> }) {
+  const earned = useLibrary(state => state.earnedTickets)
+  const dates = useLibrary(state => state.ticketDates)
+  const claimTicket = useLibrary(state => state.claimTicket)
+  const featured = useLibrary(state => state.featuredTicket)
   const setFeaturedTicket = useLibrary(state => state.setFeaturedTicket)
   const [dialog, setDialog] = useState(false)
   const [printing, setPrinting] = useState(false)
-  const [rarity, setRarity] = useState<TicketRarity>('regular')
-  const [preview, setPreview] = useState<TicketRarity | null>(null)
-  const focusTarget = useRef<HTMLDivElement>(null)
+  const [sample, setSample] = useState<AchievementTicketId>('first-session')
+  const [filter, setFilter] = useState('all')
+  const [exporting, setExporting] = useState(false)
+  const [exportStatus, setExportStatus] = useState('')
+  const [print, setPrint] = useState<{ ticket: AchievementTicketId; demo: boolean } | null>(null)
+  const focusTargets = useRef<Partial<Record<AchievementTicketId, HTMLElement | null>>>({})
   const previewButton = useRef<HTMLButtonElement>(null)
+  const previewLabel = useId()
+  const ready = (ticket: AchievementTicketId) => !earned.includes(ticket) && progress[ticket] >= achievementTickets[ticket].target
+  const near = ticketIds.filter(id => !earned.includes(id) && !ready(id) && progress[id] > 0)
+    .sort((a, b) => progress[b] / achievementTickets[b].target - progress[a] / achievementTickets[a].target).slice(0, 3)
+  const filtered = ticketIds.filter(id => filter === 'all' || (filter === 'ready' ? ready(id) : filter === 'owned' ? earned.includes(id) : !earned.includes(id) && !ready(id)))
+  const leader = (ticket: AchievementTicketId) => {
+    const metric = achievementTickets[ticket].metric
+    return metric === 'director' ? leaders.director : metric === 'actor' ? leaders.actor : metric === 'genres' ? leaders.genres.join(' · ') : undefined
+  }
 
-  function startPrinting(demo: TicketRarity | null) {
-    setPreview(demo)
+  function startPrinting(ticket: AchievementTicketId, demo: boolean) {
+    setPrint({ ticket, demo })
+    setExportStatus('')
     setPrinting(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     setDialog(true)
   }
 
   return <div className='first-session-album'>
     <div className='first-session-preview'>
-      <label>Редкость для пробы
-        <select value={rarity} onChange={event => setRarity(event.target.value === 'rare' ? 'rare' : 'regular')}>
-          <option value='regular'>Обычный билет</option>
-          <option value='rare'>Редкий билет</option>
-        </select>
-      </label>
-      <button type='button' ref={previewButton} onClick={() => startPrinting(rarity)}>Пробная печать</button>
+      <div className='first-session-rarity'>
+        <span id={previewLabel}>Билет для пробы</span>
+        <Select value={sample} onValueChange={value => {
+          const ticket = ticketIds.find(id => id === value)
+          if (ticket) setSample(ticket)
+        }}>
+          <SelectTrigger aria-labelledby={previewLabel}><SelectValue /></SelectTrigger>
+          <SelectContent className='workspace-genre-menu'>
+            {ticketIds.map(id => <SelectItem key={id} value={id} className='workspace-genre-option'>
+              {achievementTickets[id].title}
+            </SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <button type='button' ref={previewButton} onClick={() => startPrinting(sample, true)}>Пробная печать</button>
     </div>
-    <div className='first-session-display' tabIndex={-1} ref={focusTarget}>
-      {opened ? <FirstSessionTicketArt /> : <div className='first-session-locked'>
-        <Lock size={24} aria-hidden='true' />
-        {eligible ? <button type='button' onClick={() => {
-          if (!openTicket()) return
-          startPrinting(null)
-        }}>Открыть</button> : <span>Билет закрыт</span>}
-      </div>}
-    </div>
-    {opened && <div className='first-session-preview'>
-      <button type='button' onClick={() => setFeaturedTicket(featured ? null : 'first-session')}>
-        {featured ? 'Показывать последний билет' : 'Закрепить на витрине'}
-      </button>
-    </div>}
+    {!!near.length && <section className='profile-near-tickets'>
+      <h3>Почти готово</h3>
+      <ul>{near.map(id => <li key={id}><strong>{achievementTickets[id].title}</strong>
+        <ProgressPill label={achievementTickets[id].title} count={progress[id]} total={achievementTickets[id].target} />
+        {leader(id) && <small>{leader(id)}</small>}</li>)}</ul>
+    </section>}
+    <Select value={filter} onValueChange={setFilter}>
+      <SelectTrigger className='workspace-genre-trigger' aria-label='Фильтр билетов'><SelectValue /></SelectTrigger>
+      <SelectContent className='workspace-genre-menu'>
+        <SelectItem value='all'>Все билеты</SelectItem><SelectItem value='ready'>Готовы к печати</SelectItem>
+        <SelectItem value='owned'>Полученные</SelectItem><SelectItem value='locked'>В процессе</SelectItem>
+      </SelectContent>
+    </Select>
+    {!filtered.length && <p>В этом разделе пока нет билетов</p>}
+    {ticketRarities.map((rarity, index) => filtered.some(id => achievementTickets[id].rarity === index) && <section className='ticket-rarity-section' key={rarity}>
+      <h3>{rarity}</h3>
+      <div className='ticket-album-grid'>
+      {filtered.filter(id => achievementTickets[id].rarity === index).map(ticket => {
+        const { title, condition, target } = achievementTickets[ticket]
+        const opened = earned.includes(ticket)
+        const date = dates?.[ticket]
+        return <article className='first-session-display' key={ticket} tabIndex={-1}
+          ref={element => { focusTargets.current[ticket] = element }}>
+          {opened ? <TicketArt ticket={ticket} date={date} decorative /> : <div className='first-session-locked'>
+            <Lock size={24} aria-hidden='true' />
+            {progress[ticket] >= target ? <button type='button' onClick={() => {
+              if (claimTicket(ticket)) startPrinting(ticket, false)
+            }}>Получить билет</button> : <ProgressPill label={title} count={progress[ticket]} total={target} />}
+          </div>}
+          <h3>{title}</h3>
+          <p>{condition}</p>
+          {!opened && leader(ticket) && <small>{leader(ticket)} · {Math.min(progress[ticket], target)} из {target}</small>}
+          {opened && <div className='first-session-preview'>
+            <span>{date ? `Выдан ${new Date(date).toLocaleDateString('ru-RU')}` : 'В альбоме'}</span>
+            <button type='button' aria-pressed={featured === ticket} onClick={() => setFeaturedTicket(featured === ticket ? null : ticket)}>
+              {featured === ticket ? 'Открепить' : 'На витрину'}
+            </button>
+            <button type='button' onClick={() => startPrinting(ticket, false)}>Открыть билет</button>
+          </div>}
+        </article>
+      })}
+      </div>
+    </section>)}
     <Dialog.Root open={dialog} onOpenChange={setDialog}>
       <Dialog.Portal>
         <Dialog.Overlay className='first-session-overlay' />
         <Dialog.Content className='first-session-dialog' aria-describedby={undefined} onCloseAutoFocus={event => {
           event.preventDefault()
-          if (preview) previewButton.current?.focus()
-          else focusTarget.current?.focus()
+          if (print?.demo) previewButton.current?.focus({ preventScroll: true })
+          else if (print) focusTargets.current[print.ticket]?.focus({ preventScroll: true })
         }}>
-          <Dialog.Title>{preview ? 'Пробная печать' : 'Печать билета'}</Dialog.Title>
+          <Dialog.Title>{print?.demo ? 'Пробная печать' : 'Печать билета'}</Dialog.Title>
           <Dialog.Close className='first-session-close' aria-label='Закрыть'><X size={19} /></Dialog.Close>
           <div className='first-session-slot' aria-hidden='true' />
           <div className='first-session-paper' data-printing={printing} onAnimationEnd={event => {
             if (event.animationName === 'first-session-feed') setPrinting(false)
           }}>
-            <FirstSessionTicketArt rarity={preview ?? 'regular'} />
+            {print && <TicketArt ticket={print.ticket} date={print.demo ? undefined : dates?.[print.ticket]} />}
           </div>
           <div className='first-session-actions'>
             <button type='button' onClick={() => {
               if (printing) setPrinting(false)
               else setDialog(false)
-            }}>{printing ? 'Пропустить' : preview ? 'Готово' : 'В альбом'}</button>
+            }}>{printing ? 'Пропустить' : print?.demo ? 'Готово' : 'В альбом'}</button>
+            {!printing && print && !print.demo && <button type='button' disabled={exporting} onClick={async () => {
+              setExporting(true)
+              setExportStatus('')
+              try { await downloadTicket(print.ticket, dates?.[print.ticket]) }
+              catch { setExportStatus('Не удалось сохранить билет') }
+              finally { setExporting(false) }
+            }}>Скачать PNG</button>}
           </div>
+          {exportStatus && <p role='status'>{exportStatus}</p>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

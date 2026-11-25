@@ -57,18 +57,17 @@ export class ErrorBoundary extends React.Component<
     return (
       <div className='fixed inset-0 z-50 grid h-dvh w-dvw place-items-center bg-background text-foreground md:p-6'>
         <div className='max-h-full max-w-full overflow-hidden overflow-y-auto p-6 max-md:w-full md:max-w-2xl md:rounded-lg md:border md:border-border md:bg-card md:shadow-sm'>
-          <h1 className='mb-2 font-bold text-xl'>Something went wrong</h1>
+          <h1 className='mb-2 font-bold text-xl'>Что-то пошло не так</h1>
           <p className='mb-4 text-muted-foreground text-sm'>
-            The app encountered an unexpected error. This can happen if you're
-            using an older device.
+            На сайте произошла ошибка. Попробуйте обновить страницу.
           </p>
 
           <div className='mb-4 rounded-md border border-border bg-popover p-3 text-xs'>
-            <p className='mb-1 font-semibold'>What you can try</p>
+            <p className='mb-1 font-semibold'>Что можно сделать</p>
             <ul className='list-inside list-disc space-y-1'>
-              <li>Reload this page</li>
-              <li>Update your browser/graphics drivers</li>
-              <li>Try a different browser (Chrome/Firefox)</li>
+              <li>Обновить страницу</li>
+              <li>Обновить браузер или драйвер видеокарты</li>
+              <li>Попробовать открыть сайт в другом браузере</li>
             </ul>
           </div>
 
@@ -82,14 +81,14 @@ export class ErrorBoundary extends React.Component<
               className='rounded-md border border-input bg-secondary px-3 py-2 text-sm hover:bg-secondary/80'
               onClick={() => window.location.reload()}
             >
-              Reload
+              Обновить
             </button>
             <button
               type='button'
               className='rounded-md border border-input bg-secondary px-3 py-2 text-sm hover:bg-secondary/80'
               onClick={this.copyDetails}
             >
-              Copy details
+              Скопировать сведения
             </button>
             <a
               className='rounded-md border border-input bg-secondary px-3 py-2 text-sm hover:bg-secondary/80'
@@ -97,14 +96,14 @@ export class ErrorBoundary extends React.Component<
               target='_blank'
               rel='noreferrer noopener'
             >
-              Report issue
+              Сообщить о проблеме
             </a>
             <button
               type='button'
               className='rounded-md border border-input bg-secondary px-3 py-2 text-sm hover:bg-secondary/80'
               onClick={this.dismissError}
             >
-              Dismiss
+              Закрыть
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { defineConfig, type ProxyOptions } from 'vite'
+import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
 import { existsSync, readFileSync } from 'node:fs'
 import upstream from './vite.config'
 import { createCatalogApi } from './catalog-api'
@@ -69,6 +69,16 @@ for (const film of localCatalog) {
   Object.assign(film, catalogOverrides[film.id])
 }
 localCatalog.push(...extraMovies, ...extraShows, ...extraAnime)
+const runtimePath = new URL('../catalog-data/catalog-runtime.json', import.meta.url)
+const runtimeById = existsSync(runtimePath)
+  ? JSON.parse(readFileSync(runtimePath, 'utf8')) as Record<string, [string, number, number]>
+  : {}
+for (const film of localCatalog) {
+  const known = runtimeById[film.id] ?? runtimeById[Number(film.tmdb_id)]
+  if (!known || known[0] !== film.imdb_id) continue
+  if (known[1] && !film.runtime) film.runtime = known[1]
+  if (known[2]) film.adult = 1
+}
 const wikiPath = new URL('../catalog-data/russian-wikidata.json', import.meta.url)
 const wikiData = existsSync(wikiPath)
   ? JSON.parse(readFileSync(wikiPath, 'utf8')) as Record<string, { title?: string; overview?: string; wikipedia?: string }>
@@ -83,7 +93,6 @@ for (const film of localCatalog) {
     if (localized.wikipedia) film.source_wikipedia = localized.wikipedia
   }
 }
-const catalogById = new Map(localCatalog.map(film => [film.id, film]))
 const filmCredits = JSON.parse(readFileSync(new URL('../catalog-data/film-credits.json', import.meta.url), 'utf8')) as Record<string, { director: string; cast: string; photos?: Record<string, string> }>
 const additionalActors = JSON.parse(readFileSync(new URL('../catalog-data/wikidata-actors.json', import.meta.url), 'utf8')) as Record<string, string>
 const tmdbLocalizationPath = new URL('../catalog-data/tmdb-localization.json', import.meta.url)
@@ -122,6 +131,40 @@ const localizedDetails: Record<number, { title: string; overview: string }> = {
   43629: { title: 'Жук-скакун', overview: 'Мужчина пытается поймать насекомое в своей квартире.' },
   423204: { title: 'Падение Ангела', overview: 'Агента секретной службы обвиняют в покушении на президента. Спасаясь от преследования, он пытается выяснить правду.' },
 }
+const importedCatalog = ['recent-movies', 'recent-series'].flatMap(name => {
+  const path = new URL(`../catalog-data/${name}.json`, import.meta.url)
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) as CatalogFilm[] : []
+})
+const existingIds = new Set(localCatalog.map(film => film.id))
+const tmdbKey = (film: CatalogFilm) => `${film.tmdb_type}:${film.tmdb_id}`
+const imdbKey = (film: CatalogFilm) => `${film.tmdb_type}:${film.imdb_id}`
+const existingTmdb = new Map(localCatalog.filter(film => film.tmdb_id && film.tmdb_type).map(film => [tmdbKey(film), film]))
+const existingImdb = new Map(localCatalog.filter(film => /^tt\d+$/.test(String(film.imdb_id))).map(film => [imdbKey(film), film]))
+const titleKeys = (film: CatalogFilm) => [film.title, film.original_title]
+  .map(value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]/gu, ''))
+  .filter(Boolean).map(title => `${film.tmdb_type}:${film.release_year}:${title}`)
+const existingTitles = new Set(localCatalog.flatMap(titleKeys))
+for (const item of importedCatalog) {
+  const existing = existingTmdb.get(tmdbKey(item)) || (item.imdb_id && existingImdb.get(imdbKey(item)))
+  const releaseYear = Number(item.release_year)
+  const referenceYear = item.tmdb_type === 'movie' ? metadataById.get(Number(item.tmdb_id))?.release_year : undefined
+  const knownYear = Number((existing && existing.release_year) ?? referenceYear)
+  if (existing) {
+    Object.assign(existing, {
+      ...(knownYear === releaseYear && { release_date: item.release_date }),
+      vote_average: item.vote_average, vote_count: item.vote_count, popularity: item.popularity,
+    })
+  } else if (!existingIds.has(item.id) && !(knownYear > 0 && knownYear < releaseYear)) {
+    const keys = titleKeys(item)
+    if (keys.some(key => existingTitles.has(key))) continue
+    localCatalog.push(item)
+    existingIds.add(item.id)
+    existingTmdb.set(tmdbKey(item), item)
+    if (item.imdb_id) existingImdb.set(imdbKey(item), item)
+    keys.forEach(key => existingTitles.add(key))
+  }
+}
+const catalogById = new Map(localCatalog.map(film => [film.id, film]))
 for (const film of localCatalog) {
   const localized = localizedDetails[film.id]
   if (localized) Object.assign(film, localized)
@@ -136,8 +179,6 @@ const hiveOnly = [423204].flatMap(id => {
 const catalogApi = createCatalogApi(localCatalog, collectionByFilm, hiveOnly)
 const lampacPlaybackApi = createLampacPlaybackApi([...hiveOnly, ...localCatalog])
 const voteRoomApi = createVoteRoomApi(localCatalog)
-const choiceRoomApi = createChoiceRoomApi(localCatalog)
-const friendsApi = createFriendsApi([...hiveOnly, ...localCatalog])
 
 const assetProxy: Record<string, ProxyOptions> = {
   '^/original-localized/json/': {
@@ -195,6 +236,26 @@ const assetProxy: Record<string, ProxyOptions> = {
 
 // Local environment adapter only; original application, shaders and UI are unchanged.
 export default defineConfig(async context => {
+  const atlasVersion = process.env.MOVIE_HIVE_ATLAS_VERSION
+  if (atlasVersion && !/^[a-f0-9]{20}$/.test(atlasVersion)) throw new Error('Invalid Movie Hive atlas version')
+  const publicAccountEnv = loadEnv(context.mode, process.cwd(), 'VITE_SUPABASE_')
+  const choiceRoomApi = createChoiceRoomApi(localCatalog, async request => {
+    const url = publicAccountEnv.VITE_SUPABASE_URL
+    const apikey = publicAccountEnv.VITE_SUPABASE_PUBLISHABLE_KEY
+    const authorization = request.headers.authorization
+    if (!url || !apikey || !authorization?.startsWith('Bearer ')) return
+    const response = await fetch(new URL('/auth/v1/user', url), {
+      headers: { authorization, apikey }, signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) return
+    const user = await response.json() as { id?: string }
+    return typeof user.id === 'string' ? user.id : undefined
+  })
+  const friendsApi = createFriendsApi(
+    [...hiveOnly, ...localCatalog],
+    publicAccountEnv.VITE_SUPABASE_URL,
+    publicAccountEnv.VITE_SUPABASE_PUBLISHABLE_KEY,
+  )
   const config = typeof upstream === 'function' ? await upstream(context) : upstream
   return {
     ...config,
@@ -237,12 +298,15 @@ export default defineConfig(async context => {
     define: {
       ...config.define,
       'import.meta.env.VITE_TEXTURES_BASE_URL': JSON.stringify('/original-assets/media'),
+      'import.meta.env.VITE_DDS_ATLAS_BASE_URL': atlasVersion ? JSON.stringify(`/original-assets/atlas/${atlasVersion}`) : 'undefined',
       'import.meta.env.VITE_FILM_INFO_BASE_URL': JSON.stringify('/original-localized/json'),
       'import.meta.env.VITE_MEDIA_VERSION_0_LAYERS': JSON.stringify('1'),
       'import.meta.env.VITE_MEDIA_VERSION_1_LAYERS': JSON.stringify('10'),
       'import.meta.env.VITE_MEDIA_VERSION_2_LAYERS': JSON.stringify('241'),
       'import.meta.env.VITE_TELEMETRY_ENABLED': JSON.stringify('false'),
       'import.meta.env.VITE_TELEMETRY_ENDPOINT': JSON.stringify(''),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(publicAccountEnv.VITE_SUPABASE_URL ?? ''),
+      'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(publicAccountEnv.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''),
     },
     server: { ...config.server, host: '127.0.0.1', port: 4178, strictPort: true, proxy: assetProxy },
     preview: {

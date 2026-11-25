@@ -39,30 +39,30 @@ export type PresetItems = Array<PresetItem | Array<PresetItem>>
 export const PRESET_ITEMS: PresetItems = [
   {
     id: VOROFORCE_PRESET.mobile,
-    name: 'Mobile',
+    name: 'Мобильный',
   },
   {
     id: VOROFORCE_PRESET.minimal,
-    name: 'Minimal',
+    name: 'Минимальный',
     // videoSrc: '/tmp.webm',
     recommendedDeviceClass: DEVICE_CLASS.low,
   },
   {
     id: VOROFORCE_PRESET.depth,
-    name: 'Depth',
+    name: 'Глубина',
     // videoSrc: '/tmp.webm',
     recommendedDeviceClass: DEVICE_CLASS.high,
   },
   [
     {
       id: VOROFORCE_PRESET.chaos,
-      name: 'Chaos',
+      name: 'Хаос',
       recommendedDeviceClass: DEVICE_CLASS.mid,
       wip: true,
     },
     {
       id: VOROFORCE_PRESET.contours,
-      name: 'Contours',
+      name: 'Контуры',
       recommendedDeviceClass: DEVICE_CLASS.mid,
       wip: true,
       disabled: true,
@@ -109,19 +109,19 @@ export const CELL_LIMIT_ITEMS = [
 export const DEVICE_CLASS_ITEMS = [
   {
     id: DEVICE_CLASS.mobile,
-    name: '📱Mobile',
+    name: 'Мобильное устройство',
   },
   {
     id: DEVICE_CLASS.low,
-    name: '🥔 Potato',
+    name: 'Лёгкая графика',
   },
   {
     id: DEVICE_CLASS.mid,
-    name: '😐 Mid-range',
+    name: 'Средняя графика',
   },
   {
     id: DEVICE_CLASS.high,
-    name: '💪 High-end',
+    name: 'Высокая графика',
   },
 ]
 

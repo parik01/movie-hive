@@ -1,0 +1,344 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Settings } from 'lucide-react'
+import { accountClient } from '@/store/account'
+import { hasGuestLibrary, importGuestLibrary, useLibrarySync } from '@/store/library-sync'
+import { useWorkspace } from '@/store/workspace'
+
+type Profile = { username: string; display_name: string; avatar_path: string | null }
+const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
+
+export function AccountSignIn() {
+  const ownerSetupCode = useWorkspace(state => state.ownerSetupCode)
+  const clearOwnerSetup = useWorkspace(state => state.clearOwnerSetup)
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const registering = Boolean(ownerSetupCode) || mode === 'signup'
+  function selectMode(next: 'signin' | 'signup') {
+    if (ownerSetupCode) clearOwnerSetup()
+    setMode(next)
+    setError('')
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accountClient || busy) return
+    const data = new FormData(event.currentTarget)
+    const email = String(data.get('email')).trim().toLowerCase()
+    const password = String(data.get('password'))
+    const invite = String(data.get('invite') ?? '').trim().toLowerCase()
+    const displayName = String(data.get('displayName') ?? '').trim()
+    if (registering && (!displayName || [...displayName].length > 60)) {
+      setError('Введите имя длиной до 60 символов.')
+      return
+    }
+    if (registering && !ownerSetupCode && !/^[a-f0-9]{32}$/.test(invite)) {
+      setError('Проверьте код приглашения.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const { data: auth, error } = registering
+        ? await accountClient.auth.signUp({ email, password, options: {
+          data: {
+            movie_hive_display_name: displayName,
+            ...(ownerSetupCode ? { movie_hive_owner_setup: ownerSetupCode } : { movie_hive_invite: invite }),
+          },
+        } })
+        : await accountClient.auth.signInWithPassword({ email, password })
+      if (error) {
+        if (error.code === 'signup_disabled') setError('Регистрация по приглашениям ещё не открыта.')
+        else if (error.code === 'weak_password') setError('Выберите более надёжный пароль.')
+        else if (ownerSetupCode) setError('Проверьте почту, срок действия ссылки и имя аккаунта.')
+        else if (registering) setError('Проверьте код приглашения или попробуйте другое имя.')
+        else setError(error.code === 'invalid_credentials' ? 'Проверьте почту и пароль.' : 'Не удалось войти. Попробуйте ещё раз.')
+      } else {
+        if (ownerSetupCode) clearOwnerSetup()
+        if (registering && !auth.session) {
+          setError('Аккаунт создан. Войдите с почтой и паролем.')
+          setMode('signin')
+        }
+      }
+    } catch {
+      setError('Не удалось подключиться. Попробуйте ещё раз.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <section className='account-profile workspace-profile-auth-card' aria-labelledby='workspace-profile-auth-title'>
+    <h1 id='workspace-profile-auth-title'>{ownerSetupCode ? 'Аккаунт владельца' : registering ? 'Создать аккаунт' : 'Вход в профиль'}</h1>
+    {accountClient ? <form key={registering ? 'signup' : 'signin'} className='account-profile-form' onSubmit={submit}>
+      {registering && <label>Имя<input name='displayName' autoComplete='nickname' maxLength={60} required /></label>}
+      <label>Почта<input name='email' type='email' autoComplete='username' required /></label>
+      <label>Пароль<input name='password' type='password' autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} required /></label>
+      {registering && !ownerSetupCode && <label>Код приглашения<input name='invite' autoCapitalize='none' autoComplete='off' spellCheck={false} required /></label>}
+      <button className='friends-button' disabled={busy}>{registering ? 'Зарегистрироваться' : 'Войти в Movie Hive'}</button>
+      {error && <p role='alert'>{error}</p>}
+    </form> : <p>Вход сейчас недоступен.</p>}
+    {accountClient && <button type='button' className='workspace-profile-auth-switch' disabled={busy}
+      onClick={() => selectMode(registering ? 'signin' : 'signup')}>
+      {registering ? 'Вернуться ко входу' : 'Создать аккаунт'}
+    </button>}
+  </section>
+}
+
+export function AccountProfile({ userId, actions }: { userId: string; actions?: ReactNode }) {
+  const syncStatus = useLibrarySync(state => state.status)
+  const [canImport] = useState(hasGuestLibrary)
+  const [imported, setImported] = useState(false)
+  const [profile, setProfile] = useState<Profile | null>()
+  const [avatar, setAvatar] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    if (!accountClient) return
+    const controller = new AbortController()
+    const client = accountClient
+    setError('')
+    void (async () => {
+      const result = await client.from('profiles').select('username,display_name,avatar_path').eq('id', userId)
+        .abortSignal(controller.signal).maybeSingle<Profile>()
+      if (controller.signal.aborted) return
+      if (result.error) { setError('Не удалось загрузить профиль.'); return }
+      setProfile(result.data)
+      if (result.data?.avatar_path) {
+        const signed = await client.storage.from('avatars').createSignedUrl(result.data.avatar_path, 3600)
+        if (!controller.signal.aborted) setAvatar(signed.data?.signedUrl ?? '')
+      }
+    })().catch(() => { if (!controller.signal.aborted) setError('Не удалось загрузить профиль.') })
+    return () => controller.abort()
+  }, [userId, retry])
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accountClient || busy) return
+    const fields = new FormData(event.currentTarget)
+    const displayName = String(fields.get('displayName')).trim()
+    const file = fields.get('avatar')
+    const image = file instanceof File && file.size ? file : undefined
+    if (!displayName || [...displayName].length > 60) {
+      setError('Введите имя длиной до 60 символов.')
+      return
+    }
+    if (image && (!imageTypes.includes(image.type) || image.size > 2_097_152)) {
+      setError('Выберите JPG, PNG или WebP размером до 2 МБ.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    const client = accountClient
+    const storage = client.storage.from('avatars')
+    const previousPath = profile?.avatar_path ?? null
+    let newPath: string | undefined
+    try {
+      if (image) {
+        const path = `${userId}/${crypto.randomUUID()}`
+        const { error } = await storage.upload(path, image, { contentType: image.type })
+        if (error) throw error
+        newPath = path
+      }
+      const username = profile?.username ?? userId.replaceAll('-', '').slice(0, 24)
+      const updated: Profile = { username, display_name: displayName, avatar_path: newPath ?? previousPath }
+      const { error: saveError } = await client.from('profiles').upsert({ id: userId, ...updated })
+      if (saveError) {
+        if (newPath) void storage.remove([newPath]).catch(() => {})
+        setError(saveError.code === '23505' ? 'Это имя уже занято.' : 'Не удалось сохранить профиль.')
+        return
+      }
+      setProfile(updated)
+      setEditing(false)
+      if (newPath) {
+        const signed = await storage.createSignedUrl(newPath, 3600)
+        setAvatar(signed.data?.signedUrl ?? '')
+        if (previousPath) void storage.remove([previousPath]).catch(() => {})
+      }
+    } catch {
+      setError('Не удалось сохранить профиль. Попробуйте ещё раз.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function signOut() {
+    if (!accountClient || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const { error } = await accountClient.auth.signOut({ scope: 'local' })
+      if (error) setError('Не удалось выйти. Попробуйте ещё раз.')
+    } catch {
+      setError('Не удалось выйти. Попробуйте ещё раз.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className='account-profile'>
+    <div className='account-profile-identity'>
+      <div className='workspace-profile-avatar' aria-hidden='true'>
+        {avatar ? <img src={avatar} alt='' onError={() => setAvatar('')} /> : profile?.display_name[0]?.toUpperCase() ?? 'Я'}
+      </div>
+      {profile && <strong>{profile.display_name}</strong>}
+      <details className='account-profile-settings' onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }}>
+        <summary aria-label='Настройки профиля' title='Настройки профиля'><Settings size={18} aria-hidden='true' /></summary>
+        <div className='account-profile-settings-panel'>
+          <div className='account-profile-actions'>
+            {profile !== undefined && <button type='button' className='friends-button' disabled={busy}
+              aria-expanded={editing} onClick={() => { setError(''); setEditing(value => !value) }}>
+              {profile ? 'Редактировать профиль' : 'Настроить профиль'}
+            </button>}
+            {actions}
+            <button type='button' className='friends-button' disabled={busy} onClick={() => void signOut()}>Выйти</button>
+            {error && profile === undefined && <button type='button' className='friends-button' onClick={() => setRetry(value => value + 1)}>Повторить</button>}
+          </div>
+          {editing && <form className='account-profile-form' onSubmit={save}>
+            <label>Имя<input name='displayName' required maxLength={60} defaultValue={profile?.display_name} /></label>
+            <label>Фото профиля<input name='avatar' type='file' accept={imageTypes.join(',')} /></label>
+            <button className='friends-button' disabled={busy}>Сохранить профиль</button>
+          </form>}
+          {error && <p role='alert'>{error}</p>}
+          {syncStatus === 'loading' && <p role='status'>Загружаем библиотеку аккаунта…</p>}
+          {syncStatus === 'error' && <p role='status'>Библиотека доступна на этом устройстве. Синхронизация временно недоступна.</p>}
+          {canImport && !imported && syncStatus === 'ready' && <button type='button' className='friends-button'
+            onClick={() => {
+              try {
+                if (!importGuestLibrary(userId)) throw new Error('Local library import failed')
+                setImported(true)
+              } catch { setError('Не удалось добавить данные этого браузера.') }
+            }}>Добавить данные этого браузера</button>}
+          {imported && <p role='status'>Данные браузера добавлены в библиотеку.</p>}
+          <FriendProfilePrivacy userId={userId} />
+          <OwnerInvites />
+        </div>
+      </details>
+    </div>
+  </div>
+}
+
+const friendVisibilityFields = [
+  ['show_favorites', 'Любимое'],
+  ['show_watchlist', 'Хочу посмотреть'],
+  ['show_stats', 'Статистика'],
+] as const
+type FriendVisibility = Record<typeof friendVisibilityFields[number][0], boolean>
+const privateFriendProfile: FriendVisibility = { show_favorites: false, show_watchlist: false, show_stats: false }
+
+function FriendProfilePrivacy({ userId }: { userId: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const [preferences, setPreferences] = useState<FriendVisibility>()
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!expanded || !accountClient) return
+    const request = new AbortController()
+    const client = accountClient
+    setStatus('')
+    setPreferences(undefined)
+    void (async () => {
+      const { data, error } = await client.from('friend_profile_visibility')
+        .select('show_favorites,show_watchlist,show_stats').eq('account_id', userId)
+        .abortSignal(request.signal).maybeSingle<FriendVisibility>()
+      if (request.signal.aborted) return
+      if (error) setStatus('Не удалось загрузить настройки приватности.')
+      else setPreferences(data ?? privateFriendProfile)
+    })().catch(() => {
+      if (!request.signal.aborted) setStatus('Не удалось загрузить настройки приватности.')
+    })
+    return () => request.abort()
+  }, [expanded, userId])
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accountClient || !preferences || busy) return
+    setBusy(true)
+    setStatus('')
+    try {
+      const { error } = await accountClient.from('friend_profile_visibility').upsert({ account_id: userId, ...preferences })
+      if (error) throw error
+      setStatus('Настройки приватности сохранены.')
+    } catch {
+      setStatus('Не удалось сохранить настройки приватности.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <details onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary>Приватность для друзей</summary>
+    <p>Друзья видят ваше имя и фото профиля. Выберите, какие разделы им открыть.</p>
+    {preferences && <form className='account-friend-privacy' onSubmit={save}>
+      {friendVisibilityFields.map(([field, label]) => <label key={field}>
+        <input type='checkbox' checked={preferences[field]} disabled={busy} onChange={event => {
+          setPreferences({ ...preferences, [field]: event.target.checked })
+          setStatus('')
+        }} />
+        {label}
+      </label>)}
+      <button className='friends-button' disabled={busy}>Сохранить приватность</button>
+    </form>}
+    {expanded && !preferences && !status && <p role='status'>Загружаем настройки…</p>}
+    {status && <p role='status'>{status}</p>}
+  </details>
+}
+
+function OwnerInvites() {
+  const [allowed, setAllowed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [invite, setInvite] = useState<{ code: string; expires_at: string }>()
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!accountClient) return
+    const controller = new AbortController()
+    const client = accountClient
+    void (async () => {
+      const { data } = await client.rpc('movie_hive_can_issue_invites').abortSignal(controller.signal)
+      if (!controller.signal.aborted) setAllowed(data === true)
+    })().catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!invite) return
+    const timer = window.setTimeout(() => setInvite(undefined), Math.max(0, Date.parse(invite.expires_at) - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [invite])
+
+  async function generate() {
+    if (!accountClient || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const { data, error } = await accountClient.rpc('movie_hive_generate_invite')
+      if (error || typeof data?.code !== 'string' || !Number.isFinite(Date.parse(data?.expires_at))) {
+        setError('Не удалось сгенерировать код.')
+        return
+      }
+      setInvite(data)
+    } catch {
+      setError('Не удалось сгенерировать код.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!allowed) return null
+
+  return <section className='account-profile-form' aria-labelledby='account-invites-title'>
+    <h2 id='account-invites-title'>Приглашения</h2>
+    <button type='button' className='friends-button' disabled={busy} onClick={() => void generate()}>Сгенерировать код</button>
+    <small>Код действует 10 минут. Новый код отменяет предыдущий.</small>
+    {invite && <label>Код приглашения
+      <input value={invite.code} readOnly onFocus={event => event.currentTarget.select()} />
+    </label>}
+    {error && <p role='alert'>{error}</p>}
+  </section>
+}

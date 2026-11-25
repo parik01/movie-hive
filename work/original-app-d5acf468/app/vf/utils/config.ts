@@ -4,7 +4,10 @@ import presets from '../presets'
 
 import type { THEME } from '../../consts'
 import type { StoreState } from '../../store'
+import { getPersistentSettings, reduceMotionEnabled } from '../../utils/settings'
 import {
+  CELL_LIMIT,
+  DEVICE_CLASS,
   DEFAULT_VOROFORCE_PRESET,
   type VOROFORCE_MODE,
   VOROFORCE_PRESET,
@@ -84,9 +87,24 @@ export const getVoroforceConfig = (state: StoreState) => {
     handleCustomLinkParam(customLinkBase64Param, state)
   }
 
+  const graphics = getPersistentSettings().hiveGraphics
+  const reducedMotion = reduceMotionEnabled()
+  const device = state.deviceClass ?? state.estimatedDeviceClass
+  const limits = { light: CELL_LIMIT.xxs, standard: CELL_LIMIT.sm, max: CELL_LIMIT.md }
+  const automatic = device === DEVICE_CLASS.high ? limits.max
+    : device === DEVICE_CLASS.mid ? limits.standard : limits.light
+  const graphicsLimit = graphics === 'auto' ? automatic : graphics ? limits[graphics] : undefined
+  const cells = graphicsLimit ?? cellLimit ?? config.cells
   config.cells = cellsOverrideParam
     ? Number.parseInt(cellsOverrideParam)
-    : (cellLimit ?? config.cells)
+    : reducedMotion ? Math.min(cells, limits.light) : cells
+  if (graphics || reducedMotion) {
+    const resolution = reducedMotion || config.cells <= limits.light ? 1
+      : config.cells <= limits.standard ? 1.5 : 2
+    config = mergeConfigs(config, { display: { renderer: {
+      pixelRatio: Math.min(window.devicePixelRatio || 1, resolution),
+    } } })
+  }
 
   if ('devTools' in userConfig) {
     config.devTools.enabled = !!userConfig.devTools

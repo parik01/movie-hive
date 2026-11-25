@@ -1,2 +1,30 @@
+.profile-progress-pill {
+  display: flex;
+  align-items: center;
+  flex: 1 1 250px;
+  gap: 10px;
+  padding: 5px 10px 5px 5px;
+  border-radius: 999px;
+  background: var(--cinema-surface);
+}
+.profile-progress-track {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  height: 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--cinema-line);
+}
+.profile-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cinema-accent);
+}
+.profile-progress-pill[data-tone=franchise] .profile-progress-fill { background: var(--cinema-warm); }
+.profile-progress-pill[data-complete=true] .profile-progress-fill { background: #83b68e; }
+.light .profile-progress-pill[data-complete=true] .profile-progress-fill { background: #3d7650; }
+.profile-progress-pill strong { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
 .film-card-episode .profile-progress-pill { display: flex; margin-top: 8px; }
 .episode-count-note { font-size: 12px; opacity: .78; }

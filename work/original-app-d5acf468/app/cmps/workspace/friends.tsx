@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bookmark, Film as FilmIcon, Plus, Star } from 'lucide-react'
+import { Bookmark, Copy, Film as FilmIcon, Plus, Star } from 'lucide-react'
 import type { FriendsState } from '../../../friends-api'
+import { accountClient } from '@/store/account'
 import { useLibrary } from '@/store/library'
 import { useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { loadCatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
+import { FriendProfileLink } from './friend-profile'
 import './friends.css'
 
-const identityKey = 'movie-hive-friends-key'
-function getIdentity() {
-  const key = localStorage.getItem(identityKey) ?? crypto.randomUUID()
-  localStorage.setItem(identityKey, key)
-  return key
-}
-
-async function loadFriends(key: string, data?: object, signal?: AbortSignal): Promise<FriendsState> {
+export async function loadFriends(data?: object, signal?: AbortSignal): Promise<FriendsState> {
+  const auth = await accountClient?.auth.getSession()
+  const token = auth?.data.session?.access_token
+  if (!token) throw new Error('Войдите, чтобы открыть раздел «Друзья».')
   const response = await fetch('/api/friends', {
     method: data ? 'POST' : 'GET', signal,
-    headers: { 'X-Friends-Key': key, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: data && JSON.stringify(data),
   })
   if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Лента пока недоступна.')
@@ -36,9 +34,7 @@ function FeedPoster({ film }: { film: CatalogSummary }) {
 }
 
 export function Friends() {
-  const [key] = useState(getIdentity)
   const [state, setState] = useState<FriendsState>()
-  const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -51,6 +47,7 @@ export function Friends() {
   const [searchFailed, setSearchFailed] = useState(false)
   const library = useLibrary(value => value.films)
   const openFilm = useWorkspace(value => value.openFilm)
+  const navigate = useWorkspace(value => value.navigate)
   const inviteFilm = useWorkspace(value => value.inviteFilm)
   const clearInvite = useWorkspace(value => value.clearInvite)
   const inviteForm = useRef<HTMLFormElement>(null)
@@ -78,8 +75,11 @@ export function Friends() {
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
       try {
-        const next = await loadFriends(key, undefined, controller.signal)
-        if (!controller.signal.aborted) setState(next)
+        const next = await loadFriends(undefined, controller.signal)
+        if (!controller.signal.aborted) {
+          if (!state) setError('')
+          setState(next)
+        }
       } catch (cause) {
         if (!controller.signal.aborted && !state) setError(cause instanceof Error ? cause.message : 'Лента пока недоступна.')
       } finally {
@@ -88,7 +88,7 @@ export function Friends() {
     }
     void refresh()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [key, busy, !!state])
+  }, [busy, !!state])
 
   useEffect(() => {
     if (query.trim().length < 2 || chosen) return
@@ -105,7 +105,7 @@ export function Friends() {
     if (busy) return false
     setBusy(true); setError(''); setNotice('')
     try {
-      setState(await loadFriends(key, data))
+      setState(await loadFriends(data))
       setNotice(message ?? '')
       return true
     } catch (cause) {
@@ -116,18 +116,25 @@ export function Friends() {
 
   return <section className={`friends-page${state && !me ? ' friends-onboarding' : ''}`} aria-labelledby='friends-heading'>
     <header className='friends-title'><h1 id='friends-heading'>Друзья</h1>
-      {me && <span>Мой код <strong>{me.code}</strong></span>}
+      {me && <div className='friends-code-ticket'>
+        <div><span>Код дружбы</span><strong>{me.code}</strong></div>
+        <button type='button' aria-label='Скопировать код дружбы' title='Скопировать код'
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(me.code)
+              setNotice('Код дружбы скопирован.')
+            } catch {
+              setNotice('Не удалось скопировать автоматически. Выделите код и скопируйте вручную.')
+            }
+          }}><Copy size={16} aria-hidden='true' /></button>
+      </div>}
     </header>
     {error && <p role='alert' className='friends-status'>{error}</p>}
     {notice && <p role='status' className='friends-status'>{notice}</p>}
-    {!state ? <p>Загружаем ленту…</p> : !me ? <form className='friends-panel friends-setup' onSubmit={event => {
-      event.preventDefault(); void act({ action: 'register', name })
-    }}>
-      <h2>Как вас видят друзья?</h2>
-      <p>Укажите имя, чтобы получить код для добавления в друзья.</p>
-      <label>Имя <input value={name} maxLength={36} required onChange={event => setName(event.target.value)} /></label>
-      <button type='submit' className='workspace-primary' disabled={busy || !name.trim()}>Получить код</button>
-    </form> : <div className='friends-layout'>
+    {!state ? !error && <p>Загружаем ленту…</p> : !me ? <div className='friends-panel friends-setup'>
+      <p>Укажите имя в профиле, чтобы открыть раздел «Друзья».</p>
+      <button type='button' className='workspace-primary' onClick={() => navigate('profile')}>Мой профиль</button>
+    </div> : <div className='friends-layout'>
       <div className='friends-feed'>
         <h2>Лента друзей</h2>
         {state.feed.length === 0 && <div className='friends-panel'>Здесь появятся просмотры, оценки и рецензии, которыми поделитесь вы и ваши друзья.</div>}
@@ -136,7 +143,8 @@ export function Friends() {
             <FeedPoster film={post.film} />
           </button>
           <div>
-            <div className='friends-byline'><strong>{post.author.code === me.code ? 'Вы' : post.author.name}</strong>
+            <div className='friends-byline'>
+              {post.author.code === me.code ? <strong>Вы</strong> : <FriendProfileLink {...post.author} />}
               <time dateTime={new Date(post.createdAt).toISOString()}>{new Date(post.createdAt).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</time>
             </div>
             <button type='button' className='friends-film-title' onClick={() => openFilm(new Film(post.film))}>{post.film.title}</button>
@@ -160,7 +168,7 @@ export function Friends() {
           event.preventDefault(); void act({ action: 'add', code }, 'Друг добавлен.').then(ok => { if (ok) setCode('') })
         }}>
           <h2>Мои друзья</h2>
-          {state.friends.length > 0 && <ul>{state.friends.map(friend => <li key={friend.code}>{friend.name}</li>)}</ul>}
+          {state.friends.length > 0 && <ul>{state.friends.map(friend => <li key={friend.code}><FriendProfileLink {...friend} /></li>)}</ul>}
           <label>Код друга <input value={code} maxLength={8} placeholder='8 символов' onChange={event => setCode(event.target.value.toUpperCase())} /></label>
           <button type='submit' className='friends-button' disabled={busy || !/^[A-F0-9]{8}$/.test(code)}><Plus size={14} />Добавить друга</button>
         </form>

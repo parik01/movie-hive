@@ -126,7 +126,7 @@ export function VoteGame({ practice, onPractice, onBack }: { practice: boolean; 
         <div className='vote-count'><Users size={15} aria-hidden='true' /> {practice ? 'Пробная игра · тестовый напарник' : `${room.players} из 2 игроков`}</div>
         {!practice && <button className='vote-leave' onClick={() => void send('leave')} disabled={pending}>Выйти из комнаты</button>}
       </div>
-      {film ? <div className='vote-round' key={film.tmdbId}>
+      {film ? <div className='vote-round' data-matched={room.matched || undefined} key={film.tmdbId}>
         <div className='vote-film-info'>
           <h2>{film.title}</h2>
           <p className='vote-film-meta'>{(film.genres ?? []).map(genre => genreNames[genre] || genre).join(' · ')}</p>

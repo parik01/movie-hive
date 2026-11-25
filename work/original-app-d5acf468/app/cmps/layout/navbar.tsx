@@ -23,7 +23,7 @@ export const Navbar = () => {
   }))
 
   const buttonClassnames =
-    '!size-6 [&_svg]:!size-4 lg:!size-8 lg:[&_svg]:!size-5 pointer-events-auto rounded-full cursor-pointer'
+    'workspace-menu-trigger pointer-events-auto'
   const { page, menuOpen, setMenuOpen, setRandomOpen } = useWorkspace()
   if (page !== 'hive') return null
 
@@ -31,6 +31,7 @@ export const Navbar = () => {
     <div className='workspace-hive-nav pointer-events-none fixed inset-x-0 bottom-0 z-60 flex w-full flex-row items-center justify-between gap-1 p-3 md:top-0 md:bottom-auto md:justify-end md:px-9 md:py-9'>
       <button className='workspace-menu-trigger pointer-events-auto' aria-label='Случайный фильм' title='Случайный фильм' onClick={() => setRandomOpen(true)}>
         <Shuffle size={18} aria-hidden='true' />
+        <span>Случайный фильм</span>
       </button>
       <button
         className='workspace-menu-trigger pointer-events-auto'
@@ -41,11 +42,12 @@ export const Navbar = () => {
         onClick={() => setMenuOpen(!menuOpen)}
       >
         <Clapperboard size={18} aria-hidden='true' />
+        <span>Меню</span>
       </button>
       <div className='flex flex-row gap-1'>
         <Button
           variant='ghost'
-          size='icon'
+          size='default'
           aria-label='Настройки'
           onClick={toggleSettingsOpen}
           onPointerDown={(event) => {
@@ -58,12 +60,14 @@ export const Navbar = () => {
             'border border-foreground': settingsOpen,
           })}
         >
-          <Settings />
+          <Settings size={18} aria-hidden='true' />
+          <span>Настройки</span>
         </Button>
         {hasFavorites && (
           <Button
             variant='ghost'
-            size='icon'
+            size='default'
+            aria-label='Избранное'
             onClick={toggleFavoritesOpen}
             onPointerDown={(event) => {
               if (favoritesOpen) {
@@ -75,7 +79,8 @@ export const Navbar = () => {
               'border border-foreground': favoritesOpen,
             })}
           >
-            <Heart />
+            <Heart size={18} aria-hidden='true' />
+            <span>Избранное</span>
           </Button>
         )}
       </div>

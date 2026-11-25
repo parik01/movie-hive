@@ -8,6 +8,8 @@ export const genreNames: Record<string, string> = {
   Romance: 'Мелодрама', 'Science Fiction': 'Фантастика', 'TV Movie': 'Телефильм',
   Thriller: 'Триллер', War: 'Военный', Western: 'Вестерн',
   'Anime': 'Аниме', 'Science-Fiction': 'Фантастика', 'Supernatural': 'Сверхъестественное',
+  Foreign: 'Зарубежное', Medical: 'Медицина', Legal: 'Юридическое', Espionage: 'Шпионское',
+  Children: 'Детское', Sports: 'Спорт', Food: 'Кулинария', Travel: 'Путешествия', Adult: 'Для взрослых',
 }
 export const kindNames = { movie: 'Фильм', tv: 'Сериал', cartoon: 'Мультфильм', anime: 'Аниме' }
 export function posterUrl(film: Pick<Film, 'poster' | 'posterUrl'>) {

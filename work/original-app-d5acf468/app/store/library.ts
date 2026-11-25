@@ -1,8 +1,34 @@
 import { create } from 'zustand'
 import type { FilmData } from '@/vf/utils/films'
+import type { GameResult } from '../../choice-games'
+import { achievementProgress, achievementTickets, ticketIds, type AchievementTicketId } from './achievement-tickets'
+export type { AchievementTicketId } from './achievement-tickets'
 
 export const LIBRARY_KEY = 'movie-hive-library-v1'
 export interface EpisodeProgress { season: number; episode: number }
+export interface PlaybackProgress {
+  time: number
+  duration: number
+  completed: boolean
+  updatedAt: number
+  nextEpisode?: EpisodeProgress
+  seriesEnded?: boolean
+}
+export const episodeKey = (season: number, episode: number) => `${season}:${episode}`
+export function latestPlayback(entry: FilmEntry | undefined) {
+  return Object.entries(entry?.playback ?? {}).sort((a, b) => b[1].updatedAt - a[1].updatedAt)[0]
+}
+export function resumablePlayback(entry: FilmEntry | undefined) {
+  const latest = latestPlayback(entry)
+  if (latest && (latest[1].time > 0 || latest[1].nextEpisode)) return latest
+  return Object.entries(entry?.playback ?? {}).filter(([, position]) => position.time > 0)
+    .sort((a, b) => b[1].updatedAt - a[1].updatedAt)[0]
+}
+export function isEpisodeComplete(entry: FilmEntry | undefined, { season, episode }: EpisodeProgress) {
+  const marker = entry?.progress
+  return !!(entry?.watched || entry?.playback?.[episodeKey(season, episode)]?.completed ||
+    (marker && (marker.season > season || (marker.season === season && marker.episode >= episode))))
+}
 export interface FilmEntry {
   watched?: boolean
   watchedAt?: number
@@ -12,36 +38,79 @@ export interface FilmEntry {
   review?: string
   details?: FilmData
   progress?: EpisodeProgress | null
+  progressUpdatedAt?: number
+  resumeHidden?: boolean
+  playback?: Record<string, PlaybackProgress>
 }
-export interface Collection { id: string; name: string; films: number[] }
-export type AchievementTicketId = 'first-session'
-interface LibraryData {
+export const collectionColors = ['amber', 'plum', 'teal', 'ink'] as const
+export interface Collection {
+  id: string
+  name: string
+  films: number[]
+  description?: string
+  coverId?: number
+  color?: typeof collectionColors[number]
+}
+export interface LibraryData {
   version: 1
   films: Record<string, FilmEntry>
   collections: Collection[]
   firstTicketOpened?: boolean
   earnedTickets: AchievementTicketId[]
+  ticketDates?: Partial<Record<AchievementTicketId, number>>
   featuredTicket: AchievementTicketId | null
+  togetherResults?: Record<string, GameResult>
+  deletedCollections?: string[]
 }
 interface LibraryState extends LibraryData {
   error: string
+  ownerId: string | null
+  selectOwner: (id: string | null) => void
+  replaceSyncedLibrary: (id: string, content: LibraryData) => boolean
   openFirstTicket: () => boolean
+  claimTicket: (ticket: AchievementTicketId) => boolean
   setFeaturedTicket: (ticket: AchievementTicketId | null) => boolean
+  recordGame: (result: GameResult, ownerId: string | null) => void
   updateFilm: (id: number, patch: FilmEntry) => void
+  recordPlayback: (id: number, key: string, progress: Omit<PlaybackProgress, 'updatedAt'>, details: FilmData) => void
   createCollection: (name: string, filmId?: number) => string | undefined
   toggleCollection: (collectionId: string, filmId: number) => void
+  editCollection: (id: string, fields: Pick<Collection, 'name' | 'description' | 'coverId' | 'color'>) => boolean
+  deleteCollection: (id: string) => boolean
+  setCollectionFilm: (id: string, filmId: number, included: boolean, details?: FilmData) => boolean
+  importBackup: (backup: LibraryData) => boolean
 }
-const empty = (): LibraryData => ({ version: 1, films: {}, collections: [], earnedTickets: [], featuredTicket: null })
-export function readLibrary(storage: Pick<Storage, 'getItem'>): LibraryData {
-  const raw = storage.getItem(LIBRARY_KEY)
-  if (!raw) return empty()
-  const data = JSON.parse(raw)
-  if (data.version !== 1 || !data.films || !Array.isArray(data.collections)) throw new Error('Invalid library')
+export const emptyLibrary = (): LibraryData => ({ version: 1, films: {}, collections: [], earnedTickets: [], featuredTicket: null })
+export function readLibrary(storage: Pick<Storage, 'getItem'>, key = LIBRARY_KEY): LibraryData {
+  const raw = storage.getItem(key)
+  return raw ? parseLibrary(JSON.parse(raw)) : emptyLibrary()
+}
+
+export function parseLibrary(value: unknown): LibraryData {
+  if (!value || typeof value !== 'object') throw new Error('Invalid library')
+  const data = value as LibraryData
+  if (data.version !== 1 || !data.films || typeof data.films !== 'object' || Array.isArray(data.films) ||
+    !Array.isArray(data.collections)) throw new Error('Invalid library')
   const earnedTickets: AchievementTicketId[] = Array.isArray(data.earnedTickets)
-    ? data.earnedTickets.filter((ticket: unknown) => ticket === 'first-session')
+    ? [...new Set(data.earnedTickets.filter(ticket => ticketIds.includes(ticket)))]
     : []
   if (data.firstTicketOpened && !earnedTickets.includes('first-session')) earnedTickets.unshift('first-session')
-  return { ...data, earnedTickets, featuredTicket: earnedTickets.includes(data.featuredTicket) ? data.featuredTicket : null }
+  const featuredTicket = data.featuredTicket && earnedTickets.includes(data.featuredTicket) ? data.featuredTicket : null
+  const ticketDates: LibraryData['ticketDates'] = {}
+  for (const ticket of earnedTickets) {
+    const date = data.ticketDates?.[ticket]
+    if (typeof date === 'number' && Number.isFinite(date) && date > 0 && date <= 8.64e15) ticketDates[ticket] = date
+  }
+  const togetherResults = Object.fromEntries(Object.entries(data.togetherResults ?? {}).flatMap(([id, entry]) =>
+    entry && id === entry.id && /^[A-F0-9]{8}:\d{13}:\d+$/.test(id) && Number.isFinite(entry.date) && entry.date > 0 && entry.date <= 8.64e15
+      ? [[id, { id, date: entry.date, firstTry: entry.firstTry === true, usedVeto: entry.usedVeto === true, dice: entry.dice === true }]] : []))
+  return { version: 1, films: data.films, collections: data.collections, firstTicketOpened: data.firstTicketOpened === true || undefined,
+    earnedTickets, featuredTicket, ticketDates, togetherResults,
+    deletedCollections: Array.isArray(data.deletedCollections) ? [...new Set(data.deletedCollections.filter(id => typeof id === 'string'))] : [] }
+}
+
+export function snapshotLibrary({ films, collections, firstTicketOpened, earnedTickets, featuredTicket, ticketDates, togetherResults, deletedCollections }: LibraryData): LibraryData {
+  return { version: 1, films, collections, firstTicketOpened, earnedTickets, featuredTicket, ticketDates, togetherResults, deletedCollections }
 }
 
 export function selectShowcaseTicket({ earnedTickets, featuredTicket }: LibraryData) {
@@ -49,28 +118,47 @@ export function selectShowcaseTicket({ earnedTickets, featuredTicket }: LibraryD
 }
 
 export const useLibrary = create<LibraryState>((set, get) => {
-  let initial = empty(), error = ''
+  const storageKey = (ownerId: string | null) => ownerId ? `${LIBRARY_KEY}:${ownerId}` : LIBRARY_KEY
+  let initial = emptyLibrary(), error = ''
   try { initial = readLibrary(localStorage) } catch { error = 'Не удалось прочитать сохранённые данные.' }
   const save = (data: LibraryData) => {
     try {
-      localStorage.setItem(LIBRARY_KEY, JSON.stringify(data))
-      set({ ...data, error: '' })
+      localStorage.setItem(storageKey(get().ownerId), JSON.stringify(data))
+      set({ ticketDates: undefined, togetherResults: undefined, deletedCollections: undefined, ...data, error: '' })
       return true
     } catch {
       set({ error: 'Не удалось сохранить изменения в браузере. Попробуйте ещё раз.' })
       return false
     }
   }
-  const data = (): LibraryData => ({
-    version: 1, films: get().films, collections: get().collections, firstTicketOpened: get().firstTicketOpened,
-    earnedTickets: get().earnedTickets, featuredTicket: get().featuredTicket,
-  })
+  const data = () => snapshotLibrary(get())
   return {
-    ...initial, error,
+    ...initial, error, ownerId: null,
+    selectOwner(ownerId) {
+      if (ownerId === get().ownerId) return
+      try {
+        set({ ...emptyLibrary(), firstTicketOpened: undefined, ticketDates: undefined, togetherResults: undefined, deletedCollections: undefined, ...readLibrary(localStorage, storageKey(ownerId)), ownerId, error: '' })
+      } catch {
+        set({ ...emptyLibrary(), firstTicketOpened: undefined, ticketDates: undefined, togetherResults: undefined, deletedCollections: undefined, ownerId, error: 'Не удалось прочитать сохранённые данные.' })
+      }
+    },
+    replaceSyncedLibrary(id, content) {
+      return get().ownerId === id && save(content)
+    },
     openFirstTicket() {
-      if (get().earnedTickets.includes('first-session')) return true
-      if (!Object.values(get().films).some(film => film.watched)) return false
-      return save({ ...data(), firstTicketOpened: true, earnedTickets: [...get().earnedTickets, 'first-session'] })
+      return get().claimTicket('first-session')
+    },
+    claimTicket(ticket) {
+      const current = data()
+      if (current.earnedTickets.includes(ticket)) return true
+      if (achievementProgress(current.films, current.collections, current.togetherResults)[ticket] < achievementTickets[ticket].target) return false
+      return save({ ...current, firstTicketOpened: ticket === 'first-session' || current.firstTicketOpened,
+        earnedTickets: [...current.earnedTickets, ticket], ticketDates: { ...current.ticketDates, [ticket]: Date.now() } })
+    },
+    recordGame(result, ownerId) {
+      const state = get()
+      if (state.ownerId !== ownerId || state.togetherResults?.[result.id]) return
+      save({ ...data(), togetherResults: { ...state.togetherResults, [result.id]: result } })
     },
     setFeaturedTicket(ticket) {
       if (ticket && !get().earnedTickets.includes(ticket)) return false
@@ -80,8 +168,17 @@ export const useLibrary = create<LibraryState>((set, get) => {
       const next = { ...patch }
       if (next.watched === true && !get().films[id]?.watched) next.watchedAt = Date.now()
       if (next.watched === false) next.watchedAt = undefined
+      if (next.progress !== undefined) next.progressUpdatedAt = next.progress ? Date.now() : undefined
       if (next.rating !== undefined) next.rating = Math.max(0, Math.min(5, Math.round(next.rating * 2) / 2))
       save({ ...data(), films: { ...get().films, [id]: { ...get().films[id], ...next } } })
+    },
+    recordPlayback(id, key, progress, details) {
+      const entry = get().films[id]
+      const previous = entry?.playback?.[key]
+      const next = { ...previous, ...progress, completed: progress.completed || !!previous?.completed, updatedAt: Date.now() }
+      if (previous?.time === next.time && previous.duration === next.duration && previous.completed === next.completed) return
+      get().updateFilm(id, { details, playback: { ...entry?.playback, [key]: next },
+        ...(key === 'movie' && progress.completed ? { watched: true } : {}) })
     },
     createCollection(name, filmId) {
       const clean = name.trim().slice(0, 60)
@@ -94,9 +191,51 @@ export const useLibrary = create<LibraryState>((set, get) => {
       return save({ ...data(), collections }) ? id : undefined
     },
     toggleCollection(collectionId, filmId) {
-      save({ ...data(), collections: get().collections.map(item => item.id !== collectionId ? item : {
-        ...item, films: item.films.includes(filmId) ? item.films.filter(id => id !== filmId) : [...item.films, filmId],
+      const collection = get().collections.find(item => item.id === collectionId)
+      if (collection) get().setCollectionFilm(collectionId, filmId, !collection.films.includes(filmId))
+    },
+    setCollectionFilm(id, filmId, included, details) {
+      const current = data()
+      const target = current.collections.find(item => item.id === id)
+      if (!target || !Number.isSafeInteger(filmId)) return false
+      if (target.films.includes(filmId) === included) return true
+      const films = details ? { ...current.films, [filmId]: { ...current.films[filmId], details: { ...details, ...current.films[filmId]?.details } } } : current.films
+      return save({ ...current, films, collections: current.collections.map(item => item.id !== id ? item : {
+        ...item, films: included ? [...item.films, filmId] : item.films.filter(value => value !== filmId),
+        coverId: !included && item.coverId === filmId ? undefined : item.coverId,
       }) })
+    },
+    editCollection(id, fields) {
+      const current = data()
+      const target = current.collections.find(item => item.id === id)
+      const name = fields.name.trim().slice(0, 60)
+      if (!target || !name || current.collections.some(item => item.id !== id && item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return false
+      return save({ ...current, collections: current.collections.map(item => item.id !== id ? item : {
+        ...item, name, description: fields.description?.trim().slice(0, 280) || undefined,
+        color: fields.color && collectionColors.includes(fields.color) ? fields.color : undefined,
+        coverId: fields.coverId !== undefined && target.films.includes(fields.coverId) ? fields.coverId : undefined,
+      }) })
+    },
+    deleteCollection(id) {
+      const current = data()
+      if (!current.collections.some(item => item.id === id)) return false
+      return save({ ...current, collections: current.collections.filter(item => item.id !== id),
+        deletedCollections: [...new Set([...(current.deletedCollections ?? []), id])] })
+    },
+    importBackup(backup) {
+      const current = data()
+      const films = { ...current.films }
+      for (const [id, entry] of Object.entries(backup.films)) films[id] = { ...entry, ...films[id] }
+      const collections = new Map(current.collections.map(item => [item.id, item]))
+      for (const item of backup.collections) {
+        if (current.deletedCollections?.includes(item.id)) continue
+        const stored = collections.get(item.id)
+        collections.set(item.id, stored ? { ...stored, films: [...new Set([...stored.films, ...item.films])] } : item)
+      }
+      return save({ ...current, films, collections: [...collections.values()],
+        earnedTickets: [...new Set([...current.earnedTickets, ...backup.earnedTickets])],
+        ticketDates: { ...backup.ticketDates, ...current.ticketDates }, featuredTicket: current.featuredTicket ?? backup.featuredTicket,
+        togetherResults: { ...backup.togetherResults, ...current.togetherResults } })
     },
   }
 })

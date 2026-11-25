@@ -1,4 +1,3 @@
-import { randomBytes, randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { CatalogFilm, CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 
@@ -6,30 +5,15 @@ type Person = { code: string; name: string }
 type Activity = { id: string; author: Person; film: CatalogSummary; watched: boolean; rating?: number; review?: string; createdAt: number }
 type Invite = { id: string; sender: Person; recipient: Person; film: CatalogSummary; status: 'pending' | 'accepted' | 'declined' }
 export interface FriendsState { profile: Person | null; friends: Person[]; feed: Activity[]; invitations: Invite[] }
-interface Profile extends Person { friends: Set<string> }
+type FriendRecord = Person & { account_id: string }
+type ActivityRow = { author_id: string; film_id: number; film: CatalogSummary; watched: boolean; rating: number | null; review: string | null; created_at: string }
+type InviteRow = { id: string; sender_id: string; recipient_id: string; film: CatalogSummary; status: Invite['status'] }
 
-export function createFriendsApi(catalog: CatalogFilm[]) {
+export function createFriendsApi(catalog: CatalogFilm[], authUrl?: string, publishableKey?: string) {
   const catalogById = new Map(catalog.map(film => [film.id, film]))
-  const profiles = new Map<string, Profile>()
-  const keysByCode = new Map<string, string>()
-  const activity = new Map<string, Activity>()
-  const invitations: Invite[] = []
-  const publicPerson = ({ code, name }: Profile): Person => ({ code, name })
+  const publicPerson = ({ code, name }: Person): Person => ({ code, name })
   const filmSummary = ({ id, title, kind, release_year, poster_path, poster_url, tmdb_type, tmdb_id }: CatalogFilm): CatalogSummary =>
     ({ id, title, kind, release_year, poster_path, poster_url, tmdb_type, tmdb_id })
-  const state = (profile?: Profile): FriendsState => {
-    if (!profile) return { profile: null, friends: [], feed: [], invitations: [] }
-    const friends = [...profile.friends].flatMap(key => {
-      const friend = profiles.get(key)
-      return friend ? [publicPerson(friend)] : []
-    })
-    const visible = new Set([profile.code, ...friends.map(friend => friend.code)])
-    return {
-      profile: publicPerson(profile), friends,
-      feed: [...activity.values()].filter(post => visible.has(post.author.code)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 50),
-      invitations: invitations.filter(invite => invite.sender.code === profile.code || invite.recipient.code === profile.code).slice(-25).reverse(),
-    }
-  }
 
   return async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
     if (request.url?.split('?')[0] !== '/api/friends') return next()
@@ -38,11 +22,67 @@ export function createFriendsApi(catalog: CatalogFilm[]) {
       response.end(JSON.stringify(payload))
     }
     const fail = (status: number, error: string) => send(status, { error })
-    const identity = request.headers['x-friends-key']
-    if (typeof identity !== 'string' || !/^[a-f0-9-]{36}$/i.test(identity)) return fail(400, 'Не удалось открыть профиль друзей.')
-    const profile = profiles.get(identity)
-    if (request.method === 'GET') return send(200, state(profile))
+    const authorization = request.headers.authorization
+    if (!authorization?.startsWith('Bearer ')) return fail(401, 'Войдите, чтобы открыть раздел «Друзья».')
+    if (!authUrl || !publishableKey) return fail(503, 'Вход сейчас недоступен.')
+    const options = {
+      headers: { Authorization: authorization, apikey: publishableKey },
+      redirect: 'error' as const,
+    }
+    function database(path: string, { method = 'GET', body, prefer }: { method?: string; body?: object; prefer?: string } = {}) {
+      return fetch(new URL(`/rest/v1/${path}`, authUrl), {
+        ...options, method, headers: { ...options.headers, 'Content-Type': 'application/json', ...(prefer && { Prefer: prefer }) },
+        body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(5000),
+      })
+    }
+    async function rpc<T>(procedure: string, args: object): Promise<T> {
+      const result = await database(`rpc/${procedure}`, { method: 'POST', body: args })
+      if (!result.ok) throw new Error('Friends database request failed')
+      return result.json() as Promise<T>
+    }
+    let identity: string
+    let directory: FriendRecord[]
+    try {
+      const user = await fetch(new URL('/auth/v1/user', authUrl), { ...options, signal: AbortSignal.timeout(5000) })
+      if ([401, 403].includes(user.status)) return fail(401, 'Войдите снова, чтобы открыть раздел «Друзья».')
+      if (!user.ok) return fail(503, 'Не удалось проверить вход.')
+      const { id } = await user.json() as { id?: string }
+      if (!id) return fail(401, 'Не удалось проверить вход.')
+      identity = id
+
+      directory = await rpc<FriendRecord[]>('get_friends_directory', {})
+    } catch { return fail(503, 'Не удалось загрузить список друзей.') }
+
+    const profile = directory.find(person => person.account_id === identity)
+    async function sendState() {
+      if (!profile) return send(200, { profile: null, friends: [], feed: [], invitations: [] } satisfies FriendsState)
+      try {
+        const [posts, invites] = await Promise.all([
+          database('friend_activity?select=author_id,film_id,film,watched,rating,review,created_at&order=created_at.desc&limit=50'),
+          database('friend_watch_invites?select=id,sender_id,recipient_id,film,status&order=created_at.desc&limit=25'),
+        ])
+        if (!posts.ok || !invites.ok) return fail(503, 'Не удалось загрузить ленту и приглашения.')
+        const [activity, invitations] = await Promise.all([posts.json() as Promise<ActivityRow[]>, invites.json() as Promise<InviteRow[]>])
+        const people = new Map(directory.map(person => [person.account_id, publicPerson(person)]))
+        return send(200, {
+          profile: publicPerson(profile),
+          friends: directory.filter(person => person.account_id !== identity).map(publicPerson),
+          feed: activity.flatMap(row => {
+            const author = people.get(row.author_id)
+            return author ? [{ id: `${author.code}:${row.film_id}`, author, film: row.film, watched: row.watched,
+              rating: row.rating ?? undefined, review: row.review ?? undefined, createdAt: Date.parse(row.created_at) }] : []
+          }),
+          invitations: invitations.flatMap(row => {
+            const sender = people.get(row.sender_id)
+            const recipient = people.get(row.recipient_id)
+            return sender && recipient ? [{ id: row.id, sender, recipient, film: row.film, status: row.status }] : []
+          }),
+        } satisfies FriendsState)
+      } catch { return fail(503, 'Не удалось загрузить ленту и приглашения.') }
+    }
+    if (request.method === 'GET') return sendState()
     if (request.method !== 'POST') return fail(405, 'Действие недоступно.')
+    if (!profile) return fail(409, 'Сначала укажите имя в «Моём профиле».')
     let data: Record<string, unknown>
     try {
       let body = ''
@@ -54,48 +94,65 @@ export function createFriendsApi(catalog: CatalogFilm[]) {
       data = JSON.parse(body)
       if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(400, 'Не удалось прочитать запрос.')
     } catch { return fail(400, 'Не удалось прочитать запрос.') }
-    if (data.action === 'register') {
-      if (profile) return send(200, state(profile))
-      const name = typeof data.name === 'string' ? data.name.trim().slice(0, 36) : ''
-      if (!name) return fail(400, 'Введите имя.')
-      if (profiles.size >= 250) return fail(409, 'Все места для пробных профилей заняты.')
-      let code: string
-      do { code = randomBytes(4).toString('hex').toUpperCase() } while (keysByCode.has(code))
-      const created = { code, name, friends: new Set<string>() }
-      profiles.set(identity, created)
-      keysByCode.set(code, identity)
-      return send(201, state(created))
-    }
-    if (!profile) return fail(409, 'Сначала укажите имя.')
-    const targetKey = typeof data.code === 'string' ? keysByCode.get(data.code.trim().toUpperCase()) : undefined
-    const target = targetKey && profiles.get(targetKey)
+    const code = typeof data.code === 'string' ? data.code.trim().toUpperCase() : ''
+    const target = directory.find(person => person.code === code && person.account_id !== identity)
     const film = typeof data.filmId === 'number' ? catalogById.get(data.filmId) : undefined
     if (data.action === 'add') {
-      if (!target || !targetKey || targetKey === identity) return fail(404, 'Проверьте код друга.')
-      profile.friends.add(targetKey)
-      target.friends.add(identity)
+      if (!/^[0-9A-F]{8}$/.test(code) || code === profile.code) return fail(404, 'Проверьте код друга.')
+      try {
+        if (!await rpc<boolean>('add_friend_by_code', { friend_code: code })) return fail(404, 'Проверьте код друга.')
+        directory = await rpc<FriendRecord[]>('get_friends_directory', {})
+      } catch { return fail(503, 'Не удалось обновить список друзей. Попробуйте ещё раз.') }
+    } else if (data.action === 'collection-invite') {
+      if (!target) return fail(404, 'Друг не найден.')
+      if (typeof data.collectionId !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.collectionId)) {
+        return fail(400, 'Не удалось найти коллекцию.')
+      }
+      try {
+        const result = await fetch(new URL('/rest/v1/shared_collection_members', authUrl), {
+          method: 'POST',
+          headers: { Authorization: authorization, apikey: publishableKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ collection_id: data.collectionId, account_id: target.account_id, label: target.name }),
+          signal: AbortSignal.timeout(5000), redirect: 'error',
+        })
+        if (result.status === 409) return fail(409, 'Друг уже приглашён или входит в коллекцию.')
+        if (!result.ok) return fail(403, 'Приглашение не отправлено. Проверьте доступ к коллекции.')
+      } catch { return fail(503, 'Не удалось отправить приглашение.') }
     } else if (data.action === 'share') {
       if (!film) return fail(404, 'Фильм не найден в каталоге.')
       const watched = data.watched === true
       const rating = typeof data.rating === 'number' && data.rating > 0 && data.rating <= 5 ? data.rating : undefined
       const review = typeof data.review === 'string' ? data.review.trim().slice(0, 2000) : undefined
       if (!watched && !rating && !review) return fail(400, 'Добавьте отметку, оценку или рецензию.')
-      const id = profile.code + ':' + film.id
-      activity.set(id, { id, author: publicPerson(profile), film: filmSummary(film), watched, rating, review, createdAt: Date.now() })
-      if (activity.size > 2500) activity.delete(activity.keys().next().value!)
+      try {
+        const result = await database('friend_activity?on_conflict=author_id,film_id', {
+          method: 'POST', prefer: 'resolution=merge-duplicates',
+          body: { author_id: identity, film_id: film.id, film: filmSummary(film), watched, rating: rating ?? null,
+            review: review || null, created_at: new Date().toISOString() },
+        })
+        if (!result.ok) return fail(503, 'Не удалось сохранить публикацию.')
+      } catch { return fail(503, 'Не удалось сохранить публикацию.') }
     } else if (data.action === 'invite') {
-      if (!target || !targetKey || !profile.friends.has(targetKey)) return fail(404, 'Друг не найден.')
+      if (!target) return fail(404, 'Друг не найден.')
       if (!film) return fail(404, 'Фильм не найден в каталоге.')
-      if (!invitations.some(i => i.sender.code === profile.code && i.recipient.code === target.code && i.film.id === film.id && i.status === 'pending')) {
-        invitations.push({ id: randomUUID(), sender: publicPerson(profile), recipient: publicPerson(target), film: filmSummary(film), status: 'pending' })
-        if (invitations.length > 1000) invitations.shift()
-      }
+      try {
+        const result = await database('friend_watch_invites', {
+          method: 'POST', body: { recipient_id: target.account_id, film_id: film.id, film: filmSummary(film) },
+        })
+        if (!result.ok && result.status !== 409) return fail(503, 'Не удалось отправить приглашение.')
+      } catch { return fail(503, 'Не удалось отправить приглашение.') }
     } else if (data.action === 'reply') {
-      const invite = invitations.find(item => item.id === data.id && item.recipient.code === profile.code)
-      if (!invite || invite.status !== 'pending') return fail(404, 'Приглашение уже обработано или недоступно.')
+      if (typeof data.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.id)) return fail(404, 'Приглашение недоступно.')
       if (data.status !== 'accepted' && data.status !== 'declined') return fail(400, 'Выберите ответ.')
-      invite.status = data.status
+      try {
+        const result = await database(`friend_watch_invites?id=eq.${data.id}&status=eq.pending&select=id`, {
+          method: 'PATCH', prefer: 'return=representation', body: { status: data.status },
+        })
+        if (!result.ok) return fail(503, 'Не удалось сохранить ответ.')
+        const rows = await result.json() as { id: string }[]
+        if (!rows.length) return fail(404, 'Приглашение уже обработано или недоступно.')
+      } catch { return fail(503, 'Не удалось сохранить ответ.') }
     } else return fail(400, 'Действие недоступно.')
-    return send(200, state(profile))
+    return sendState()
   }
 }

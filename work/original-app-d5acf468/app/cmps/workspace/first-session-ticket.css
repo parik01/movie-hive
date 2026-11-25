@@ -6,23 +6,18 @@
   gap: 10px;
   margin-bottom: 16px;
 }
-.first-session-preview label { display: grid; gap: 4px; font-size: 12px; }
-.first-session-preview select {
-  padding: 7px 10px;
-  border: 1px solid var(--workspace-line, #666);
-  border-radius: 6px;
-  background: var(--workspace-panel, #20232b);
-  color: var(--workspace-ink, #efebe4);
+.first-session-rarity { display: grid; gap: 4px; font-size: 12px; }
+.ticket-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 210px));
+  gap: 24px;
 }
-.first-session-display { width: min(210px, 100%); }
+.first-session-display { min-width: 0; }
+.ticket-rarity-section + .ticket-rarity-section { margin-top: 32px; }
+.first-session-display > h3 { margin: 10px 0 4px; }
+.first-session-display > p { margin: 0 0 12px; }
+.first-session-display > .first-session-preview { align-items: center; font-size: 12px; }
 .first-session-ticket { position: relative; display: block; }
-.first-session-display + .first-session-preview { margin-top: 12px; }
-.first-session-ticket svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: hidden;
-}
 .first-session-locked {
   box-sizing: border-box;
   width: 100%;
@@ -39,6 +34,86 @@
   color: #e6dbc9;
   font-size: 12px;
 }
+.ticket-edition { container-type: inline-size; }
+.ticket-edition-paper {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 3cqw;
+  aspect-ratio: 259 / 612;
+  padding: 8cqw 6cqw;
+  mask-image: radial-gradient(circle at 6cqw 0, transparent 2.3cqw, #000 2.6cqw),
+    radial-gradient(circle at 6cqw 100%, transparent 2.3cqw, #000 2.6cqw);
+  mask-size: 12cqw 100%;
+  mask-composite: intersect;
+  color: #243d60;
+  background: linear-gradient(135deg, #e8ded0, #dbe6ea 41%, #efe0e8 68%, #e6d8bd);
+  font: 700 7.4cqw/1.02 var(--cinema-ticket);
+  text-align: center;
+}
+[data-rarity='regular'] .ticket-edition-paper {
+  background: linear-gradient(130deg, #e7be8b, #f6d6a2 53%, #bf895b);
+  color: #23190f;
+}
+.ticket-edition-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 2cqw;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 5cqw;
+  font: 700 4.5cqw/1.1 var(--cinema-ticket);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.ticket-edition-art {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid currentColor;
+  background: #211e20;
+}
+.ticket-edition-art img {
+  position: absolute;
+  width: calc(var(--art-columns) * 112%);
+  max-width: none;
+  height: 100%;
+  inset-block-start: 0;
+  inset-inline-start: calc(-1 * var(--art-column) * 112% - 6% + var(--art-pan));
+}
+.ticket-edition-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ticket-edition-paper > strong { text-transform: uppercase; text-wrap: balance; }
+.ticket-edition-fields {
+  border-top: 1px solid currentColor;
+  font: 700 4.5cqw/1.15 var(--cinema-ticket);
+  text-transform: uppercase;
+  text-align: start;
+}
+.ticket-edition-field {
+  display: grid;
+  grid-template-columns: 33% 1fr;
+  border-bottom: 1px solid #80808065;
+}
+.ticket-edition-field > span { padding: 1.1cqw 1.1cqw; overflow-wrap:anywhere; }
+.ticket-edition-field > span:last-child { border-inline-start: 1px solid #80808065; overflow-wrap: anywhere; }
+.profile-diary-ticket .ticket-edition-fields {
+  font-size: 4.7cqw;
+}
+.ticket-edition-footer {
+  padding: 5cqw 2cqw;
+  border-block: 1px solid currentColor;
+  font: 700 5.5cqw/1 var(--cinema-ticket);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+[data-rarity='legendary'] .ticket-edition-paper {
+  color: #f0cc83;
+  background: radial-gradient(ellipse at 76% 25%, #321d15, #171313 46%, #100f11 76%);
+}
+[data-rarity='legendary'] .ticket-edition-footer {
+  border: 0;
+  background: linear-gradient(115deg, #a45f3a, #f9d68a 45%, #ce8e51 78%, #a85b39);
+  color: #26150e;
+}
+.first-session-ticket[data-rarity='legendary'] { filter: drop-shadow(0 0 8px #d783394f); }
 .first-session-preview button, .first-session-locked button, .first-session-actions button {
   padding: 7px 15px;
   border: 1px solid #b89c70;
@@ -75,18 +150,33 @@
   background: #08090c;
   box-shadow: 0 1px 1px #a4927b66;
 }
-.first-session-paper { width: min(210px, 90%); margin: -4px auto 0; overflow: hidden; }
+.first-session-paper { width: min(230px, 100%); padding: 0 10px 8px; margin: -4px auto 0; overflow: hidden; }
 .first-session-paper[data-printing='true'] > .first-session-ticket {
   animation: first-session-feed 1.45s steps(18, end) both;
 }
-.first-session-paper[data-printing='false'] > [data-rarity='rare']::after {
+.first-session-paper[data-printing='true'] > [data-rarity='legendary'] { animation-duration: 1.8s; }
+.ticket-edition-paper::after {
   content: '';
   position: absolute;
-  inset: 3% 2%;
+  inset: 0;
   pointer-events: none;
   background: linear-gradient(115deg, transparent 34%, #abffe6aa 44%, #fffac5cc 49%, #eebbffaa 53%, transparent 65%);
   background-size: 280% 100%;
   mix-blend-mode: screen;
+  opacity: 0;
+}
+[data-rarity='legendary'] .ticket-edition-paper::after {
+  background-image: linear-gradient(115deg, transparent 38%, #ab542c80 45%, #ffe6abbe 50%, #d0804966 54%, transparent 63%);
+}
+.profile-diary-ticket :is([data-rarity='rare'],[data-rarity='legendary']) .ticket-edition-paper::after {
+  background-position: 50% 0;
+  opacity: .48;
+}
+.profile-diary-ticket:is(:hover,:focus-visible) :is([data-rarity='rare'],[data-rarity='legendary']) .ticket-edition-paper::after {
+  animation: first-session-foil 1.3s ease-out;
+}
+.first-session-display .ticket-edition:hover .ticket-edition-paper::after,
+.first-session-paper[data-printing='false'] .ticket-edition-paper::after {
   animation: first-session-foil 1.3s ease-out both;
 }
 .first-session-actions { display: flex; justify-content: center; margin-top: 12px; }
@@ -95,10 +185,12 @@
   to { transform: translateY(0); }
 }
 @keyframes first-session-foil {
-  from { background-position: 110% 0; }
+  from { background-position: 110% 0; opacity: 1; }
   to { background-position: -10% 0; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .profile-diary-ticket:is(:hover,:focus-visible) :is([data-rarity='rare'],[data-rarity='legendary']) .ticket-edition-paper::after { animation: none; }
   .first-session-paper[data-printing='true'] > .first-session-ticket { animation-duration: .001s; }
-  .first-session-paper[data-printing='false'] > [data-rarity='rare']::after { animation: none; opacity: 0; }
+  .first-session-display .ticket-edition:hover .ticket-edition-paper::after,
+  .first-session-paper[data-printing='false'] .ticket-edition-paper::after { animation: none; opacity: 0; }
 }

@@ -1,40 +1,67 @@
 .friends-page { display:grid; gap:22px; }
-.friends-title { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-.friends-title h1 { font-size:clamp(34px,6vw,58px); font-weight:800; line-height:1; }
-.friends-title span { color:var(--workspace-muted,#bab9c9); font-size:13px; }
-.friends-title strong { color:#e6c58e; font-family:monospace; letter-spacing:.1em; margin-left:6px; user-select:all; }
+.friends-title { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.friends-code-ticket {
+  display:flex;align-items:center;gap:12px;padding:7px 8px 7px 12px;
+  border:1px dashed var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-surface);
+}
+.friends-code-ticket span{display:block;color:var(--cinema-muted);font-size:11px}
+.friends-code-ticket strong{display:block;color:var(--cinema-accent);font-family:ui-monospace,monospace;letter-spacing:.12em;user-select:all}
+.friends-code-ticket button{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--cinema-radius-small);color:var(--cinema-accent);cursor:pointer}
+.friends-code-ticket button:hover{background:var(--cinema-raised)}
 .friends-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(230px,320px); gap:22px; }
 .friends-feed,.friends-sidebar { display:grid; gap:12px; align-content:start; }
-.friends-page h2 { font-size:17px; font-weight:700; }
+.friends-page h2 { font:600 var(--cinema-section-size)/1.2 var(--cinema-heading); }
 .friends-panel {
-  display:grid; gap:10px; border:1px solid #938aa444; border-radius:12px; padding:15px;
-  background:var(--workspace-panel,#201e2c); overflow-wrap:anywhere;
+  display:grid; gap:10px; border:1px solid var(--cinema-line); border-radius:var(--cinema-radius-panel); padding:15px;
+  background:var(--cinema-surface); overflow-wrap:anywhere;
 }
 .friends-onboarding { justify-items:center; padding-top:clamp(18px,6vh,70px); }
 .friends-onboarding .friends-title { justify-content:center; }
 .friends-setup { width:min(100%,440px); padding:clamp(18px,4vw,30px); }
 .friends-setup h2,.friends-setup p { text-align:center; }
 .friends-watchlist { margin-top:10px; font-size:12px; }
-.friends-watchlist[aria-pressed='true'] { color:#e6c58e; }
+.friends-watchlist[aria-pressed='true'] { color:var(--cinema-accent); }
 .friends-post { grid-template-columns:62px minmax(0,1fr); gap:14px; }
-.friends-poster { display:grid; place-items:center; aspect-ratio:2/3; overflow:hidden; border-radius:5px; background:#31304a; color:#ead3b0; }
+.friends-poster { display:grid; place-items:center; aspect-ratio:2/3; overflow:hidden; border-radius:var(--cinema-radius); background:var(--cinema-raised); color:var(--cinema-accent); }
 .friends-poster img { width:100%; height:100%; object-fit:cover; }
 .friends-film-link { align-self:start; width:100%; cursor:pointer; }
 .friends-film-title { display:block; font-weight:750; font-size:17px; text-align:left; cursor:pointer; }
-.friends-film-title:hover,.friends-search button:hover { text-decoration:underline; }
+.friends-film-title:hover,.friends-search button:hover { color:var(--workspace-accent,#e6c58e); }
 .friends-byline,.friends-post-meta,.friends-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.friends-byline,.friends-post-meta { color:var(--workspace-muted,#bcb8c9); font-size:12px; }
+.friends-byline,.friends-post-meta { color:var(--cinema-muted); font-size:12px; }
 .friends-post-meta span { display:inline-flex; align-items:center; gap:4px; }
-.friends-post-meta svg { color:#e6c58e; }
+.friends-post-meta svg { color:var(--cinema-accent); }
 .friends-review { margin-top:8px; white-space:pre-wrap; line-height:1.55; }
 .friends-panel label { display:grid; gap:5px; font-size:13px; }
 .friends-panel p,.friends-status { font-size:13px; line-height:1.4; }
-.friends-panel :is(input,select,.friends-button) { border:1px solid #a095ac64; border-radius:7px; padding:8px; color:inherit; background:var(--workspace-panel,#272337); }
+.friends-panel :is(input,select,.friends-button) { border:1px solid var(--cinema-line); border-radius:var(--cinema-radius); padding:8px; color:inherit; background:var(--cinema-raised); }
 .friends-panel :is(input,select) { width:100%; min-width:0; }
 .friends-button { display:inline-flex; align-items:center; justify-content:center; gap:5px; cursor:pointer; }
-.friends-button:hover:not(:disabled) { border-color:#e6c58e; }
+.friends-button:hover:not(:disabled) { border-color:var(--cinema-accent); }
 .friends-page button:disabled { opacity:.5; cursor:default; }
-.friends-page :is(button,input,select):focus-visible { outline:2px solid #e6c58e; outline-offset:2px; }
+.friends-page :is(button,input,select):focus-visible { outline:2px solid var(--cinema-accent); outline-offset:2px; }
 .friends-search button { text-align:left; padding:4px 0; cursor:pointer; }
-.friends-invite { display:grid; gap:4px; padding-top:8px; border-top:1px solid #938aa444; }
+.friends-invite { display:grid; gap:4px; padding-top:8px; border-top:1px solid var(--cinema-line); }
 @media(max-width:720px) { .friends-layout { grid-template-columns:minmax(0,1fr); } }
+.friend-profile-link {
+  color: inherit;
+  font-weight: 650;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  text-decoration-color: var(--cinema-muted);
+  cursor: pointer;
+}
+.friend-profile-link:hover { color: var(--cinema-accent); }
+.workspace-settings-panel.friend-profile-panel { width: min(680px, calc(100vw - 32px)); }
+.friend-profile-identity { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+.friend-profile-identity .workspace-profile-avatar { width: 52px; height: 52px; }
+.friend-profile-section { display: grid; gap: 10px; }
+.friend-profile-section h3 { font-weight: 650; }
+.friend-profile-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 12px; }
+.friend-profile-films li { min-width: 0; }
+.friend-profile-films button { display: grid; gap: 6px; width: 100%; font-size: 13px; text-align: start; cursor: pointer; }
+.friend-profile-film-art { display: block; overflow: hidden; border-radius: 8px; aspect-ratio: 2 / 3; background: var(--background); }
+.friend-profile-film-art img { width: 100%; height: 100%; object-fit: cover; }
+.friend-profile-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.friend-profile-pages button:disabled { opacity: .5; cursor: default; }

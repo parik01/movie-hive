@@ -18,9 +18,8 @@ export const estimateDeviceClass = async () => {
   } else if (isSmallScreen || isTablet) {
     estimatedDeviceClass = DEVICE_CLASS.low
   } else {
-    const gpuTier = await getGPUTier()
-    console.log('gpuTier', gpuTier)
-    switch (gpuTier.tier) {
+    const gpuTier = await getGPUTier({ benchmarksURL: '/gpu-benchmarks' }).catch(() => null)
+    switch (gpuTier?.tier) {
       case 3:
         estimatedDeviceClass = DEVICE_CLASS.high
         break

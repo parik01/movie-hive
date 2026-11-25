@@ -1,32 +1,79 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Award } from 'lucide-react'
-import { useLibrary } from '@/store/library'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Film as FilmIcon } from 'lucide-react'
+import { isEpisodeComplete, latestPlayback, useLibrary, type FilmEntry } from '@/store/library'
+import { achievementLeaders, achievementProgress } from '@/store/achievement-tickets'
 import { useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
-import { CATALOG_PAGE_SIZE, loadCatalogSeries, type CatalogSeries } from '../views/film/view/local-catalog'
-import { FirstSessionTicket } from './first-session-ticket'
+import { posterUrl } from '@/utils/film-presentation'
+import { CATALOG_PAGE_SIZE, loadCatalogEpisodes, loadCatalogSeries, type CatalogSeries } from '../views/film/view/local-catalog'
+import { AchievementAlbum } from './first-session-ticket'
 import { EpisodeCount, ProgressPill } from '../views/film/view/episode-count'
 import './profile-milestones.css'
 
 export function Achievements() {
-  const { films, collections } = useLibrary()
-  const entries = Object.values(films)
-  const watched = entries.filter(entry => entry.watched).length
-  const goals = [
-    { title: '10 просмотренных', count: watched, target: 10 },
-    { title: '5 оценок', count: entries.filter(entry => entry.rating).length, target: 5 },
-    { title: 'Первое мнение', count: entries.filter(entry => entry.review?.trim()).length, target: 1 },
-    { title: 'Первая коллекция', count: collections.length, target: 1 },
-  ]
+  const films = useLibrary(state => state.films)
+  const collections = useLibrary(state => state.collections)
+  const results = useLibrary(state => state.togetherResults)
+  const owner = useLibrary(state => state.ownerId)
+  const progress = useMemo(() => achievementProgress(films, collections, results), [films, collections, results])
+  const leaders = useMemo(() => achievementLeaders(films), [films])
   return <section className='profile-milestones' aria-labelledby='profile-achievements-title'>
     <h2 id='profile-achievements-title'>Достижения</h2>
-    <FirstSessionTicket eligible={watched > 0} />
-    <ul>{goals.map(goal => <li key={goal.title}>
-      <Award size={20} aria-hidden='true' />
-      <span>{goal.title}</span>
-      <strong>{goal.count >= goal.target ? 'Открыто' : `${goal.count} из ${goal.target}`}</strong>
-    </li>)}</ul>
+    <AchievementAlbum key={owner ?? 'guest'} progress={progress} leaders={leaders} />
   </section>
+}
+
+function SeriesRow({ film, entry, complete }: { film: Film; entry: FilmEntry; complete: boolean }) {
+  const openFilm = useWorkspace(state => state.openFilm)
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  const request = useRef<AbortController>(undefined)
+  useEffect(() => () => request.current?.abort(), [])
+  const artwork = posterUrl(film)
+
+  async function advance() {
+    if (request.current || complete) return
+    const controller = new AbortController()
+    const owner = useLibrary.getState().ownerId
+    request.current = controller
+    setBusy(true)
+    setStatus('')
+    try {
+      const available = (await loadCatalogEpisodes(film.tmdbId, film.imdbId, AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])))
+        .slice().sort((a, b) => a.season - b.season || a.episode - b.episode)
+      const library = useLibrary.getState()
+      if (controller.signal.aborted || library.ownerId !== owner) return
+      const current = library.films[film.tmdbId]
+      const playback = latestPlayback(current)
+      const [season, episode] = playback?.[0].split(':').map(Number) ?? []
+      const known = available.find(item => item.season === season && item.episode === episode)
+      const next = available.find(item => !isEpisodeComplete(current, item) && (!known ||
+        item.season > known.season || item.season === known.season && item.episode >= known.episode))
+      if (!next) {
+        setStatus(available.length ? 'Следующей доступной серии нет' : 'Список серий пока недоступен')
+        return
+      }
+      library.updateFilm(film.tmdbId, { progress: { season: next.season, episode: next.episode } })
+      setStatus(useLibrary.getState().error || `Сохранено · сезон ${next.season}, серия ${next.episode}`)
+    } catch { if (!controller.signal.aborted) setStatus('Не удалось загрузить серии. Попробуйте ещё раз') }
+    finally { if (!controller.signal.aborted) { request.current = undefined; setBusy(false) } }
+  }
+
+  return <li className='profile-series-progress profile-series-with-poster'>
+    <span className='profile-series-poster' aria-hidden='true'>
+      {artwork ? <img src={artwork} alt='' loading='lazy' width={52} height={78} /> : <FilmIcon size={19} />}
+    </span>
+    <div>
+      <div className='profile-series-heading'>
+        <button type='button' onClick={() => openFilm(film)}>{film.title}</button>
+        <span>{complete ? 'Завершено' : entry.progress ? `Сезон ${entry.progress.season} · серия ${entry.progress.episode}` : entry.playback ? 'Начато' : 'Не начато'}</span>
+      </div>
+      <EpisodeCount film={film} marker={entry.progress} watched={complete} />
+      {!complete && <button className='profile-series-next' type='button' disabled={busy}
+        aria-label={`Отметить следующую серию: ${film.title}`} onClick={() => void advance()}>{busy ? 'Загружаем…' : '+1 серия'}</button>}
+      {status && <p role='status'>{status}</p>}
+    </div>
+  </li>
 }
 
 export function ViewingProgress() {
@@ -53,20 +100,21 @@ export function ViewingProgress() {
 
   const entries = Object.values(films)
   const episodes = entries.flatMap(entry => {
-    if (!entry.details || !(entry.progress || entry.watched || entry.watchlist)) return []
+    const hasPlayback = Object.values(entry.playback ?? {}).some(position =>
+      position.time > 0 || position.completed || position.nextEpisode || position.seriesEnded)
+    if (!entry.details || !(entry.progress || hasPlayback || entry.watched)) return []
     const film = new Film(entry.details)
-    return film.mediaType === 'tv' ? [{ film, progress: entry.progress, watched: entry.watched }] : []
+    return film.mediaType === 'tv' ? [{ film, entry, complete: !!entry.watched || !!latestPlayback(entry)?.[1].seriesEnded }] : []
   })
+  const active = episodes.filter(item => !item.complete)
+  const complete = episodes.filter(item => item.complete)
+  const rows = (items: typeof episodes) => <ul>{items.map(item => <SeriesRow key={item.film.tmdbId} {...item} />)}</ul>
   return <section className='profile-milestones' aria-labelledby='profile-progress-title'>
     <h2 id='profile-progress-title'>Прогресс просмотра</h2>
     <h3>Сериалы и аниме</h3>
-    {episodes.length ? <ul>{episodes.map(({ film, progress, watched }) => <li className='profile-series-progress' key={film.tmdbId}>
-      <div className='profile-series-heading'>
-        <button onClick={() => openFilm(film)}>{film.title}</button>
-        <span>{progress ? `Сезон ${progress.season} · серия ${progress.episode}` : watched ? 'Просмотрено' : 'Не начато'}</span>
-      </div>
-      <EpisodeCount film={film} marker={progress} watched={watched} />
-    </li>)}</ul> : <p>Отметь последний просмотренный эпизод в карточке сериала или аниме.</p>}
+    {!!active.length && <section><h4>Смотрю сейчас</h4>{rows(active)}</section>}
+    {!!complete.length && <details className='profile-completed-series'><summary>Завершено · {complete.length}</summary>{rows(complete)}</details>}
+    {!episodes.length && <p>Отметь последний просмотренный эпизод в карточке сериала или аниме.</p>}
     <h3>Франшизы</h3>
     {status === 'loading' && <p role='status'>Загружаем прогресс…</p>}
     {status === 'error' && <p role='status'>Не удалось загрузить франшизы.</p>}
@@ -75,7 +123,17 @@ export function ViewingProgress() {
       const next = group.members.find(member => !films[member.id]?.watched)
       return <li className='profile-franchise-progress' key={group.key}>
         <button onClick={() => openFilm(new Film(next ?? group.members[0]))}>{group.title}</button>
-        <ProgressPill label={group.title} count={count} total={group.members.length} />
+        <ProgressPill label={group.title} count={count} total={group.members.length} tone='franchise' />
+        {next && <button type='button' className='profile-franchise-next' onClick={() => openFilm(new Film(next))}>Дальше: {next.title}{next.release_year ? ` (${next.release_year})` : ''}</button>}
+        <details><summary>Все части · {group.members.length}</summary><ol className='profile-franchise-parts'>
+          {group.members.map(item => {
+            const art = posterUrl(new Film(item))
+            return <li key={item.id}><button type='button' onClick={() => openFilm(new Film(item))}>
+              {art && <img src={art} alt='' loading='lazy' />}
+              <span>{item.title}</span>{films[item.id]?.watched && <small>Просмотрено</small>}
+            </button></li>
+          })}
+        </ol></details>
       </li>
     })}</ul> : <p>Отмеченные части франшиз появятся здесь после просмотра.</p>)}
   </section>

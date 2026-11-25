@@ -1,0 +1,58 @@
+import { useMemo } from 'react'
+import { useLibrary } from '@/store/library'
+import { Film } from '@/vf/utils/films'
+import { genreNames } from '@/utils/film-presentation'
+
+const increment = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1)
+const rank = (map: Map<string, number>) => [...map].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'ru'))
+const monthKey = (date: Date) => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
+const monthLabel = new Intl.DateTimeFormat('ru-RU', { month: 'short', year: 'numeric' })
+
+export function ProfileTaste() {
+  const films = useLibrary(state => state.films)
+  const stats = useMemo(() => {
+    const ratings = Array<number>(10).fill(0)
+    const genres = new Map<string, number>(), directors = new Map<string, number>(), decades = new Map<string, number>()
+    const months = new Map<string, number>()
+    for (const entry of Object.values(films)) {
+      if (entry.rating && entry.rating >= 0.5 && entry.rating <= 5) ratings[Math.round(entry.rating * 2) - 1]++
+      if (!entry.watched) continue
+      if (entry.watchedAt && Number.isFinite(entry.watchedAt) && entry.watchedAt <= 8.64e15) increment(months, monthKey(new Date(entry.watchedAt)))
+      if (!entry.details) continue
+      const film = new Film(entry.details)
+      for (const genre of new Set(film.genres?.map(genre => genreNames[genre] || genre))) increment(genres, genre)
+      for (const name of new Set(film.director?.split('|').map(name => name.trim()).filter(Boolean))) increment(directors, name)
+      if (Number.isSafeInteger(film.year) && film.year >= 1880 && film.year <= new Date().getFullYear()) increment(decades, `${Math.floor(film.year / 10) * 10}-е`)
+    }
+    const now = new Date()
+    const recent = Array.from({ length: 12 }, (_, i) => {
+      const month = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)
+      return { name: monthLabel.format(month), count: months.get(monthKey(month)) ?? 0 }
+    })
+    return { ratings, genres: rank(genres).slice(0, 3), director: rank(directors)[0], decade: rank(decades)[0], recent, hasDates: months.size > 0 }
+  }, [films])
+  const ratingPeak = Math.max(1, ...stats.ratings)
+  const monthPeak = Math.max(1, ...stats.recent.map(month => month.count))
+  return <section className='profile-taste' aria-labelledby='profile-taste-title'>
+    <h2 id='profile-taste-title'>Статистика вкуса</h2>
+    <div className='profile-taste-grid'>
+      <section><h3>Мои оценки</h3>{stats.ratings.some(Boolean) ? <ol className='profile-taste-chart'>
+        {stats.ratings.map((count, index) => <li key={index}>
+          <span>{((index + 1) / 2).toLocaleString('ru')} ★</span>
+          <span className='profile-taste-chart-track' aria-hidden='true'><span style={{ width: `${count / ratingPeak * 100}%` }} /></span>
+          <strong>{count}</strong>
+        </li>)}</ol> : <p>Оценки появятся здесь после первой отметки</p>}</section>
+      <section><h3>Что смотрю чаще</h3>
+        {stats.genres.length ? <ol>{stats.genres.map(([genre, count]) => <li key={genre}>{genre} · {count}</li>)}</ol> : <p>Пока нет данных о жанрах</p>}
+        {stats.director && <p>Режиссёр · {stats.director[0]} ({stats.director[1]})</p>}
+        {stats.decade && <p>Десятилетие · {stats.decade[0]} ({stats.decade[1]})</p>}
+      </section>
+      <section><h3>Просмотры по месяцам</h3>{stats.hasDates ? <ol className='profile-taste-chart'>
+        {stats.recent.map(month => <li key={month.name}>
+          <span>{month.name}</span><span className='profile-taste-chart-track' aria-hidden='true'>
+            <span style={{ width: `${month.count / monthPeak * 100}%` }} />
+          </span><strong>{month.count}</strong>
+        </li>)}</ol> : <p>Календарь заполнится, когда появятся отметки с датой просмотра</p>}</section>
+    </div>
+  </section>
+}

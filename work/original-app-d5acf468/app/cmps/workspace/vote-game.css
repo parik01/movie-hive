@@ -5,7 +5,8 @@
 .vote-leave:hover{color:inherit}
 .vote-room-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .vote-count{display:flex;align-items:center;gap:8px;color:var(--workspace-muted,#9ba9be);font-size:12px}
-.vote-lobby{border:1px solid var(--workspace-line,#ffffff19);border-radius:20px;background:var(--workspace-panel,#171b24)}
+.vote-lobby{border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.vote-round[data-matched=true] .vote-poster{outline:1px solid var(--cinema-accent);outline-offset:3px;box-shadow:0 0 22px color-mix(in srgb,var(--cinema-accent) 20%,transparent)}
 .vote-lobby{display:grid;justify-items:center;gap:15px;padding:44px 24px;text-align:center}
 .vote-lobby h2,.vote-film-info h2{font-size:clamp(21px,4vw,38px);line-height:1.1;letter-spacing:-.035em;font-weight:700}
 .vote-lobby p,.vote-lobby small,.vote-film-meta,.vote-status{color:var(--workspace-muted,#aab4c7);font-size:13px}

@@ -4,8 +4,6 @@ import App from './app'
 import ErrorBoundary from './cmps/common/error-boundary'
 import config from './config'
 import { initTelemetry } from './utils/telemetry/init-telemetry'
-import { initVoroforce } from './vf'
-import { Voroforce } from './voroforce'
 import './styles.css'
 
 initTelemetry()
@@ -19,11 +17,10 @@ window.addEventListener('DOMContentLoaded', () => {
       <StrictMode>
         <ErrorBoundary>
           <App />
-          <Voroforce />
         </ErrorBoundary>
       </StrictMode>,
     )
   } else {
-    void initVoroforce({ force: true })
+    void import('./vf').then(({ initVoroforce }) => initVoroforce({ force: true }))
   }
 })

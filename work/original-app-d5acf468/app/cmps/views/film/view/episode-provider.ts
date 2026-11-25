@@ -1,4 +1,8 @@
 import type { EpisodeProgress } from '../../../../store/library'
+export interface CatalogEpisode extends EpisodeProgress {
+  name?: string
+  image?: string
+}
 
 // The curated catalog assigned local IDs before the TVmaze import.
 const curatedShowIds = new Map([
@@ -13,7 +17,7 @@ async function providerJson<T>(url: string, signal: AbortSignal): Promise<T | un
   return await response.json() as T
 }
 
-export async function fetchProviderEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<EpisodeProgress[]> {
+export async function fetchProviderEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<CatalogEpisode[]> {
   if (id <= -2000000) {
     const anime = await providerJson<{ episodes?: number }>(`https://shikimori.one/api/animes/${-2000000 - id}`, signal)
     const total = Math.min(10000, Math.max(0, Number(anime?.episodes) || 0))
@@ -25,13 +29,13 @@ export async function fetchProviderEpisodes(id: number, imdbId: string | undefin
     tvmazeId = show?.id
   }
   if (!tvmazeId) return []
-  const episodes = await providerJson<{ season: number; number: number | null }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/episodes`, signal)
+  const episodes = await providerJson<{ season: number; number: number | null; name?: string; image?: { medium?: string } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/episodes`, signal)
   const keys = new Set<string>()
   return (episodes ?? []).flatMap(item => {
     if (!item.number || item.season < 1) return []
     const key = `${item.season}:${item.number}`
     if (keys.has(key)) return []
     keys.add(key)
-    return [{ season: item.season, episode: item.number }]
+    return [{ season: item.season, episode: item.number, name: item.name, image: item.image?.medium }]
   }).sort((a, b) => a.season - b.season || a.episode - b.episode)
 }

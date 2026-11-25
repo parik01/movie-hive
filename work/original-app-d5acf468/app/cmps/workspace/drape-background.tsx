@@ -49,6 +49,7 @@ export interface DrapeBackgroundProps {
   interactive?: boolean;
   /** Receive pointer input from the scrollable page when used as a fixed background. */
   interactionRef?: RefObject<HTMLElement | null>;
+  paused?: boolean;
 }
 
 // Simulation, in px and seconds, stepped at a fixed rate so it behaves the
@@ -425,11 +426,19 @@ export default function DrapeBackground({
   pleat = 34,
   interactive = true,
   interactionRef,
+  paused = false,
 }: DrapeBackgroundProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const litRef = useRef<HTMLSpanElement>(null);
   const shadeRef = useRef<HTMLSpanElement>(null);
+  const pauseRef = useRef(paused);
+  const syncAnimationRef = useRef<() => void>(undefined);
+
+  useEffect(() => {
+    pauseRef.current = paused;
+    syncAnimationRef.current?.();
+  }, [paused]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -466,6 +475,7 @@ export default function DrapeBackground({
     let carry = 0;
     let quiet = 0;
     let visible = true;
+    let scrollIdle: number | undefined;
     let colorKey = "";
 
     const readColors = () => {
@@ -519,7 +529,7 @@ export default function DrapeBackground({
 
     const frame = (now: number) => {
       raf = 0;
-      if (!(visible && cloth)) {
+      if (!visible || !cloth || pauseRef.current || scrollIdle !== undefined) {
         return;
       }
       carry += last ? Math.min((now - last) / 1000, 0.1) : STEP;
@@ -546,7 +556,7 @@ export default function DrapeBackground({
     };
 
     const start = () => {
-      if (!raf && visible && !reduceMotion) {
+      if (!raf && visible && !reduceMotion && !pauseRef.current && scrollIdle === undefined) {
         last = 0;
         quiet = 0;
         raf = requestAnimationFrame(frame);
@@ -595,6 +605,26 @@ export default function DrapeBackground({
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
     const interactionRoot = interactionRef?.current ?? root;
+    const suspend = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      carry = 0;
+    };
+    syncAnimationRef.current = () => {
+      if (pauseRef.current) suspend();
+      else start();
+    };
+    const onScroll = () => {
+      suspend();
+      window.clearTimeout(scrollIdle);
+      scrollIdle = window.setTimeout(() => {
+        scrollIdle = undefined;
+        start();
+      }, 150);
+    };
+    if (interactionRef && !reduceMotion) {
+      interactionRoot.addEventListener("scroll", onScroll, { passive: true });
+    }
     const isBackgroundPointer = (event: PointerEvent) =>
       interactionRoot === root || event.target === interactionRoot;
 
@@ -676,6 +706,9 @@ export default function DrapeBackground({
 
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(scrollIdle);
+      syncAnimationRef.current = undefined;
+      interactionRoot.removeEventListener("scroll", onScroll);
       resizeObserver.disconnect();
       intersection.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);

@@ -1,6 +1,8 @@
+const mediaBaseUrl = import.meta.env.VITE_TEXTURES_BASE_URL ?? '/media'
+
 const mediaConfig = {
   enabled: true,
-  baseUrl: import.meta.env.VITE_TEXTURES_BASE_URL ?? '/media',
+  baseUrl: import.meta.env.VITE_DDS_ATLAS_BASE_URL ?? mediaBaseUrl,
   preload: 'first', // 'v0', 'first' or false
   compressionFormat: 'dds', // or 'ktx'
   versions: [
@@ -51,7 +53,7 @@ export const uncompressedSingleMediaVersionConfig = {
   layers: 50000, // real layer count for 50000/54: 925.9 = 926
   virtualLayers: 50,
   layerIndexStart: 0,
-  layerSrcFormat: '/single/{INDEX}.jpg',
+  layerSrcFormat: (index: number) => `${mediaBaseUrl}/single/${index}.jpg`,
   type: 'uncompressed-single',
 }
 

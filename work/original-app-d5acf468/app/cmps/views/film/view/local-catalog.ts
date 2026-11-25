@@ -1,17 +1,22 @@
 import type { FilmData, Film } from '../../../../vf/utils/films'
-import type { EpisodeProgress } from '../../../../store/library'
-import { fetchProviderEpisodes } from './episode-provider'
+import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
 
 export interface CatalogSummary extends FilmData { id: number; title: string }
-export interface CatalogFilm extends CatalogSummary { cast: string }
+export interface CatalogFilm extends CatalogSummary { cast: string; release_date?: string; vote_count?: number }
 export const CATALOG_PAGE_SIZE = 48
-export interface CatalogFilters { query: string; kind: string; genre: string; actor: string; director: string; pageNumber: number }
+export interface CatalogFilters {
+  query: string; kind: string; genre: string; actor: string; director: string; pageNumber: number
+  sort?: string; decade?: string; minRating?: string; hideWatched?: boolean
+  genres?: string[]; includeAdult?: boolean; beforeYear?: string; maxRuntime?: string; seed?: string
+}
 export interface CatalogPage {
   items: CatalogSummary[]
   total: number
   allTotal: number
   page: number
   genres: string[]
+  decades?: number[]
+  correctedQuery?: string
 }
 export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string }
 export interface CatalogSeries { key: string; title: string; members: CatalogSummary[] }
@@ -21,13 +26,32 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
   if (!response.ok) throw new Error('Catalog unavailable')
   return await response.json() as T
 }
-export function loadCatalogPage(filters: CatalogFilters, signal: AbortSignal) {
-  return catalogRequest<CatalogPage>('', {
+export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = []) {
+  const params = new URLSearchParams({
     q: filters.query, kind: filters.kind, genre: filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
-  }, signal)
+    sort: filters.sort ?? '', decade: filters.decade ?? '', minRating: filters.minRating ?? '',
+  })
+  for (const genre of filters.genres ?? []) params.append('genres', genre)
+  if (filters.includeAdult) params.set('adult', '1')
+  if (filters.beforeYear) params.set('beforeYear', filters.beforeYear)
+  if (filters.maxRuntime) params.set('maxRuntime', filters.maxRuntime)
+  if (filters.seed) params.set('seed', filters.seed)
+  const response = await fetch(`/api/catalog?${params}`, excluded.length ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(excluded), signal,
+  } : { signal })
+  if (!response.ok) throw new Error('Catalog unavailable')
+  return await response.json() as CatalogPage
 }
-export function loadCatalogDetails(id: number, signal: AbortSignal) {
-  return catalogRequest<CatalogDetails>('/item', { id: String(id) }, signal)
+const detailsCache = new Map<number, { value: CatalogDetails; expires: number }>()
+export async function loadCatalogDetails(id: number, signal?: AbortSignal) {
+  const cached = detailsCache.get(id)
+  if (cached && cached.expires > Date.now()) return cached.value
+  const value = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, signal)
+  if (value.film) {
+    if (detailsCache.size >= 48) detailsCache.delete(detailsCache.keys().next().value!)
+    detailsCache.set(id, { value, expires: Date.now() + 120_000 })
+  }
+  return value
 }
 export function lookupCatalog(ids: string, signal: AbortSignal) {
   return catalogRequest<CatalogSummary[]>('/lookup', { ids }, signal)
@@ -35,11 +59,11 @@ export function lookupCatalog(ids: string, signal: AbortSignal) {
 export function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   return catalogRequest<CatalogSeries[]>('/series', { ids: ids.join(',') }, signal)
 }
-export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<EpisodeProgress[]> {
+export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<CatalogEpisode[]> {
   const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
   if (response.status === 404) return fetchProviderEpisodes(id, imdbId, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
   if (!response.ok) throw new Error('Episode data unavailable')
-  return await response.json() as EpisodeProgress[]
+  return await response.json() as CatalogEpisode[]
 }
 export function drawCatalogFilm(genre: string, references: number[], excluded: number[], signal: AbortSignal) {
   return catalogRequest<CatalogSummary | null>('/random', {
@@ -54,6 +78,23 @@ export function loadSimilarFilm(film: Film, excluded: Set<number>, signal: Abort
     id: String(film.tmdbId), kind: film.kind, genres: film.genres?.join(', ') ?? '',
     excluded: [...excluded].slice(-64).join(','),
   }, signal)
+}
+
+export async function loadSimilarShelf(film: Film, excluded: Set<number>, signal: AbortSignal) {
+  const genres = film.genres ?? []
+  if (!genres.length) return []
+  const pages = await Promise.all(genres.slice(0, 2).map(genre => loadCatalogPage({
+    query: '', kind: film.kind, genre, actor: '', director: '', pageNumber: 1, sort: 'popular',
+  }, signal)))
+  const candidates = new Map<number, { item: CatalogSummary; matched: Set<string> }>()
+  for (const [index, page] of pages.entries()) for (const item of page.items) {
+    if (item.id === film.tmdbId || excluded.has(item.id)) continue
+    const candidate = candidates.get(item.id) ?? { item, matched: new Set<string>() }
+    candidate.matched.add(genres[index])
+    for (const genre of String(item.genres ?? '').split(', ')) if (genres.includes(genre)) candidate.matched.add(genre)
+    candidates.set(item.id, candidate)
+  }
+  return [...candidates.values()].sort((a, b) => b.matched.size - a.matched.size).slice(0, 6).map(({ item }) => item)
 }
 export function similarFilm(film: Pick<Film, 'tmdbId' | 'genres'> & Partial<Pick<Film, 'kind'>>, catalog: CatalogFilm[], excluded = new Set<number>(), random = Math.random) {
   const source = catalog.find(item => item.id === film.tmdbId)

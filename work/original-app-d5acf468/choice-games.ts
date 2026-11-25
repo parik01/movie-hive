@@ -7,8 +7,35 @@ export const choiceGames = {
   blind: { title: 'Слепой выбор', description: 'Выберите историю по описанию и откройте её название.' },
   chain: { title: 'Цепочка уступок', description: 'По очереди задайте условия для фильма на вечер.' },
   envelopes: { title: 'Три конверта', description: 'Предложите фильмы и вместе откройте одну кинобобину.' },
+  vote: { title: 'Кино на двоих', description: 'Голосуйте за предложенные тайтлы, пока не совпадут ваши голоса.' },
+  tournament: { title: 'Кино-турнир', description: 'Голосуйте в парах: восемь тайтлов, четвертьфинал, полуфинал и финал.' },
+  shelves: { title: 'Пересечение полок', description: 'Найдите общие тайтлы или поделитесь любимыми, которые напарник ещё не смотрел.' },
 } as const
 export type ChoiceMode = keyof typeof choiceGames
+export const groupGames: readonly ChoiceMode[] = ['elimination', 'envelopes', 'vote', 'tournament']
+export const sharedScreenGames: readonly ChoiceMode[] = ['envelopes', 'veto', 'evening']
+export const reactions = ['🔥', '👀', '😬'] as const
+export interface RoomSettings {
+  size: number
+  kind: 'movie' | 'tv' | 'anime' | 'all'
+  watched: 'any' | 'everyone' | 'off'
+  duration: 'any' | 'short' | 'evening'
+  blindFrames: boolean
+  shelfMode: 'watchlist' | 'favorites'
+  tournamentSource: 'genre' | 'shelves' | 'nominations'
+  tournamentGenre: string
+}
+export const defaultRoomSettings: RoomSettings = {
+  size: 2, kind: 'movie', watched: 'off', duration: 'any', blindFrames: false, shelfMode: 'watchlist',
+  tournamentSource: 'genre', tournamentGenre: '',
+}
+export interface GameResult {
+  id: string
+  date: number
+  firstTry?: boolean
+  usedVeto?: boolean
+  dice?: boolean
+}
 export const genres = [['Comedy', 'Комедия'], ['Drama', 'Драма'], ['Action', 'Боевик'], ['Horror', 'Ужасы'], ['Thriller', 'Триллер'], ['Science Fiction', 'Фантастика'], ['Adventure', 'Приключения'], ['Animation', 'Анимация'], ['Mystery', 'Детектив']] as const
 export const moods = [
   ['light', 'Лёгкое'], ['tense', 'Напряжённое'], ['moving', 'Трогательное'], ['funny', 'Весёлое'],
@@ -34,10 +61,13 @@ export interface Preferences {
   vetoes: string[]
   watched: number[]
 }
-export interface ChoiceOption { key: number; film?: CatalogSummary; description?: string }
+export interface ChoiceOption { key: number; film?: CatalogSummary; description?: string; frame?: string; tags?: string[]; year?: number }
 export interface ChoiceState {
   code: string
   practice: boolean
+  local: boolean
+  seat: number
+  settings: RoomSettings
   mode: ChoiceMode
   players: number
   revision: number
@@ -51,6 +81,12 @@ export interface ChoiceState {
   roll?: number
   options: ChoiceOption[]
   winner?: CatalogSummary
+  previousWinner?: CatalogSummary
+  result?: GameResult
+  readyAgain: number
+  requestedAgain: boolean
+  reaction?: { value: (typeof reactions)[number]; seat: number; at: number }
+  bracket?: { round: number; match: number; entrants: CatalogSummary[]; winners: CatalogSummary[] }
   canVeto: boolean
   notice?: string
 }

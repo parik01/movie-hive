@@ -1,29 +1,59 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Bookmark, CheckCheck, Film as FilmIcon, Heart, Search, Star, Ticket, X } from 'lucide-react'
-import { Friends } from './friends'
-import { useShallowState } from '@/store'
-import { selectShowcaseTicket, useLibrary, type FilmEntry } from '@/store/library'
-import { destinations, pageFromHash, useWorkspace } from '@/store/workspace'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Bookmark, CheckCheck, ChevronDown, Film as FilmIcon, Heart, Play, Plus, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react'
+import { useAccount } from '@/store/account-state'
+import { collectionColors, latestPlayback, resumablePlayback, selectShowcaseTicket, useLibrary, type Collection, type FilmEntry } from '@/store/library'
+import { destinations, useWorkspace, type WorkspacePage } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
-import { CATALOG_PAGE_SIZE, loadCatalogPage, lookupCatalog, type CatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
-import { genreNames, kindNames, posterUrl } from '@/utils/film-presentation'
+import { CATALOG_PAGE_SIZE, loadCatalogDetails, loadCatalogPage, lookupCatalog, type CatalogFilters, type CatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
+import { genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { savedFilms } from '@/utils/workspace-films'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import DrapeBackground from './drape-background'
-import { Together } from './together'
-import { RandomFilm } from './random-film'
-import { Achievements, ViewingProgress } from './profile-milestones'
-import { FIRST_SESSION_TITLE, FirstSessionTicketArt } from './first-session-ticket'
+import { reduceMotionEnabled } from '@/utils/settings'
+import { achievementTickets, readyAchievementTickets } from '@/store/achievement-tickets'
 import { SlidingSelection } from './sliding-selection'
-import { WatchlistGallery } from './watchlist-gallery'
+import { WorkspaceSettings } from './workspace-settings'
 import './workspace.css'
+
+const loadFriends = () => import('./friends')
+const loadTogether = () => import('./together')
+const loadAccountProfile = () => import('./account-profile')
+const Friends = lazy(() => loadFriends().then(module => ({ default: module.Friends })))
+const Together = lazy(() => loadTogether().then(module => ({ default: module.Together })))
+const SharedCollections = lazy(() => import('./shared-collections').then(module => ({ default: module.SharedCollections })))
+const ShowcaseSettings = lazy(() => import('./profile-showcase').then(module => ({ default: module.ShowcaseSettings })))
+const AccountProfile = lazy(() => loadAccountProfile().then(module => ({ default: module.AccountProfile })))
+const AccountSignIn = lazy(() => loadAccountProfile().then(module => ({ default: module.AccountSignIn })))
+const RandomFilm = lazy(() => import('./random-film').then(module => ({ default: module.RandomFilm })))
+const Achievements = lazy(() => import('./profile-milestones').then(module => ({ default: module.Achievements })))
+const ViewingProgress = lazy(() => import('./profile-milestones').then(module => ({ default: module.ViewingProgress })))
+const TicketArt = lazy(() => import('./first-session-ticket').then(module => ({ default: module.TicketArt })))
+const PersonalCollection = lazy(() => import('./personal-collection').then(module => ({ default: module.PersonalCollection })))
+const ProfileTaste = lazy(() => import('./profile-taste').then(module => ({ default: module.ProfileTaste })))
+const LibraryTransfer = lazy(() => import('./library-transfer').then(module => ({ default: module.LibraryTransfer })))
+
+function preloadSection(page: WorkspacePage) {
+  if (page === 'hive') void import('@/voroforce').catch(() => {})
+  if (page === 'together') void loadTogether().catch(() => {})
+  if (page === 'profile' || page === 'friends') {
+    void loadAccountProfile().catch(() => {})
+    void import('./account-session').catch(() => {})
+  }
+  if (page === 'friends') void loadFriends().catch(() => {})
+}
+
+function SectionLoading() {
+  return <p className='workspace-section-loading' role='status'>Открываем раздел…</p>
+}
 
 function SlidingNavigation({ compact = false }: { compact?: boolean }) {
   const { page, navigate } = useWorkspace()
   return <nav aria-label='Разделы сайта' className='workspace-tab-scroll'>
     <SlidingSelection className='workspace-tabs'>
-      {destinations.map(item => <a key={item.id} href={`#${item.id}`}
+      {destinations.map(item => <a key={item.id} href={`/${item.id}`}
         aria-current={page === item.id ? 'page' : undefined}
+        onPointerEnter={event => { if (event.pointerType === 'mouse' && page !== item.id) preloadSection(item.id) }}
+        onFocus={() => { if (page !== item.id) preloadSection(item.id) }}
         onClick={event => { event.preventDefault(); navigate(item.id) }}>
         {item.label}{item.soon && !compact && <small>Скоро</small>}
       </a>)}
@@ -33,7 +63,6 @@ function SlidingNavigation({ compact = false }: { compact?: boolean }) {
 
 type LibraryFilter = 'diary' | 'watchlist' | 'watched' | 'favorite' | 'rated' | 'reviews' | 'collections'
 const libraryFilters: { id: LibraryFilter; label: string }[] = [
-  { id: 'diary', label: 'Дневник' },
   { id: 'watchlist', label: 'Хочу посмотреть' },
   { id: 'collections', label: 'Коллекции' },
 ]
@@ -44,28 +73,63 @@ const diaryFilters: { id: LibraryFilter; label: string }[] = [
 const isDiaryFilter = (filter: LibraryFilter) => diaryFilters.some(item => item.id === filter)
 const pluralWorks = (count: number) => ({ one: 'произведение', few: 'произведения', many: 'произведений', other: 'произведения', zero: 'произведений', two: 'произведения' })[new Intl.PluralRules('ru').select(count)]
 
-function PosterTile({ data, showReview = false }: { data: CatalogSummary; showReview?: boolean }) {
+function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
   const openFilm = useWorkspace(state => state.openFilm)
   const entry = useLibrary(state => state.films[data.id])
+  const isCatalog = catalogIndex !== undefined
   const [broken, setBroken] = useState(false)
+  const [useOriginalPoster, setUseOriginalPoster] = useState(false)
   const film = useMemo(() => new Film(data), [data])
+  const poster = posterUrl(film)
+  const eagerPoster = isCatalog && catalogIndex < 6
+  const tmdbPoster = isCatalog && !useOriginalPoster ? poster.match(/^(https:\/\/(?:image|media)\.tmdb\.org\/t\/p\/)w300_and_h450_bestv2(\/[^/?#]+)$/) : null
+  const posterSources = tmdbPoster ? `${tmdbPoster[1]}w185${tmdbPoster[2]} 185w, ${tmdbPoster[1]}w342${tmdbPoster[2]} 342w` : undefined
+  const posterSizes = `${eagerPoster ? '' : 'auto, '}(max-width: 363px) calc(100vw - 56px), (max-width: 526px) calc((100vw - 74px) / 2), 185px`
+  const prefetch = useRef<number>(undefined)
+  const clearPrefetch = () => window.clearTimeout(prefetch.current)
+  const prefetchDetails = () => {
+    if (!isCatalog) return
+    clearPrefetch()
+    prefetch.current = window.setTimeout(() => {
+      void import('../views/film/view/film-card-dialog').catch(() => {})
+      void loadCatalogDetails(data.id, AbortSignal.timeout(7000)).catch(() => {})
+    }, 180)
+  }
+  useEffect(() => () => window.clearTimeout(prefetch.current), [])
   return <article className='workspace-film-tile'>
-    <button onClick={() => openFilm(film)} aria-label={`Открыть: ${film.title}`}>
+    <button onClick={() => openFilm(film)} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
+      onPointerEnter={event => { if (event.pointerType === 'mouse') prefetchDetails() }} onPointerLeave={clearPrefetch}
+      onFocus={prefetchDetails} onBlur={clearPrefetch}>
       <div className='workspace-tile-poster'>
-        {!broken && posterUrl(film) ? <img loading='lazy' decoding='async' src={posterUrl(film)} alt='' onError={() => setBroken(true)} /> : <FilmIcon size={28} />}
+        {!broken && poster ? <img loading={eagerPoster ? 'eager' : 'lazy'}
+          fetchPriority={catalogIndex === 0 ? 'high' : undefined} decoding='async' src={poster}
+          srcSet={posterSources} sizes={posterSources ? posterSizes : undefined} width={300} height={450}
+          alt='' onError={() => posterSources ? setUseOriginalPoster(true) : setBroken(true)} /> : <FilmIcon size={28} />}
         {!!entry?.rating && <span className='workspace-personal-rating'><Star size={10} fill='currentColor' />{entry.rating.toLocaleString('ru')}</span>}
-        {(entry?.favorite || entry?.watched || entry?.watchlist) && <span className='workspace-tile-flags'>
-          {entry.favorite && <Heart size={12} fill='currentColor' />}{entry.watched && <CheckCheck size={14} />}{entry.watchlist && <Bookmark size={12} />}
+        {isCatalog && Number.isFinite(film.rating) && <span className='workspace-tile-score'><Star size={10} aria-hidden='true' />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
+        {(entry?.favorite || !isCatalog && (entry?.watched || entry?.watchlist)) && <span className='workspace-tile-flags'>
+          {entry?.favorite && <Heart size={12} fill='currentColor' />}{!isCatalog && entry?.watched && <CheckCheck size={14} />}{!isCatalog && entry?.watchlist && <Bookmark size={12} />}
         </span>}
       </div>
       <h3>{film.title}</h3>
-      <p>{film.year || '—'} <span>·</span> {kindNames[film.kind]}{Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
+      <p>{film.year || '—'} <span>·</span> {kindNames[film.kind]}{!isCatalog && Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
     </button>
+    {isCatalog && <div className='workspace-tile-actions' role='group' aria-label={`Отметки: ${film.title}`}>
+      {([{ key: 'watchlist', label: 'Хочу посмотреть', Icon: Bookmark }, { key: 'watched', label: 'Просмотрено', Icon: CheckCheck }] as const)
+        .map(({ key, label, Icon }) => <button key={key} type='button' aria-label={label} title={label} aria-pressed={!!entry?.[key]}
+          onClick={() => {
+            const library = useLibrary.getState()
+            const current = library.films[data.id]
+            library.updateFilm(data.id, { [key]: !current?.[key], details: current?.details ?? snapshotFilm(film) })
+          }}><Icon size={16} aria-hidden='true' /></button>)}
+    </div>}
     {showReview && entry?.review && <p className='workspace-review-excerpt'>{entry.review}</p>}
+    {onRemove && <button type='button' className='profile-remove-collection-item' aria-label={`Убрать «${film.title}» из коллекции`}
+      onClick={onRemove}><X size={14} aria-hidden='true' /> Убрать</button>}
   </article>
 }
 
-function CatalogPagination({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
+function CatalogPagination({ page, total, onChange, prefetchNext }: { page: number; total: number; onChange: (page: number) => void; prefetchNext?: () => void }) {
   const last = Math.ceil(total / CATALOG_PAGE_SIZE)
   if (last <= 1) return null
   const pages = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, last])]
@@ -77,8 +141,14 @@ function CatalogPagination({ page, total, onChange }: { page: number; total: num
       <button aria-label={`Страница ${number}`} aria-current={number === page ? 'page' : undefined}
         onClick={() => onChange(number)}>{number}</button>
     </span>)}
-    <button disabled={page >= last} onClick={() => onChange(page + 1)}>Далее</button>
+    <button disabled={page >= last} onClick={() => onChange(page + 1)} onPointerEnter={prefetchNext} onFocus={prefetchNext}>Далее</button>
   </nav>
+}
+
+function catalogCacheKey(filters: CatalogFilters, excluded: string) {
+  return JSON.stringify([filters.query, filters.kind, filters.genre, filters.actor, filters.director, filters.pageNumber,
+    filters.sort || 'default', filters.decade || '', filters.minRating || '', !!filters.hideWatched, excluded,
+    filters.genres?.join('|') ?? '', !!filters.includeAdult, filters.beforeYear || '', filters.maxRuntime || '', filters.seed || ''])
 }
 
 function DiaryPoster({ film }: { film: Film }) {
@@ -123,23 +193,64 @@ function RecentProfileFilms({ films, dated }: { films: CatalogSummary[]; dated: 
 }
 
 export function Workspace() {
-  const { page, menuOpen, setMenuOpen, navigate, catalogFilters, setCatalogFilters, randomOpen, setRandomOpen } = useWorkspace()
-  const { engine, mediaReady } = useShallowState(state => ({ engine: state.voroforce, mediaReady: state.voroforceMediaPreloaded }))
+  const [reduceMotion] = useState(reduceMotionEnabled)
+  const { page, filmPageId, menuOpen, setMenuOpen, navigate, catalogFilters, setCatalogFilters, randomOpen, setRandomOpen, selectedFilm } = useWorkspace()
+  const showWorkspace = page !== 'hive'
+  const catalogCovered = filmPageId !== undefined
+  const previousFilmPage = useRef<number | undefined>(filmPageId)
+  const showCatalog = page === 'catalog' && showWorkspace
   const library = useLibrary()
+  const accountReady = useAccount(state => state.ready)
+  const userId = useAccount(state => state.userId)
+  const profileUserId = page === 'profile' && accountReady ? userId : null
+  const profile = Boolean(profileUserId)
+  const pageNeedsSignIn = (page === 'profile' || page === 'friends') && (!accountReady || !userId)
   const showcaseTicket = selectShowcaseTicket(library)
   const [catalog, setCatalog] = useState<CatalogPage>()
+  const [catalogResultKey, setCatalogResultKey] = useState('')
+  const [compactCatalog, setCompactCatalog] = useState(() => matchMedia('(max-width: 660px)').matches)
+  const [pageStack, setPageStack] = useState<{ key: string; through: number; items: CatalogSummary[] }>()
+  const pagePrefetch = useRef('')
   const [profileCatalog, setProfileCatalog] = useState<CatalogSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [profilePage, setProfilePage] = useState(1)
-  const [profileSection, setProfileSection] = useState<'library' | 'achievements' | 'progress'>('library')
-  const { query, kind, genre, actor, director, pageNumber } = catalogFilters
+  const [profileSection, setProfileSection] = useState<'library' | 'achievements' | 'progress' | 'taste'>('library')
+  const [profileQuery, setProfileQuery] = useState('')
+  const [profileKind, setProfileKind] = useState('all')
+  const [profileSort, setProfileSort] = useState('auto')
+  const [transferOpen, setTransferOpen] = useState(false)
+  const readyTickets = useMemo(() => profile ? readyAchievementTickets(library) : [],
+    [profile, library.films, library.collections, library.togetherResults, library.earnedTickets])
+  const { query, kind, genre, actor, director, pageNumber, sort, decade, minRating, hideWatched, includeAdult, beforeYear, maxRuntime } = catalogFilters
+  const extraFilters = [decade, minRating, hideWatched, includeAdult].filter(Boolean).length
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('diary')
   const [collectionName, setCollectionName] = useState('')
   const [collectionId, setCollectionId] = useState('')
   const contentRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const catalogCache = useRef(new Map<string, { result: CatalogPage; expiresAt: number }>())
+  const excludedKey = hideWatched ? Object.keys(library.films).filter(id => library.films[id].watched).join(',') : ''
+  const catalogKey = catalogCacheKey(catalogFilters, excludedKey)
+  const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey)
+  const selectedGenres = useMemo(() => [...new Set([genre, ...(catalogFilters.genres ?? [])].filter(Boolean))], [genre, catalogFilters.genres])
+  const catalogPosition = useRef<{ key: string; top: number }>(undefined)
+
+  useEffect(() => {
+    const media = matchMedia('(max-width: 660px)')
+    const update = () => setCompactCatalog(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  const saveCatalogPage = (key: string, result: CatalogPage) => {
+    const entries = catalogCache.current
+    entries.delete(key)
+    entries.set(key, { result, expiresAt: Date.now() + 120_000 })
+    const oldest = entries.keys().next().value
+    if (entries.size > 12 && oldest !== undefined) entries.delete(oldest)
+  }
 
   useEffect(() => {
     if (!menuOpen) return
@@ -167,52 +278,82 @@ export function Workspace() {
   }, [menuOpen, setMenuOpen])
 
   useEffect(() => {
-    if (page !== 'catalog') return
+    if (!showCatalog) return
+    const cached = catalogCache.current.get(catalogKey)
+    if (cached && cached.expiresAt > Date.now()) {
+      setCatalog(cached.result)
+      setCatalogResultKey(catalogKey)
+      setLoading(false)
+      setError(false)
+      return
+    }
     const request = new AbortController()
     setLoading(true)
     setError(false)
     const timeout = window.setTimeout(() => {
-      loadCatalogPage(catalogFilters, request.signal)
-        .then(result => { if (!request.signal.aborted) setCatalog(result) })
+      loadCatalogPage(catalogFilters, request.signal, excludedKey ? excludedKey.split(',').map(Number) : [])
+        .then(result => {
+          if (request.signal.aborted) return
+          saveCatalogPage(catalogKey, result)
+          setCatalog(result)
+          setCatalogResultKey(catalogKey)
+        })
         .catch(() => { if (!request.signal.aborted) setError(true) })
         .finally(() => { if (!request.signal.aborted) setLoading(false) })
     }, query ? 160 : 0)
     return () => { window.clearTimeout(timeout); request.abort() }
-  }, [page, catalogFilters, query, retry])
-  useEffect(() => {
-    const onHashChange = () => useWorkspace.getState().navigate(pageFromHash(location.hash))
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
-  }, [])
+  }, [showCatalog, catalogKey, catalogFilters, excludedKey, query, retry])
   useLayoutEffect(() => {
-    document.documentElement.dataset.workspacePage = page
-    const field = document.getElementById('voroforce')
-    if (field) field.inert = page !== 'hive'
-    if (contentRef.current) contentRef.current.scrollTop = 0
-  }, [page])
+    const position = catalogPosition.current
+    if (showCatalog && contentRef.current) {
+      if (position?.key === catalogKey) contentRef.current.scrollTop = position.top
+      else if (pageStack?.key !== filterKey || pageStack.through !== pageNumber) contentRef.current.scrollTop = 0
+    }
+  }, [showCatalog, catalogKey, filterKey, pageNumber, pageStack])
+  useLayoutEffect(() => {
+    const previous = previousFilmPage.current
+    previousFilmPage.current = filmPageId
+    if (showCatalog && filmPageId === undefined && previous !== undefined) {
+      contentRef.current?.querySelector<HTMLElement>(`[data-catalog-film-id="${previous}"]`)?.focus({ preventScroll: true })
+    }
+  }, [showCatalog, filmPageId])
+  useEffect(() => { setProfilePage(1) }, [libraryFilter, collectionId, profileQuery, profileKind, profileSort])
   useEffect(() => {
-    if (!engine || !mediaReady || page === 'hive') return
-    const wasRunning = engine.ticker.running
-    engine.ticker.freeze()
-    const keepPaused = () => { requestAnimationFrame(() => { if (useWorkspace.getState().page !== 'hive') engine.ticker.freeze() }) }
-    document.addEventListener('visibilitychange', keepPaused)
-    return () => { document.removeEventListener('visibilitychange', keepPaused); if (wasRunning) engine.ticker.unfreeze() }
-  }, [engine, mediaReady, page])
-  useEffect(() => { setProfilePage(1) }, [libraryFilter, collectionId])
-  useEffect(() => {
-    if (page !== 'profile') { setProfileSection('library'); setLibraryFilter('diary'); setCollectionId('') }
-  }, [page])
+    if (!profile) { setProfileSection('library'); setLibraryFilter('diary'); setCollectionId('') }
+  }, [profile])
 
-  const genres = useMemo(() => [...new Set([...(catalog?.genres ?? []), ...(genre ? [genre] : [])])]
-    .sort((a, b) => (genreNames[a] || a).localeCompare(genreNames[b] || b, 'ru')), [catalog, genre])
+  const genres = useMemo(() => [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && (includeAdult || item !== 'Adult')), ...selectedGenres])]
+    .sort((a, b) => (genreNames[a] || a).localeCompare(genreNames[b] || b, 'ru')), [catalog, selectedGenres, includeAdult])
   const saved = useMemo(() => savedFilms(profileCatalog, library.films, library.collections), [profileCatalog, library.films, library.collections])
   const selectedCollection = library.collections.find(collection => collection.id === collectionId)
+  const [creatingTape, setCreatingTape] = useState(false)
+  const [tapeColor, setTapeColor] = useState<Collection['color']>()
+  const [addingToTape, setAddingToTape] = useState<string>()
   const showingCollections = page === 'profile' && profileSection === 'library' && libraryFilter === 'collections'
-  const showingDiary = page === 'profile' && profileSection === 'library' && isDiaryFilter(libraryFilter)
+  const diaryFilter = isDiaryFilter(libraryFilter)
+  const showingDiary = page === 'profile' && profileSection === 'library' && diaryFilter && libraryFilter !== 'favorite'
   const byWatchDate = (a: CatalogSummary, b: CatalogSummary) => (library.films[b.id]?.watchedAt ?? 0) - (library.films[a.id]?.watchedAt ?? 0)
   const watchedFilms = saved.filter(item => library.films[item.id]?.watched).sort(byWatchDate)
   const latestWatched = watchedFilms.filter(item => library.films[item.id]?.watchedAt)
   const recentFilms = (latestWatched.length ? latestWatched : watchedFilms).slice(0, 5)
+  const profileBackdrop = profile ? saved
+    .filter(item => library.films[item.id]?.favorite || library.films[item.id]?.rating === 5)
+    .sort(byWatchDate).map(item => new Film(item).backdrop).find(Boolean) : undefined
+  const continueFilms = profile ? saved.flatMap(item => {
+    const entry = library.films[item.id]
+    if (entry?.resumeHidden) return []
+    const playback = resumablePlayback(entry)
+    if (!playback && (!entry?.progress || entry.watched || latestPlayback(entry))) return []
+    const [season, episode] = playback?.[0].split(':').map(Number) ?? []
+    const target = playback?.[1].nextEpisode && playback[1].time === 0 ? playback[1].nextEpisode
+      : season && episode ? { season, episode } : entry?.progress
+    const seconds = playback?.[1].time ?? 0
+    const time = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : ''
+    const label = [target && `Сезон ${target.season} · Серия ${target.episode}`, time].filter(Boolean).join(' · ')
+    const duration = playback?.[1].duration ?? 0
+    const percent = duration > 0 ? Math.min(100, Math.max(0, seconds / duration * 100)) : undefined
+    return [{ item, label, percent, updatedAt: playback?.[1].updatedAt ?? entry?.progressUpdatedAt ?? 0 }]
+  }).sort((a, b) => b.updatedAt - a.updatedAt) : []
   const profileFilms = saved.filter(item => {
     const entry = library.films[item.id]
     if (libraryFilter === 'diary') return !!(entry?.watched || entry?.review?.trim() || entry?.rating)
@@ -220,39 +361,77 @@ export function Workspace() {
     if (libraryFilter === 'rated') return !!entry?.rating
     if (libraryFilter === 'reviews') return !!entry?.review
     return !!entry?.[libraryFilter]
+  }).filter(item => {
+    if (showingCollections) return true
+    const film = new Film(item)
+    const term = profileQuery.trim().toLocaleLowerCase('ru')
+    return (profileKind === 'all' || film.kind === profileKind) &&
+      (!term || `${film.title} ${film.originalTitle ?? ''} ${film.year || ''}`.toLocaleLowerCase('ru').includes(term))
   })
-  if (showingDiary) profileFilms.sort(byWatchDate)
-  const profile = page === 'profile'
+  if (!showingCollections && profileSort === 'rating') profileFilms.sort((a, b) =>
+    (library.films[b.id]?.rating ?? 0) - (library.films[a.id]?.rating ?? 0) || byWatchDate(a, b) || a.title.localeCompare(b.title, 'ru'))
+  else if (!showingCollections && profileSort === 'title') profileFilms.sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+  else if (diaryFilter || !showingCollections && profileSort === 'date') profileFilms.sort(byWatchDate)
   const effectiveProfilePage = Math.min(profilePage, Math.max(1, Math.ceil(profileFilms.length / CATALOG_PAGE_SIZE)))
   const profileStart = (effectiveProfilePage - 1) * CATALOG_PAGE_SIZE
   const profileItems = profileFilms.slice(profileStart, profileStart + CATALOG_PAGE_SIZE)
-  const watchlistGallery = profile && libraryFilter === 'watchlist' && effectiveProfilePage === 1 ? profileItems.slice(0, 5) : []
-  const profileIds = [...new Set([...recentFilms, ...profileItems].filter(item => !library.films[item.id]?.details).map(item => item.id))].join(',')
+  const profileIds = [...new Set((profile ? saved : [])
+    .filter(item => !library.films[item.id]?.details).map(item => item.id))].join(',')
   useEffect(() => {
     if (!profile || !profileIds) return
     const request = new AbortController()
     const ids = profileIds.split(',')
     const pages = Array.from({ length: Math.ceil(ids.length / CATALOG_PAGE_SIZE) }, (_, index) =>
       ids.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','))
-    Promise.all(pages.map(ids => lookupCatalog(ids, request.signal)))
-      .then(result => { if (!request.signal.aborted) setProfileCatalog(result.flat()) })
-      .catch(() => {})
+    async function fill() {
+      const result: CatalogSummary[] = []
+      for (let offset = 0; offset < pages.length && !request.signal.aborted; offset += 4) {
+        const group = await Promise.all(pages.slice(offset, offset + 4).map(ids => lookupCatalog(ids, request.signal)))
+        result.push(...group.flat())
+      }
+      if (!request.signal.aborted) setProfileCatalog(result)
+    }
+    void fill().catch(() => {})
     return () => request.abort()
   }, [profile, profileIds])
-  const results = profile ? profileItems : catalog?.items ?? []
+  const activeCatalog = catalogResultKey === catalogKey ? catalog : undefined
+  const previousPages = compactCatalog && pageStack?.key === filterKey && pageStack.through === pageNumber ? pageStack.items : []
+  const seenTiles = new Set(previousPages.map(item => item.id))
+  const results = profile ? profileItems : [...previousPages, ...(activeCatalog?.items ?? []).filter(item => !seenTiles.has(item.id))]
   const total = profile ? profileFilms.length : catalog?.total ?? 0
-  const busy = !profile && loading
+  const busy = !profile && (loading || !activeCatalog && !error)
   const failed = !profile && error
   const currentPage = profile ? effectiveProfilePage : catalog?.page ?? pageNumber
+  const prefetchNext = () => {
+    if (!activeCatalog || currentPage * CATALOG_PAGE_SIZE >= activeCatalog.total) return
+    const filters = { ...catalogFilters, pageNumber: currentPage + 1 }
+    const key = catalogCacheKey(filters, excludedKey)
+    if (pagePrefetch.current === key || (catalogCache.current.get(key)?.expiresAt ?? 0) > Date.now()) return
+    pagePrefetch.current = key
+    void loadCatalogPage(filters, AbortSignal.timeout(7000), excludedKey ? excludedKey.split(',').map(Number) : [])
+      .then(result => saveCatalogPage(key, result)).catch(() => {})
+      .finally(() => { if (pagePrefetch.current === key) pagePrefetch.current = '' })
+  }
+  const appendPage = () => {
+    if (busy || !activeCatalog || currentPage * CATALOG_PAGE_SIZE >= total) return
+    const nextPage = currentPage + 1
+    setPageStack({ key: filterKey, through: nextPage, items: results })
+    setCatalogFilters({ pageNumber: nextPage })
+  }
   const openLibrary = (filter: LibraryFilter, collection = '') => {
     setProfileSection('library')
     setLibraryFilter(filter)
     setCollectionId(collection)
   }
+  const openProfileSection = (section: 'achievements' | 'progress' | 'taste') => {
+    if (profileSection === section) return
+    contentRef.current?.scrollTo({ top: 0 })
+    setProfileSection(section)
+  }
   const changePage = (number: number) => {
     if (busy || number === currentPage) return
     if (profile) setProfilePage(number)
-    else setCatalogFilters({ pageNumber: number })
+    else { setPageStack(undefined); setCatalogFilters({ pageNumber: number }) }
     contentRef.current?.scrollTo({ top: 0 })
   }
 
@@ -263,50 +442,176 @@ export function Workspace() {
       </div>
     )}
     {randomOpen && page === 'hive' && <RandomFilm onClose={() => setRandomOpen(false)} />}
-    {page !== 'hive' && <main className={page === 'together' ? 'workspace-page workspace-together' : 'workspace-page'} data-page={page} ref={contentRef}
+    {showWorkspace && <main className={page === 'together' ? 'workspace-page workspace-together' : 'workspace-page'} data-page={page}
+      data-reduce-motion={reduceMotion || undefined}
+      inert={catalogCovered} data-film-open={catalogCovered || undefined}
+      data-profile-auth={pageNeedsSignIn || undefined} ref={contentRef}
       onScroll={event => {
         const main = event.currentTarget
-        main.toggleAttribute('data-scrolled', main.scrollTop > 0)
+        const top = main.scrollTop
+        if (page === 'catalog') catalogPosition.current = { key: catalogKey, top }
+        const scrolled = top > 0
+        if (main.hasAttribute('data-scrolled') !== scrolled) main.toggleAttribute('data-scrolled', scrolled)
       }} aria-label={destinations.find(item => item.id === page)?.label}>
-      <DrapeBackground className='workspace-drape' wind={0.55} interactionRef={contentRef}>{null}</DrapeBackground>
+      {!reduceMotion && !showCatalog && page !== 'profile' && page !== 'friends' && <DrapeBackground className='workspace-drape' wind={0.55} interactionRef={contentRef} paused={!!selectedFilm}>{null}</DrapeBackground>}
       <header className='workspace-header'>
         <a href='#hive' className='workspace-brand' onClick={event => { event.preventDefault(); navigate('hive') }}>Что смотреть <strong>будем?</strong></a>
         <SlidingNavigation />
+        <WorkspaceSettings />
       </header>
-      <div className={profile ? 'workspace-content workspace-profile-layout' : 'workspace-content'}>
-        {page === 'together' ? <Together /> : page === 'friends' ? <Friends /> : <>
-          {profile ? <>
+      <div className={pageNeedsSignIn ? 'workspace-profile-auth' : profile ? 'workspace-content workspace-profile-layout' : 'workspace-content'}>
+        {pageNeedsSignIn ? (accountReady ? <Suspense fallback={<SectionLoading />}><AccountSignIn /></Suspense> : <p role='status'>Проверяем вход…</p>)
+          : page === 'together' ? <Suspense fallback={<SectionLoading />}><Together /></Suspense>
+          : page === 'friends' && userId ? <Suspense fallback={<SectionLoading />}><Friends key={userId} /></Suspense> : <>
+          {profileUserId ? <>
             <section className='profile-diary-header' aria-labelledby='workspace-profile-title'>
+              {profileBackdrop && <img className='profile-header-backdrop' alt='' loading='lazy'
+                src={profileBackdrop.startsWith('/') ? `https://image.tmdb.org/t/p/w1280${profileBackdrop}` : profileBackdrop} />}
               <div>
                 <h1 id='workspace-profile-title'>Мой профиль</h1>
                 <div className='profile-diary-identity'>
-                  <div className='workspace-profile-avatar' aria-hidden='true'>Я</div>
-                  <div className='workspace-stats'>{[
-                    ['Просмотрено', watchedFilms.length],
-                    ['Рецензий', Object.values(library.films).filter(item => item.review?.trim()).length],
-                    ['Коллекций', library.collections.length],
-                  ].map(([label, count]) => <div key={label}><strong>{count}</strong><span>{label}</span></div>)}</div>
+                  <Suspense fallback={<SectionLoading />}><AccountProfile key={profileUserId} userId={profileUserId} actions={<>
+                    <Suspense fallback={null}><ShowcaseSettings key={profileUserId} userId={profileUserId} /></Suspense>
+                    <button type='button' className='friends-button' aria-expanded={transferOpen}
+                      onClick={() => setTransferOpen(value => !value)}>Перенос библиотеки</button>
+                  </>} /></Suspense>
+                  <p className='profile-club-stats'>Сеансы <strong>{watchedFilms.length}</strong><span aria-hidden='true'>·</span>
+                    Рецензии <strong>{Object.values(library.films).filter(item => item.review?.trim()).length}</strong><span aria-hidden='true'>·</span>
+                    Кассеты <strong>{library.collections.length}</strong></p>
                 </div>
               </div>
+              {showcaseTicket && <button className='profile-header-ticket' type='button'
+                aria-label={`Открыть альбом: ${achievementTickets[showcaseTicket].title}`}
+                onClick={() => openProfileSection('achievements')}>
+                <Suspense fallback={null}><TicketArt ticket={showcaseTicket} date={library.ticketDates?.[showcaseTicket]} decorative /></Suspense>
+              </button>}
               <RecentProfileFilms films={recentFilms} dated={latestWatched.length > 0} />
             </section>
             <SlidingSelection className='workspace-library-filters profile-diary-tabs' role='group' aria-label='Разделы профиля'>
-              {libraryFilters.map(item => <button key={item.id} aria-pressed={profileSection === 'library' && (item.id === 'diary' ? showingDiary : libraryFilter === item.id)} onClick={() => openLibrary(item.id)}>{item.label}</button>)}
-              <button className='workspace-profile-extra' aria-pressed={profileSection === 'achievements'} onClick={() => setProfileSection('achievements')}>Достижения</button>
-              <button className='workspace-profile-extra' aria-pressed={profileSection === 'progress'} onClick={() => setProfileSection('progress')}>Прогресс</button>
+              {[...diaryFilters, ...libraryFilters].map(item => <button key={item.id} aria-pressed={profileSection === 'library' && libraryFilter === item.id}
+                onClick={() => openLibrary(item.id)}>{item.id === 'diary' ? 'Дневник' : item.label}</button>)}
+              <button className='workspace-profile-extra' aria-pressed={profileSection === 'achievements'} onClick={() => openProfileSection('achievements')}>
+                Достижения{readyTickets.length > 0 && <span className='profile-ticket-badge' aria-label={`Готово к печати: ${readyTickets.length}`}>{readyTickets.length}</span>}
+              </button>
+              <button className='workspace-profile-extra' aria-pressed={profileSection === 'progress'} onClick={() => openProfileSection('progress')}>Прогресс</button>
+              <button className='workspace-profile-extra' aria-pressed={profileSection === 'taste'} onClick={() => openProfileSection('taste')}>Статистика</button>
             </SlidingSelection>
-          </> : <>
-            <div className='workspace-title-row'><div><span className='workspace-eyebrow'>ИСТОРИИ НА ЛЮБОЙ ВЕЧЕР</span><h1>Каталог</h1></div>{catalog && <span className='workspace-catalog-count'>{catalog.allTotal.toLocaleString('ru')} в подборке</span>}</div>
-            <div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['all', 'Всё'], ['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={kind === id} onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
-              <label className='workspace-search'><Search size={16} /><input aria-label='Поиск по названию или актёру' placeholder='Фильм, сериал или актёр' value={query} onChange={event => setCatalogFilters({ query: event.target.value })} />{query && <button onClick={() => setCatalogFilters({ query: '' })} aria-label='Очистить поиск'><X size={14} /></button>}</label>
-              <Select value={genre || '__all'} onValueChange={value => setCatalogFilters({ genre: value === '__all' ? '' : value })}>
-                <SelectTrigger aria-label='Жанр' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
-                <SelectContent className='workspace-genre-menu' sideOffset={6} data-voroforce-input-ignore>
-                  <SelectItem className='workspace-genre-option' value='__all'>Все жанры</SelectItem>
-                  {genres.map(item => <SelectItem className='workspace-genre-option' key={item} value={item}>{genreNames[item] || item}</SelectItem>)}
+            {showingDiary && libraryFilter === 'diary' && !!continueFilms.length && <section className='profile-continue' aria-labelledby='profile-continue-title'>
+              <h2 id='profile-continue-title'>Продолжить просмотр</h2>
+              <ul>{continueFilms.map(({ item, label, percent }) => <li key={item.id}>
+                <button type='button' aria-label={`Продолжить просмотр: ${item.title}`} onClick={() => useWorkspace.getState().openFilm(new Film(item), true)}>
+                  <DiaryPoster film={new Film(item)} />
+                  <span className='profile-continue-copy'><strong>{item.title}</strong><small>{label}</small>
+                    {percent !== undefined && <progress aria-label='Просмотрено' value={percent} max={100} />}</span>
+                  <Play size={15} aria-hidden='true' />
+                </button>
+                <button type='button' className='profile-continue-remove'
+                  aria-label={`Убрать «${item.title}» из продолжения просмотра`}
+                  title='Убрать из продолжения просмотра'
+                  onClick={() => library.updateFilm(item.id, { resumeHidden: true })}>
+                  <X size={13} aria-hidden='true' />
+                </button>
+              </li>)}</ul>
+            </section>}
+            {transferOpen && <Suspense fallback={null}><LibraryTransfer key={profileUserId} /></Suspense>}
+            {profileSection === 'library' && !showingCollections && <div className='profile-library-tools'>
+              <label className='workspace-search'><Search size={16} aria-hidden='true' /><input type='search' aria-label='Поиск в библиотеке'
+                placeholder='Название или год' value={profileQuery} maxLength={120} onChange={event => setProfileQuery(event.target.value)} /></label>
+              <Select value={profileKind} onValueChange={setProfileKind}>
+                <SelectTrigger aria-label='Тип тайтла в библиотеке' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
+                <SelectContent className='workspace-genre-menu'>
+                  <SelectItem value='all'>Все типы</SelectItem>
+                  {Object.entries(kindNames).map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
                 </SelectContent>
               </Select>
+              <Select value={profileSort} onValueChange={setProfileSort}>
+                <SelectTrigger aria-label='Сортировка библиотеки' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
+                <SelectContent className='workspace-genre-menu'>
+                  <SelectItem value='auto'>По умолчанию</SelectItem><SelectItem value='rating'>По моей оценке</SelectItem>
+                  <SelectItem value='date'>По дате просмотра</SelectItem><SelectItem value='title'>По названию</SelectItem>
+                </SelectContent>
+              </Select>
+              {libraryFilter === 'watchlist' && <button type='button' className='workspace-primary' disabled={!profileFilms.length} onClick={() => {
+                const item = profileFilms[Math.floor(Math.random() * profileFilms.length)]
+                if (item) useWorkspace.getState().openFilm(new Film(item))
+              }}>{profileQuery || profileKind !== 'all' ? 'Случайный из результатов' : 'Случайный из моего списка'}</button>}
+            </div>}
+          </> : <>
+            <div className='workspace-title-row'><h1>Каталог</h1>{catalog && <span className='workspace-catalog-count'>{catalog.allTotal.toLocaleString('ru')} в подборке</span>}</div>
+            <div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={kind === id} onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
+              <div className='workspace-search-wrap'>
+                <label className='workspace-search'><Search size={16} /><input aria-label='Поиск по названию, актёру или режиссёру'
+                  placeholder='Название, актёр или режиссёр' maxLength={120} value={query} onChange={event => setCatalogFilters({ query: event.target.value })} />
+                  {query && <button type='button' onClick={() => setCatalogFilters({ query: '' })} aria-label='Очистить поиск'><X size={14} /></button>}</label>
+                {query.trim().length >= 2 && !!activeCatalog?.items.length && <ul className='workspace-search-suggestions' aria-label='Подсказки по поиску'>
+                  {activeCatalog.items.slice(0, 5).map(item => <li key={item.id}><button type='button'
+                    onClick={() => useWorkspace.getState().openFilm(new Film(item))}>{item.title}{item.release_year ? ` · ${item.release_year}` : ''}</button></li>)}
+                </ul>}
+              </div>
+              <details name='catalog-filter-disclosure' className='workspace-genre-picker' onKeyDown={event => {
+                if (event.key !== 'Escape' || !event.currentTarget.open) return
+                event.currentTarget.open = false
+                event.currentTarget.querySelector('summary')?.focus()
+              }}>
+                <summary className='workspace-genre-trigger'>{selectedGenres.length ? `Жанры · ${selectedGenres.length}` : 'Все жанры'}<ChevronDown size={14} aria-hidden='true' /></summary>
+                <div className='workspace-genre-options' aria-label='Выберите до трёх жанров'>
+                  <button type='button' onClick={() => setCatalogFilters({ genre: '', genres: [] })}>Сбросить жанры</button>
+                  {genres.map(item => <button type='button' key={item} aria-pressed={selectedGenres.includes(item)}
+                    disabled={selectedGenres.length >= 3 && !selectedGenres.includes(item)} onClick={() => setCatalogFilters({
+                      genre: '', genres: selectedGenres.includes(item) ? selectedGenres.filter(value => value !== item) : [...selectedGenres, item],
+                    })}>{genreNames[item] || item}</button>)}
+                </div>
+              </details>
+              <Select value={sort || 'default'} onValueChange={value => setCatalogFilters({
+                sort: value, seed: value === 'shuffle' ? String(crypto.getRandomValues(new Uint32Array(1))[0]) : '',
+              })}>
+                <SelectTrigger aria-label='Сортировка' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
+                <SelectContent className='workspace-genre-menu cinema-catalog-menu'>
+                  <SelectItem value='default'>Новое и популярное</SelectItem>
+                  <SelectItem value='popular'>По популярности</SelectItem>
+                  <SelectItem value='rating'>По рейтингу</SelectItem>
+                  <SelectItem value='newest'>Сначала новые</SelectItem>
+                  <SelectItem value='oldest'>Сначала старые</SelectItem>
+                  <SelectItem value='shuffle'>Вперемешку</SelectItem>
+                </SelectContent>
+              </Select>
+              <details name='catalog-filter-disclosure' className='workspace-catalog-extra' onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return
+                event.currentTarget.open = false
+                event.currentTarget.querySelector('summary')?.focus()
+              }}>
+                <summary className='workspace-genre-trigger'><SlidersHorizontal size={15} aria-hidden='true' />Фильтры
+                  {extraFilters > 0 && <span className='workspace-filter-count' aria-label={`Активных фильтров: ${extraFilters}`}>{extraFilters}</span>}
+                </summary>
+                <div className='workspace-catalog-filter-panel'>
+                  <Select value={decade || 'all'} onValueChange={value => setCatalogFilters({ decade: value === 'all' ? '' : value })}>
+                    <SelectTrigger aria-label='Десятилетие' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
+                    <SelectContent className='workspace-genre-menu cinema-catalog-menu'>
+                      <SelectItem value='all'>Все десятилетия</SelectItem>
+                      {catalog?.decades?.map(year => <SelectItem key={year} value={String(year)}>{year}–{year + 9}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Select value={minRating || 'all'} onValueChange={value => setCatalogFilters({ minRating: value === 'all' ? '' : value })}>
+                    <SelectTrigger aria-label='Минимальная оценка' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
+                    <SelectContent className='workspace-genre-menu cinema-catalog-menu'>
+                      <SelectItem value='all'>Любая оценка</SelectItem>
+                      {[6, 7, 8, 9].map(value => <SelectItem key={value} value={String(value)}>От {value} из 10</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <label><input type='checkbox' checked={Boolean(hideWatched)}
+                    onChange={event => setCatalogFilters({ hideWatched: event.target.checked })} />Скрыть просмотренное</label>
+                  <label><input type='checkbox' checked={Boolean(includeAdult)}
+                    onChange={event => setCatalogFilters({ includeAdult: event.target.checked, ...(includeAdult && {
+                      genre: genre === 'Adult' ? '' : genre, genres: (catalogFilters.genres ?? []).filter(item => item !== 'Adult'),
+                    }) })} />Показывать 18+</label>
+                </div>
+              </details>
             </div>
+            {!!activeCatalog?.correctedQuery && <p className='workspace-results-label'>Результаты по запросу «{activeCatalog.correctedQuery}» <button type='button'
+              onClick={() => setCatalogFilters({ query: activeCatalog.correctedQuery })}>Исправить запрос</button></p>}
+            {(beforeYear || maxRuntime) && <button type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ beforeYear: '', maxRuntime: '' })}>
+              {beforeYear ? `До ${beforeYear} года` : `До ${maxRuntime} мин`}<X size={14} aria-hidden='true' />
+            </button>}
             {actor && <button className='workspace-actor-filter' onClick={() => setCatalogFilters({ actor: '' })} aria-label={`Сбросить фильтр по актёру ${actor}`}>
               <span>Актёр: {actor}</span><X size={14} />
             </button>}
@@ -318,9 +623,6 @@ export function Workspace() {
           {showingDiary ? <div className='profile-diary-body'>
             <section className='profile-diary-main' aria-labelledby='profile-diary-title'>
               <h2 id='profile-diary-title'>Дневник</h2>
-              <SlidingSelection className='workspace-library-filters profile-diary-filters' role='group' aria-label='Записи дневника'>
-                {diaryFilters.map(item => <button key={item.id} aria-pressed={libraryFilter === item.id} onClick={() => openLibrary(item.id)}>{item.label}</button>)}
-              </SlidingSelection>
               {!profileItems.length && <p className='profile-diary-empty'>{libraryFilter === 'diary' ? 'Отмечайте просмотры, ставьте оценки и пишите рецензии — записи появятся здесь.' : 'В этой подборке пока нет записей.'}</p>}
               {profileItems.map(item => <DiaryRecord key={item.id} data={item} entry={library.films[item.id]} />)}
               <CatalogPagination page={currentPage} total={total} onChange={changePage} />
@@ -330,7 +632,13 @@ export function Workspace() {
                 <button type='button' className='profile-diary-section-link' onClick={() => openLibrary('collections')}>Коллекции <span aria-hidden='true'>›</span></button>
                 {library.collections.length ? <ul className='workspace-vhs-shelf'>
                   {library.collections.slice(0, 4).map((collection, index) => <li key={collection.id}>
-                    <button type='button' className='workspace-vhs' title={collection.name} onClick={() => openLibrary('collections', collection.id)}>
+                    <button type='button' className='workspace-vhs' data-color={collection.color} title={collection.name} onClick={() => openLibrary('collections', collection.id)}>
+                      {(() => {
+                        const id = collection.coverId ?? collection.films[0]
+                        const cover = library.films[id]?.details ?? profileCatalog.find(item => item.id === id)
+                        const image = cover && posterUrl(new Film(cover))
+                        return image ? <img src={image} alt='' loading='lazy' /> : null
+                      })()}
                       <span className='workspace-vhs-format' aria-hidden='true'>VHS</span>
                       <strong>{collection.name}</strong>
                       <span className='workspace-vhs-index' aria-hidden='true'>{String(index + 1).padStart(2, '0')}</span>
@@ -338,38 +646,29 @@ export function Workspace() {
                   </li>)}
                 </ul> : <p>Ваши подборки появятся на этой полке.</p>}
               </section>
-              <section>
-                <button type='button' className='profile-diary-section-link' onClick={() => setProfileSection('achievements')}>Достижения <span aria-hidden='true'>›</span></button>
-                <button type='button' className='profile-diary-ticket' data-earned={Boolean(showcaseTicket)}
-                  aria-label={showcaseTicket === 'first-session' ? `Открыть альбом достижений: ${FIRST_SESSION_TITLE}` : undefined}
-                  onClick={() => setProfileSection('achievements')}>
-                  {showcaseTicket === 'first-session' ? <FirstSessionTicketArt decorative />
-                    : <><Ticket size={25} aria-hidden='true' /><span>Альбом достижений</span></>}
+              {!showcaseTicket && <section>
+                <button type='button' className='profile-diary-section-link' onClick={() => openProfileSection('achievements')}>Достижения <span aria-hidden='true'>›</span></button>
+                <button type='button' className='profile-diary-ticket' onClick={() => openProfileSection('achievements')}>
+                  <Ticket size={25} aria-hidden='true' /><span>Альбом достижений</span>
                 </button>
-              </section>
+              </section>}
             </aside>
           </div> : <>
-          {showingCollections && selectedCollection && <div className='workspace-collection-heading'>
-            <button type='button' className='workspace-back' onClick={() => setCollectionId('')}><ArrowLeft size={15} />К коллекциям</button>
-            <h2>{selectedCollection.name}</h2>
-          </div>}
-          {showingCollections && !selectedCollection ? <section className='workspace-collection-library' aria-labelledby='collection-library-title'>
+          {showingCollections && <section className='workspace-collection-library' aria-labelledby='collection-library-title'>
             <h2 id='collection-library-title'>Коллекции</h2>
-            <form className='workspace-collection-create' onSubmit={event => {
-              event.preventDefault()
-              if (library.createCollection(collectionName)) setCollectionName('')
-            }}>
-              <input aria-label='Название коллекции' placeholder='Название коллекции' maxLength={60} value={collectionName} onChange={event => setCollectionName(event.target.value)} />
-              <button type='submit' disabled={!collectionName.trim()}>Создать коллекцию</button>
-            </form>
-            {library.collections.length ? <ul className='workspace-vhs-shelf'>
+            <div className='profile-collection-shelves'>
+            <section className='profile-collection-shelf' aria-label='Мои коллекции'>
+              <h3>Мои коллекции</h3>
+              <ul className='workspace-vhs-shelf'>
               {library.collections.map((collection, index) => {
-                const cover = collection.films.map(id => library.films[id]?.details).find(details => details && posterUrl(new Film(details)))
+                const coverIds = collection.coverId === undefined ? collection.films : [collection.coverId, ...collection.films]
+                const cover = coverIds.map(id => library.films[id]?.details ?? profileCatalog.find(item => item.id === id)).find(details => details && posterUrl(new Film(details)))
                 const artwork = cover && posterUrl(new Film(cover))
                 const count = `${collection.films.length} ${pluralWorks(collection.films.length)}`
                 return <li key={collection.id}>
-                  <button type='button' className='workspace-vhs' aria-label={`Открыть коллекцию «${collection.name}», ${count}`}
-                    onClick={() => setCollectionId(collection.id)}>
+                  <button type='button' className='workspace-vhs' data-color={collection.color} aria-label={`Открыть коллекцию «${collection.name}», ${count}`}
+                    aria-pressed={selectedCollection?.id === collection.id}
+                    onClick={() => { setCollectionId(collection.id); setAddingToTape(undefined) }}>
                     {!!artwork && <img src={artwork} alt='' loading='lazy' />}
                     <span className='workspace-vhs-format' aria-hidden='true'>VHS</span>
                     <strong>{collection.name}</strong>
@@ -377,19 +676,65 @@ export function Workspace() {
                   </button>
                 </li>
               })}
-            </ul> : <p className='workspace-collection-empty'>Создайте первую коллекцию, чтобы поставить её на полку.</p>}
-          </section> : profile && profileSection === 'achievements' ? <Achievements /> : profile && profileSection === 'progress' ? <ViewingProgress /> : <>
+                <li><button className='workspace-vhs workspace-vhs-new' type='button' aria-expanded={creatingTape}
+                  onClick={() => setCreatingTape(value => !value)}><Plus aria-hidden='true' />Новая коллекция</button></li>
+              </ul>
+              {creatingTape && <form className='workspace-collection-create' onSubmit={event => {
+                event.preventDefault()
+                const id = library.createCollection(collectionName)
+                if (!id) return
+                if (tapeColor) library.editCollection(id, { name: collectionName.trim(), color: tapeColor })
+                setCollectionName(''); setTapeColor(undefined); setCreatingTape(false); setCollectionId(id)
+              }}>
+                <input aria-label='Название коллекции' placeholder='Название коллекции' maxLength={60} value={collectionName} onChange={event => setCollectionName(event.target.value)} />
+                <select aria-label='Цвет корешка' value={tapeColor ?? ''} onChange={event => setTapeColor(collectionColors.find(color => color === event.target.value))}>
+                  <option value=''>Цвет по умолчанию</option>
+                  {collectionColors.map(color => <option key={color} value={color}>{{ amber: 'Янтарный', plum: 'Сливовый', teal: 'Бирюзовый', ink: 'Графитовый' }[color]}</option>)}
+                </select>
+                <button type='submit' disabled={!collectionName.trim()}>Создать</button>
+              </form>}
+            </section>
+            {profileUserId && <Suspense fallback={null}><SharedCollections key={profileUserId} userId={profileUserId}
+              showDetail={!selectedCollection} onOpen={() => setCollectionId('')} /></Suspense>}
+            {selectedCollection && <section className='profile-collection-cover' aria-label={selectedCollection.name}>
+              <div className='profile-collection-cover-heading'><h3>{selectedCollection.name}</h3>
+                <button type='button' className='workspace-back' onClick={() => setCollectionId('')}><ArrowLeft size={15} />К коллекциям</button>
+              </div>
+              {profileUserId && <Suspense fallback={null}><PersonalCollection key={selectedCollection.id} owner={profileUserId}
+                showSearch={addingToTape === selectedCollection.id} collection={selectedCollection}
+                onDeleted={() => setCollectionId('')} /></Suspense>}
+              <div className='workspace-film-grid profile-collection-grid'>
+                <button className='profile-collection-add' type='button' aria-expanded={addingToTape === selectedCollection.id}
+                  onClick={() => setAddingToTape(value => value === selectedCollection.id ? undefined : selectedCollection.id)}>
+                  <Plus aria-hidden='true' />Добавить фильм</button>
+                {results.map(item => <PosterTile key={item.id} data={item}
+                  onRemove={() => library.setCollectionFilm(selectedCollection.id, item.id, false)} />)}
+              </div>
+              <CatalogPagination page={currentPage} total={total} onChange={changePage} />
+            </section>}
+            </div>
+          </section>}
+          {!showingCollections && (profile && profileSection === 'achievements' ? <Achievements /> : profile && profileSection === 'progress' ? <ViewingProgress /> :
+            profile && profileSection === 'taste' ? <ProfileTaste /> : <>
           <div className='workspace-results-label' role='status'>{busy ? catalog ? 'Обновляем…' : 'Загрузка…' : !failed && `${total.toLocaleString('ru')} ${profile ? 'в библиотеке' : pluralWorks(total)}`}</div>
+          {busy && !results.length && !profile && <div className='workspace-film-grid' aria-hidden='true'>
+            {Array.from({ length: 16 }, (_, index) => <div key={index} className='workspace-poster-skeleton'><span /><i /></div>)}
+          </div>}
           {failed && <div className='workspace-empty'><p>Не удалось загрузить подборку.</p><button onClick={() => setRetry(value => value + 1)}>Попробовать ещё раз</button></div>}
-          {!results.length && !failed && !busy && <div className='workspace-empty'><FilmIcon size={28} /><h2>{profile && libraryFilter === 'collections' ? 'Здесь пока нет произведений' : profile ? 'Здесь начинается ваша история' : 'Ничего не нашлось'}</h2><p>{profile && libraryFilter === 'collections' ? 'Добавляйте фильмы в коллекции из их карточек.' : profile ? 'Сохраняйте фильмы, сериалы и аниме из их карточек — они появятся здесь.' : 'Попробуйте другое название или измените фильтры.'}</p>{profile && <button onClick={() => navigate('catalog')}>Выбрать в каталоге</button>}</div>}
+          {!results.length && !failed && !busy && <div className='workspace-empty'><FilmIcon size={28} /><h2>{profile ? 'Здесь начинается ваша история' : 'Ничего не нашлось'}</h2><p>{profile ? 'Сохраняйте фильмы, сериалы и аниме из их карточек — они появятся здесь.' : 'Попробуйте другое название или измените фильтры.'}</p>{profile && <button onClick={() => navigate('catalog')}>Выбрать в каталоге</button>}</div>}
           {!failed && <>
-            {watchlistGallery.length > 0 && <WatchlistGallery items={watchlistGallery} />}
-            {results.length > watchlistGallery.length && <div className='workspace-film-grid'>
-              {results.slice(watchlistGallery.length).map(item => <PosterTile key={item.id} data={item} showReview={profile && libraryFilter === 'reviews'} />)}
+            {results.length > 0 && <div className='workspace-film-grid'>
+              {results.map((item, index) => <PosterTile key={item.id} data={item}
+                catalogIndex={profile ? undefined : index} showReview={profile && libraryFilter === 'reviews'} />)}
             </div>}
-            <CatalogPagination page={currentPage} total={total} onChange={changePage} />
+            {showCatalog && compactCatalog ? <div className='workspace-catalog-mobile-pages'>
+              {currentPage * CATALOG_PAGE_SIZE < total && <button type='button' disabled={busy} onClick={appendPage}>
+                {busy ? 'Загружаем…' : `Показать ещё ${Math.min(CATALOG_PAGE_SIZE, total - currentPage * CATALOG_PAGE_SIZE)}`}
+              </button>}
+              {results.length > 0 && <button type='button' onClick={() => contentRef.current?.scrollTo({ top: 0 })}>Наверх</button>}
+            </div> : <CatalogPagination page={currentPage} total={total} onChange={changePage} prefetchNext={showCatalog ? prefetchNext : undefined} />}
           </>}
-          </>}
+          </>)}
           </>}
           {library.error && <p role='alert' className='workspace-error'>{library.error}</p>}
           </div>

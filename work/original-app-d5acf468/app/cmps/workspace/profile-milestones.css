@@ -1,5 +1,5 @@
-.profile-milestones h2 { margin-bottom: 16px; font-size: 24px; font-weight: 700; }
-.profile-milestones h3 { margin: 20px 0 9px; font-size: 15px; font-weight: 650; }
+.profile-milestones h2 { margin-bottom:16px;font:600 var(--cinema-section-size)/1.2 var(--cinema-heading); }
+.profile-milestones h3 { margin:20px 0 9px;font:600 17px/1.2 var(--cinema-heading); }
 .profile-milestones p { opacity: .78; }
 .profile-milestones ul { display: grid; gap: 8px; }
 .profile-milestones li {
@@ -12,31 +12,20 @@
   border-radius: 9px;
 }
 .profile-milestones li strong { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: auto; font-size: 12px; }
-.profile-milestones li button { cursor: pointer; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
-.film-card-universe progress { accent-color: #d4ab6f; }
+.profile-milestones li button { cursor: pointer; text-align: start; }
+.profile-milestones li button:hover { color: var(--workspace-accent, #e6c58e); }
 .profile-milestones .profile-series-progress { display: grid; }
 .profile-series-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; }
 .profile-series-heading span { font-size: 12px; }
-.profile-progress-pill {
-  display: flex;
-  align-items: center;
-  flex: 1 1 250px;
-  gap: 10px;
-  padding: 5px 10px 5px 5px;
-  border-radius: 999px;
-  background: var(--workspace-panel, #303543);
-}
-.profile-progress-pill progress {
-  display: block;
-  min-width: 0;
-  flex: 1;
-  height: 14px;
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  background: var(--workspace-line, #141823);
-}
-.profile-progress-pill progress::-webkit-progress-bar { border-radius: 999px; background: transparent; }
-.profile-progress-pill progress::-webkit-progress-value { border-radius: 999px; background: currentColor; box-shadow: 0 0 7px currentColor; }
-.profile-progress-pill progress::-moz-progress-bar { border-radius: 999px; background: currentColor; box-shadow: 0 0 7px currentColor; }
-.profile-progress-pill strong { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+.profile-series-with-poster{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px}
+.profile-series-poster{display:grid;align-self:start;place-items:center;aspect-ratio:2/3;overflow:hidden;border-radius:var(--cinema-radius-small);background:var(--cinema-raised);color:var(--cinema-muted)}
+.profile-series-poster img{width:100%;height:100%;object-fit:cover}
+.profile-series-next{min-height:38px;margin-top:8px;padding:6px 9px;border:1px solid var(--workspace-line,#4a4a55);border-radius:8px}
+.profile-completed-series{margin:8px 0 15px}
+.profile-franchise-next{margin:6px 0;color:var(--workspace-ink,#e9d1a4)}
+.profile-franchise-parts{display:grid;grid-auto-flow:column;grid-auto-columns:93px;gap:8px;overflow-x:auto;margin-top:8px}
+.profile-franchise-parts button{display:grid;justify-items:start;text-align:left;gap:4px;font-size:11px}
+.profile-franchise-parts img{width:87px;aspect-ratio:2/3;object-fit:cover;border-radius:6px}
+.profile-near-tickets ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:8px 0}
+.profile-near-tickets li{padding:10px;border:1px solid var(--workspace-line,#41454f);border-radius:8px}
+.first-session-locked .profile-progress-pill{width:82%}

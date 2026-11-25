@@ -8,6 +8,7 @@ import { drawCatalogFilm, loadCatalogPage, loadRandomFilmGenres, type CatalogSum
 import { sweepHive } from './hive-search-motion'
 import { SlidingSelection } from './sliding-selection'
 import './random-film.css'
+import '../views/film/view/film-card.css'
 
 type Mode = 'all' | 'genre' | 'similar'
 const modes: { id: Mode; label: string }[] = [

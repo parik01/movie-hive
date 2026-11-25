@@ -100,7 +100,7 @@ export function PresetSelector({
       <div className='flex items-end gap-4'>
         <div className='flex items-center gap-2 font-semibold text-xl text-zinc-900 leading-none dark:text-white'>
           <Settings2 className='h-5 w-5 text-zinc-900 dark:text-white' />
-          Preset
+          Режим отображения
         </div>
         {/*<p className='text-sm text-zinc-600 leading-none dark:text-zinc-300'>*/}
         {/*  You can change this later*/}

@@ -1,0 +1,193 @@
+import { create } from 'zustand'
+import { accountClient } from './account'
+import {
+  emptyLibrary, LIBRARY_KEY, parseLibrary, readLibrary, snapshotLibrary, useLibrary,
+  type Collection, type FilmEntry, type LibraryData,
+} from './library'
+
+type SyncStatus = 'loading' | 'ready' | 'error'
+export const useLibrarySync = create<{ status: SyncStatus }>(() => ({ status: 'loading' }))
+
+function serialize(value: unknown) {
+  return JSON.stringify(value, (_, item: unknown) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item
+    return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+  })
+}
+
+const equal = (a: unknown, b: unknown) => a === b || serialize(a) === serialize(b)
+
+function mergeFields<T extends object>(remote: T, local: T, baseline: T): T {
+  const result = { ...remote }
+  for (const key of new Set([...Object.keys(baseline), ...Object.keys(local)] as (keyof T)[])) {
+    if (equal(local[key], baseline[key])) continue
+    result[key] = local[key]
+  }
+  return result
+}
+
+function mergeFilm(remote: FilmEntry, local: FilmEntry, baseline?: FilmEntry): FilmEntry {
+  const playback = { ...remote.playback }
+  for (const [key, position] of Object.entries(local.playback ?? {})) {
+    if (equal(position, baseline?.playback?.[key])) continue
+    const saved = playback[key]
+    if (!saved || position.updatedAt >= saved.updatedAt) {
+      playback[key] = { ...position, completed: position.completed || Boolean(saved?.completed) }
+    } else if (position.completed && !saved.completed) {
+      playback[key] = { ...saved, completed: true }
+    }
+  }
+  const result = baseline ? mergeFields(remote, local, baseline) : { ...local, ...remote }
+  if (Object.keys(playback).length) result.playback = playback
+  return result
+}
+
+function mergeCollections(remote: Collection[], local: Collection[], deleted: Set<string>, baseline?: Collection[]) {
+  const result = new Map(remote.filter(value => !deleted.has(value.id)).map(value => [value.id, value]))
+  const previous = new Map(baseline?.map(value => [value.id, value]))
+  for (const item of local) {
+    if (deleted.has(item.id)) continue
+    const before = previous.get(item.id)
+    if (equal(before, item)) continue
+    const existing = result.get(item.id)
+    if (!existing) {
+      result.set(item.id, item)
+      continue
+    }
+    const films = new Set(existing.films)
+    for (const id of before?.films ?? []) if (!item.films.includes(id)) films.delete(id)
+    for (const id of item.films) if (!before?.films.includes(id)) films.add(id)
+    const fields = before ? mergeFields(existing, item, before) : { ...item, ...existing }
+    result.set(item.id, { ...fields, films: [...films], coverId: fields.coverId !== undefined && films.has(fields.coverId) ? fields.coverId : undefined })
+  }
+  return [...result.values()]
+}
+
+function mergeLibrary(remote: LibraryData, local: LibraryData, baseline?: LibraryData): LibraryData {
+  const deleted = new Set([...(remote.deletedCollections ?? []), ...(local.deletedCollections ?? [])])
+  const films = { ...remote.films }
+  for (const [id, entry] of Object.entries(local.films)) {
+    const before = baseline?.films[id]
+    if (!equal(entry, before)) films[id] = mergeFilm(remote.films[id] ?? {}, entry, baseline ? before ?? {} : undefined)
+  }
+  const earnedTickets = [...new Set([...remote.earnedTickets, ...local.earnedTickets])]
+  const ticketDates: LibraryData['ticketDates'] = {}
+  for (const ticket of earnedTickets) {
+    const date = Math.min(remote.ticketDates?.[ticket] ?? Infinity, local.ticketDates?.[ticket] ?? Infinity)
+    if (Number.isFinite(date)) ticketDates[ticket] = date
+  }
+  const featuredTicket = baseline && local.featuredTicket !== baseline.featuredTicket
+    ? local.featuredTicket : remote.featuredTicket ?? (!baseline ? local.featuredTicket : null)
+  return {
+    version: 1, films, collections: mergeCollections(remote.collections, local.collections, deleted, baseline?.collections),
+    deletedCollections: [...deleted],
+    earnedTickets, featuredTicket, ticketDates, togetherResults: { ...remote.togetherResults, ...local.togetherResults },
+    firstTicketOpened: earnedTickets.includes('first-session') || undefined,
+  }
+}
+
+export function importGuestLibrary(ownerId: string) {
+  const library = useLibrary.getState()
+  if (library.ownerId !== ownerId) return false
+  const guest = readLibrary(localStorage, LIBRARY_KEY)
+  return library.replaceSyncedLibrary(ownerId, mergeLibrary(snapshotLibrary(library), guest))
+}
+
+export function hasGuestLibrary() {
+  try {
+    const data = readLibrary(localStorage, LIBRARY_KEY)
+    return Boolean(Object.keys(data.films).length || data.collections.length || data.earnedTickets.length || Object.keys(data.togetherResults ?? {}).length)
+  } catch { return false }
+}
+
+export function startLibrarySync(ownerId: string) {
+  const client = accountClient
+  if (!client) return
+  const controller = new AbortController()
+  const storageKey = `${LIBRARY_KEY}:synced:${ownerId}`
+  const isActive = () => !controller.signal.aborted && useLibrary.getState().ownerId === ownerId
+  let baseline: LibraryData | undefined
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw) baseline = parseLibrary(JSON.parse(raw))
+  } catch { /* An unreadable baseline is treated as a first import. */ }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let running = false
+  let pending = false
+  let applying = false
+  useLibrarySync.setState({ status: 'loading' })
+
+  function schedule(delay = 250) {
+    if (!isActive()) return
+    pending = true
+    if (running) return
+    clearTimeout(timer)
+    timer = setTimeout(() => { void flush() }, delay)
+  }
+
+  async function flush() {
+    if (!client || running || !isActive()) return
+    running = true
+    pending = false
+    try {
+      for (let attempt = 0; attempt < 3 && isActive(); attempt++) {
+        const local = snapshotLibrary(useLibrary.getState())
+        const result = await client.from('account_libraries').select('revision,content').eq('account_id', ownerId)
+          .abortSignal(controller.signal).maybeSingle<{ revision: number; content: unknown }>()
+        if (!isActive()) return
+        if (result.error) throw result.error
+        const remote = result.data ? parseLibrary(result.data.content) : emptyLibrary()
+        const merged = mergeLibrary(remote, local, baseline)
+        if (!equal(merged, remote)) {
+          const table = client.from('account_libraries')
+          const write = result.data
+            ? table.update({ content: merged, revision: result.data.revision + 1 })
+              .eq('account_id', ownerId).eq('revision', result.data.revision)
+            : table.insert({ account_id: ownerId, content: merged })
+          const saved = await write.select('revision').abortSignal(controller.signal).maybeSingle<{ revision: number }>()
+          if (!isActive()) return
+          if (saved.error?.code === '23505' || (!saved.error && !saved.data)) continue
+          if (saved.error) throw saved.error
+        }
+
+        const current = snapshotLibrary(useLibrary.getState())
+        const rebased = equal(current, local) ? merged : mergeLibrary(merged, current, local)
+        applying = true
+        try {
+          if (!equal(current, rebased) && !useLibrary.getState().replaceSyncedLibrary(ownerId, rebased)) {
+            throw new Error('Local library update failed')
+          }
+          localStorage.setItem(storageKey, JSON.stringify(merged))
+          baseline = merged
+        } finally { applying = false }
+        if (!equal(rebased, merged)) pending = true
+        useLibrarySync.setState({ status: 'ready' })
+        return
+      }
+      if (isActive()) throw new Error('Concurrent library update')
+    } catch {
+      if (isActive()) useLibrarySync.setState({ status: 'error' })
+    } finally {
+      running = false
+      if (pending) schedule()
+    }
+  }
+
+  const unsubscribe = useLibrary.subscribe((current, previous) => {
+    if (!applying && current.ownerId === ownerId && (current.films !== previous.films ||
+      current.collections !== previous.collections || current.earnedTickets !== previous.earnedTickets ||
+      current.featuredTicket !== previous.featuredTicket || current.ticketDates !== previous.ticketDates ||
+      current.togetherResults !== previous.togetherResults || current.deletedCollections !== previous.deletedCollections)) schedule()
+  })
+  const refresh = () => schedule(0)
+  window.addEventListener('focus', refresh)
+  window.addEventListener('online', refresh)
+  schedule(0)
+  return () => {
+    controller.abort()
+    clearTimeout(timer)
+    unsubscribe()
+    window.removeEventListener('focus', refresh)
+    window.removeEventListener('online', refresh)
+  }
+}

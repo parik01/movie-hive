@@ -1,95 +1,182 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Check, CheckCheck, FolderPlus, Heart, Plus, Shuffle, Star, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { selectIsSelectMode, useShallowState } from '@/store'
-import { useLibrary } from '@/store/library'
+import { resumablePlayback, useLibrary } from '@/store/library'
+import { useAccount } from '@/store/account-state'
 import { useWorkspace } from '@/store/workspace'
 import { actorInitials, genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { Film } from '@/vf/utils/films'
 import config from '@/config'
 import { EpisodeProgress } from './episode-progress'
+import { ProgressPill } from './episode-count'
 import { FilmCardPlayback } from './film-card-playback'
-import { loadCatalogDetails, loadSimilarFilm, type CatalogDetails, type CatalogFilters, type CatalogSummary } from './local-catalog'
+import { FilmSharedCollections } from './film-shared-collections'
+import { loadCatalogDetails, loadSimilarFilm, loadSimilarShelf, type CatalogDetails, type CatalogFilters, type CatalogSummary } from './local-catalog'
 import './film-card.css'
 
 const ratingLabel = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
 const personPhoto = (path: string) => path.startsWith('https://') ? path : `https://image.tmdb.org/t/p/w185${path}`
 
+function FilmHeaderArtwork({ backdrop, poster }: { backdrop: string; poster: string }) {
+  const [backdropFailed, setBackdropFailed] = useState(false)
+  const [posterFailed, setPosterFailed] = useState(false)
+  const [loadedSource, setLoadedSource] = useState('')
+  const showBackdrop = !!backdrop && !backdropFailed
+  const source = showBackdrop ? backdrop : !posterFailed && poster !== backdrop ? poster : ''
+
+  return <div className='film-card-backdrop' aria-hidden='true'>
+    {source && <img key={source} src={source} alt='' decoding='async' data-loaded={loadedSource === source}
+      className={showBackdrop ? undefined : 'film-card-backdrop-poster'}
+      onLoad={() => setLoadedSource(source)}
+      onError={showBackdrop ? () => setBackdropFailed(true) : () => setPosterFailed(true)} />}
+  </div>
+}
+
+function FilmFrame({ page, hasBack, close, children }: { page: boolean; hasBack: boolean; close: () => void; children: ReactNode }) {
+  if (page) return <main className='film-card-dialog film-card-page' aria-label='Страница фильма'>
+    <button type='button' className='film-card-page-back' onClick={close}>{hasBack ? '← Назад' : '← В каталог'}</button>
+    {children}
+  </main>
+  return <Dialog.Portal>
+    <Dialog.Overlay className='film-card-overlay' />
+    <Dialog.Content className='film-card-dialog' aria-describedby='film-card-description'
+      onPointerMove={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}>
+      <Dialog.Close className='film-card-close' aria-label='Закрыть карточку'><X size={20} /></Dialog.Close>
+      {children}
+    </Dialog.Content>
+  </Dialog.Portal>
+}
+
 export function FilmCardDialog() {
   const { activeFilm: hiveFilm, open: hiveOpen, close: closeHive } = useShallowState(state => ({
     activeFilm: state.film, open: selectIsSelectMode(state), close: state.exitSelectMode,
   }))
-  const { selectedFilm, page, closeFilm, browseCatalog } = useWorkspace()
-  const open = !!selectedFilm || (page === 'hive' && hiveOpen)
+  const { selectedFilm, filmPageId, filmHasBack, resumeFilm, page, closeFilm, browseCatalog } = useWorkspace()
+  const isCatalogPage = filmPageId !== undefined
+  const open = isCatalogPage || !!selectedFilm || (page === 'hive' && hiveOpen)
   const activeFilm = selectedFilm ?? hiveFilm
-  const close = () => { if (selectedFilm) closeFilm(); else closeHive() }
+  const close = () => { if (isCatalogPage || selectedFilm) closeFilm(); else closeHive() }
   const [selection, setSelection] = useState<Film>()
   const captured = useRef(false)
   const [details, setDetails] = useState<{ id: number; data: CatalogDetails }>()
   const [retry, setRetry] = useState(0)
-  const [catalogError, setCatalogError] = useState(false)
+  const [failedId, setFailedId] = useState<number>()
   const [similarLoading, setSimilarLoading] = useState(false)
+  const [similar, setSimilar] = useState<{ id: number; items: CatalogSummary[] }>()
   const similarRequest = useRef<AbortController | undefined>(undefined)
   const [relatedMessage, setRelatedMessage] = useState('')
   const shown = useRef(new Set<number>())
   const [collectionsOpen, setCollectionsOpen] = useState(false)
   const [collectionName, setCollectionName] = useState('')
   const [draft, setDraft] = useState('')
+  const [editingReview, setEditingReview] = useState(false)
+  const reviewInput = useRef<HTMLTextAreaElement>(null)
   const [reviewSaved, setReviewSaved] = useState(false)
+  const [linkStatus, setLinkStatus] = useState('')
   const [hoverRating, setHoverRating] = useState(0)
   const [posterError, setPosterError] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const playerHeadingRef = useRef<HTMLHeadingElement>(null)
+  const [requestedResume, setRequestedResume] = useState<number>()
   const library = useLibrary()
-  const currentDetails = details && details.id === selection?.tmdbId ? details.data : undefined
+  const userId = useAccount(state => state.userId)
+  const summary = isCatalogPage ? selectedFilm : selection
+  const filmId = isCatalogPage ? filmPageId : summary?.tmdbId
+  const currentDetails = details && details.id === filmId ? details.data : undefined
   const film = useMemo(() => {
-    if (!selection || !currentDetails?.film) return selection
-    return new Film({ ...snapshotFilm(selection), ...currentDetails.film })
-  }, [selection, currentDetails])
-  const loading = !!selection && !currentDetails && !catalogError
+    if (!currentDetails?.film) return summary
+    return new Film(summary ? { ...snapshotFilm(summary), ...currentDetails.film } : currentDetails.film)
+  }, [summary, currentDetails])
+  const catalogError = filmId !== undefined && failedId === filmId
+  const loading = filmId !== undefined && !currentDetails && !catalogError
   const entry = film ? library.films[film.tmdbId] ?? {} : {}
+  const savedPlayback = resumablePlayback(entry)
+  const shouldResume = filmId !== undefined && (requestedResume === filmId || !!resumeFilm && selectedFilm?.tmdbId === filmId)
   const related = currentDetails?.related ?? []
   const watchedParts = Number(!!entry.watched) + related.filter(item => library.films[item.id]?.watched).length
 
   useEffect(() => {
-    if (!open) { captured.current = false; setSelection(undefined); return }
-    if (!captured.current && activeFilm) {
+    if (!open) { captured.current = false; setSelection(undefined); setDetails(undefined); return }
+    if (filmPageId !== undefined) {
+      if (!captured.current) shown.current = new Set()
+      captured.current = true
+      shown.current.add(filmPageId)
+    } else if (!captured.current && activeFilm) {
       captured.current = true
       setSelection(activeFilm)
       shown.current = new Set([activeFilm.tmdbId])
     }
-  }, [open, activeFilm])
+  }, [open, activeFilm, filmPageId])
 
   useEffect(() => {
-    if (!open || !selection) return
+    if (!open || filmId === undefined) return
     const request = new AbortController()
-    const id = selection.tmdbId
+    const id = filmId
     setDetails(undefined)
-    setCatalogError(false)
+    setFailedId(undefined)
     loadCatalogDetails(id, request.signal)
-      .then(data => { if (!request.signal.aborted) setDetails({ id, data }) })
-      .catch(() => { if (!request.signal.aborted) setCatalogError(true) })
+      .then(data => {
+        if (request.signal.aborted) return
+        if (data.film) setDetails({ id, data })
+        else setFailedId(id)
+      })
+      .catch(() => { if (!request.signal.aborted) setFailedId(id) })
     return () => {
       request.abort()
       similarRequest.current?.abort()
       similarRequest.current = undefined
       setSimilarLoading(false)
     }
-  }, [open, selection, retry])
+  }, [open, filmId, retry])
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0
-    setDraft(film ? useLibrary.getState().films[film.tmdbId]?.review ?? '' : '')
+    const scroll = scrollRef.current?.closest('.film-card-page') ?? scrollRef.current
+    if (scroll) scroll.scrollTop = 0
+    setDraft('')
+    setEditingReview(false)
+    setRequestedResume(undefined)
+    setLinkStatus('')
     setReviewSaved(false); setRelatedMessage(''); setCollectionsOpen(false)
     setHoverRating(0); setPosterError(false); setCollectionName('')
-  }, [film?.tmdbId])
+  }, [filmId, library.ownerId])
 
-  const cast = film?.cast?.slice(0, 4) ?? []
-  const backdrop = film?.backdrop.startsWith('/') ? config.backdropBaseUrl + film.backdrop : undefined
+  const title = film?.title
+  const year = film?.year
+  useEffect(() => {
+    if (!isCatalogPage || !title) return
+    const previousTitle = document.title
+    document.title = `${title}${year ? ` (${year})` : ''} — ${previousTitle}`
+    return () => { document.title = previousTitle }
+  }, [isCatalogPage, title, year])
+
+  useEffect(() => {
+    if (!editingReview) return
+    reviewInput.current?.focus()
+  }, [editingReview])
+
+  useEffect(() => {
+    if (isCatalogPage && shouldResume) playerHeadingRef.current?.scrollIntoView({ block: 'start' })
+  }, [isCatalogPage, shouldResume, filmId])
+
+  const cast = film?.cast?.slice(0, isCatalogPage ? 8 : 4) ?? []
+  const directors = (film?.director?.split('|').map(name => name.trim()).filter(Boolean) ?? []).slice(0, isCatalogPage ? undefined : 1)
+  const runtime = Number(currentDetails?.film?.runtime)
+  const sourceTrailer = String(currentDetails?.film?.trailer_url ?? '')
+  const verifiedTrailer = /^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com|rutube\.ru)\//i.test(sourceTrailer) ? sourceTrailer : ''
+  const backdropPath = film?.backdrop ?? ''
+  const backdrop = backdropPath.startsWith('/') && !backdropPath.startsWith('//')
+    ? config.backdropBaseUrl + backdropPath : backdropPath.startsWith('https://') ? backdropPath : ''
+  const poster = film ? posterUrl(film) : ''
   const updateEntry = (id: number, patch: Parameters<typeof library.updateFilm>[1]) => library.updateFilm(id, { ...patch, ...(film ? { details: snapshotFilm(film) } : {}) })
   const membershipCount = film ? library.collections.filter(item => item.films.includes(film.tmdbId)).length : 0
   const saveReview = () => {
-    if (!film) return
-    updateEntry(film.tmdbId, { review: draft.trim() })
-    setReviewSaved(!useLibrary.getState().error)
+    const review = draft.trim()
+    if (!film || !review) return
+    updateEntry(film.tmdbId, { review })
+    if (useLibrary.getState().error) return
+    setDraft('')
+    setEditingReview(false)
+    setReviewSaved(true)
   }
   const findSimilar = async () => {
     if (!film || similarRequest.current) return
@@ -98,6 +185,11 @@ export function FilmCardDialog() {
     setSimilarLoading(true)
     setRelatedMessage('')
     try {
+      if (isCatalogPage) {
+        const items = await loadSimilarShelf(film, new Set(related.map(item => item.id)), request.signal)
+        if (!request.signal.aborted) setSimilar({ id: film.tmdbId, items })
+        return
+      }
       const next = await loadSimilarFilm(film, shown.current, request.signal)
       if (request.signal.aborted) return
       if (!next) { setRelatedMessage('В доступной подборке больше нет похожих фильмов.'); return }
@@ -113,45 +205,64 @@ export function FilmCardDialog() {
   }
   const openRelated = (item: CatalogSummary) => {
     shown.current.add(item.id)
-    setSelection(new Film(item))
+    const relatedFilm = new Film(item)
+    if (isCatalogPage) useWorkspace.getState().openFilm(relatedFilm)
+    else setSelection(relatedFilm)
   }
   const openFilteredCatalog = (filter: Partial<Pick<CatalogFilters, 'genre' | 'actor' | 'director'>>) => {
-    close()
+    if (!isCatalogPage) close()
     browseCatalog(filter)
   }
 
   return <Dialog.Root open={open} onOpenChange={value => { if (!value) close() }}>
-    <Dialog.Portal>
-      <Dialog.Overlay className='film-card-overlay' />
-      <Dialog.Content className='film-card-dialog' aria-describedby='film-card-description'
-        onPointerMove={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}>
-        <Dialog.Close className='film-card-close' aria-label='Закрыть карточку'><X size={20} /></Dialog.Close>
+    {open && <FilmFrame page={isCatalogPage} hasBack={filmHasBack} close={close}>
         <div className='film-card-scroll' ref={scrollRef}>
+        <FilmHeaderArtwork key={JSON.stringify([filmId, backdrop, poster])}
+          backdrop={loading ? '' : backdrop} poster={loading ? '' : poster} />
         {film ? <>
-          <div className='film-card-backdrop' aria-hidden='true'>
-            {backdrop && <img key={backdrop} src={backdrop} alt='' decoding='async' onError={event => { event.currentTarget.hidden = true }} />}
-          </div>
           <aside className='film-card-poster-column'>
             <div className='film-card-poster'>
-              {!posterError && posterUrl(film)
-                ? <img src={posterUrl(film)} alt={`Постер: ${film.title}`} onError={() => setPosterError(true)} />
+              {!posterError && poster
+                ? <img src={poster} alt={`Постер: ${film.title}`} onError={() => setPosterError(true)} />
                 : <span>Постер пока недоступен</span>}
             </div>
-            <button className='film-card-similar' onClick={findSimilar} disabled={similarLoading || loading}>
+            {!isCatalogPage && <button className='film-card-similar' onClick={findSimilar} disabled={similarLoading || loading}>
               <Shuffle size={17} />{similarLoading ? 'Подбираем фильм…' : 'Похожие фильмы'}
-            </button>
-            <p className='film-card-hint'>По жанрам и известным актёрам</p>
-            {relatedMessage && <p role='status' className='film-card-hint'>{relatedMessage}</p>}
+            </button>}
+            <button type='button' className='film-card-similar' onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(new URL(`/film/${film.tmdbId}`, location.origin).href)
+                setLinkStatus('Ссылка скопирована')
+              } catch { setLinkStatus('Не удалось скопировать ссылку') }
+            }}><Link2 size={17} aria-hidden='true' />Скопировать ссылку</button>
+            {linkStatus && <p role='status' className='film-card-hint'>{linkStatus}</p>}
+            {!isCatalogPage && relatedMessage && <p role='status' className='film-card-hint'>{relatedMessage}</p>}
           </aside>
           <div className='film-card-details'>
-            <FilmCardPlayback key={film.tmdbId} film={film} progress={entry.progress} />
-            <div className='film-card-eyebrow'>{kindNames[film.kind].toLocaleUpperCase('ru')} <span>{film.year || '—'}</span></div>
-            <Dialog.Title className='film-card-title'>{film.title}</Dialog.Title>
+            {!isCatalogPage && <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress}
+              autoResume={resumeFilm && selectedFilm?.tmdbId === film.tmdbId} />}
+            <div className='film-card-heading'>
+            <div className='film-card-eyebrow'>{kindNames[film.kind].toLocaleUpperCase('ru')} <span>{film.year || '—'}</span>
+              {isCatalogPage && Number.isFinite(runtime) && runtime > 0 && <span>{runtime} мин{film.mediaType === 'tv' ? ' / серия' : ''}</span>}
+            </div>
+            {isCatalogPage ? <h1 className='film-card-title'>{film.title}</h1> : <Dialog.Title className='film-card-title'>{film.title}</Dialog.Title>}
+            {isCatalogPage && film.originalTitle && film.originalTitle.toLocaleLowerCase() !== film.title.toLocaleLowerCase() &&
+              <p className='film-card-original'>{film.originalTitle}</p>}
             <div className='film-card-meta'>
               <span className='film-card-score'><Star size={15} fill='currentColor' />{Number.isFinite(film.rating) ? ratingLabel(film.rating / 10) : '—'} <small>{film.kind === 'movie' ? 'TMDB' : 'Рейтинг'}</small></span>
               {film.genres?.map(genre => <button key={genre} className='film-card-genre'
                 onClick={() => openFilteredCatalog({ genre })}>{genreNames[genre] ?? genre}</button>)}
             </div>
+            </div>
+            <div className='film-card-body'>
+            {isCatalogPage && <button type='button' className='film-card-jump' onClick={() => {
+              const heading = playerHeadingRef.current
+              if (savedPlayback) setRequestedResume(film.tmdbId)
+              heading?.focus({ preventScroll: true })
+              heading?.scrollIntoView({
+                block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+              })
+            }}><Play size={17} aria-hidden='true' />{savedPlayback ? 'Продолжить' : 'Смотреть'}</button>}
             <div className='film-card-actions' aria-label='Мои отметки'>
               <button aria-pressed={!!entry.watchlist} onClick={() => updateEntry(film.tmdbId, { watchlist: !entry.watchlist })}>
                 {entry.watchlist ? <Check size={17} /> : <Plus size={17} />}Хочу посмотреть
@@ -159,7 +270,7 @@ export function FilmCardDialog() {
               <button aria-pressed={!!entry.watched} onClick={() => updateEntry(film.tmdbId, { watched: !entry.watched })}><CheckCheck size={17} />Просмотрено</button>
               <button aria-pressed={!!entry.favorite} onClick={() => updateEntry(film.tmdbId, { favorite: !entry.favorite })}><Heart size={17} fill={entry.favorite ? 'currentColor' : 'none'} />Любимое</button>
               <button aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(value => !value)}><FolderPlus size={17} />В коллекцию{membershipCount > 0 && <span className='film-card-count'>{membershipCount}</span>}</button>
-              <button type='button' onClick={() => { close(); useWorkspace.getState().openInvite(film) }}>Позвать друга</button>
+              <button type='button' onClick={() => { if (!isCatalogPage) close(); useWorkspace.getState().openInvite(film) }}>Позвать друга</button>
             </div>
             {film.mediaType === 'tv' && <EpisodeProgress key={film.tmdbId} film={film} watched={entry.watched} progress={entry.progress}
               save={progress => updateEntry(film.tmdbId, { progress })} />}
@@ -173,14 +284,22 @@ export function FilmCardDialog() {
                 <input aria-label='Название новой коллекции' placeholder='Название новой коллекции' maxLength={60} value={collectionName} onChange={event => setCollectionName(event.target.value)} />
                 <button type='submit' disabled={!collectionName.trim()}>Создать и добавить</button>
               </form>
+              {userId && <FilmSharedCollections key={`${userId}:${film.tmdbId}`} userId={userId} filmId={film.tmdbId} />}
             </section>}
-            <Dialog.Description id='film-card-description' className='film-card-description'>
+            <div id='film-card-description' className='film-card-description'>
+              {isCatalogPage && film.tagline && <p className='film-card-tagline'>{film.tagline}</p>}
               {film.overview || 'Описание этого фильма пока недоступно.'}
               {film.wikipediaSource && <> <a href={film.wikipediaSource} target='_blank' rel='noreferrer'>Википедия</a></>}
-            </Dialog.Description>
-            {film.director && <section className='film-card-cast' aria-label='Режиссёр'>
-              <h3>Режиссёр</h3>
-              <div className='film-card-actors'>{film.director.split('|').filter(Boolean).slice(0, 1).map(director => <button key={director} onClick={() => openFilteredCatalog({ director })}>
+            </div>
+            {isCatalogPage && <div className='film-card-source-links'>
+              {film.imdbId && /^tt\d+$/.test(film.imdbId) && <a href={`https://www.imdb.com/title/${film.imdbId}/`} target='_blank' rel='noreferrer'>IMDb</a>}
+              {!!film.providerTmdbId && film.providerTmdbId > 0 && <a href={`https://www.themoviedb.org/${film.mediaType}/${film.providerTmdbId}`} target='_blank' rel='noreferrer'>TMDB</a>}
+              <a href={verifiedTrailer || `https://www.youtube.com/results?search_query=${encodeURIComponent([film.originalTitle || film.title, film.year || '', 'official trailer'].join(' '))}`}
+                target='_blank' rel='noreferrer'>{verifiedTrailer ? 'Трейлер' : 'Найти трейлер'}</a>
+            </div>}
+            {!!directors.length && <section className='film-card-cast' aria-label={directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}>
+              <h3>{directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}</h3>
+              <div className='film-card-actors'>{directors.map(director => <button key={director} onClick={() => openFilteredCatalog({ director })}>
                 <span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(director)}{film.peoplePhotos[director] && <img src={personPhoto(film.peoplePhotos[director])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
                 <span className='film-card-actor-name'>{director}</span>
               </button>)}</div>
@@ -189,6 +308,10 @@ export function FilmCardDialog() {
               <h3>В главных ролях</h3>
               {cast.length ? <div className='film-card-actors'>{cast.map(actor => <button key={actor} onClick={() => openFilteredCatalog({ actor })}><span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(actor)}{film.peoplePhotos[actor] && <img src={personPhoto(film.peoplePhotos[actor])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span><span className='film-card-actor-name'>{actor}</span></button>)}</div>
                 : <p className='film-card-muted'>{loading ? 'Загружаем актёров…' : 'Данные об актёрах пока недоступны.'}</p>}
+            </section>}
+            {isCatalogPage && <section className='film-card-page-player' aria-labelledby='film-card-player-title'>
+              <h3 id='film-card-player-title' tabIndex={-1} ref={playerHeadingRef}>Плеер</h3>
+              <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} autoResume={shouldResume} />
             </section>}
             <section className='film-card-personal'>
               <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
@@ -199,26 +322,48 @@ export function FilmCardDialog() {
                     return <button key={value} aria-label={`Оценить на ${ratingLabel(value)} из 5`} aria-pressed={entry.rating === value}
                       className={`film-card-half-star ${index % 2 ? 'right-half' : ''} ${(hoverRating || entry.rating || 0) >= value ? 'filled' : ''}`}
                       onMouseEnter={() => setHoverRating(value)} onFocus={() => setHoverRating(value)} onBlur={() => setHoverRating(0)}
-                      onClick={() => updateEntry(film.tmdbId, { rating: value })}><Star size={30} /></button>
+                      onClick={() => updateEntry(film.tmdbId, { rating: value, watched: true })}><Star size={30} /></button>
                   })}
                 </div>
                 {!!entry.rating && <button className='film-card-reset' onClick={() => updateEntry(film.tmdbId, { rating: 0 })}>Сбросить</button>}
               </div>
-              <label className='film-card-review-label' htmlFor='film-card-review'>Моё мнение</label>
-              <textarea id='film-card-review' placeholder='Что зацепило? Что осталось после просмотра?' maxLength={5000} value={draft}
+              <h3>Моё мнение</h3>
+              {editingReview && <>
+              <label className='sr-only' htmlFor='film-card-review'>Текст мнения</label>
+              <textarea ref={reviewInput} id='film-card-review' placeholder='Что зацепило? Что осталось после просмотра?' maxLength={5000} value={draft}
                 onChange={event => { setDraft(event.target.value); setReviewSaved(false) }}
                 onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') saveReview() }} />
               <div className='film-card-review-footer'>
-                <span role='status'>{reviewSaved ? 'Мнение сохранено' : draft.trim() !== (entry.review ?? '') ? 'Есть несохранённые изменения' : 'Личное мнение · видно только вам'}</span>
-                <button onClick={saveReview} disabled={draft.trim() === (entry.review ?? '')}>{reviewSaved ? <Check size={15} /> : null}Сохранить</button>
+                <span role='status'>{reviewSaved ? 'Мнение сохранено' : draft.trim() && draft.trim() !== (entry.review ?? '') ? 'Есть несохранённые изменения' : 'Личное мнение · видно только вам'}</span>
+                <button type='button' onClick={() => { setDraft(''); setEditingReview(false) }}>Отмена</button>
+                <button type='button' onClick={saveReview} disabled={!draft.trim() || draft.trim() === entry.review}>Сохранить</button>
               </div>
+              </>}
+              {!editingReview && !entry.review && <button type='button' className='film-card-note-button' onClick={() => setEditingReview(true)}><Plus size={16} aria-hidden='true' />Написать мнение</button>}
+              {!editingReview && reviewSaved && <p role='status' className='film-card-muted'>Мнение сохранено</p>}
+              {!editingReview && entry.review && <article className='film-card-saved-review' aria-label='Сохранённое мнение'>
+                <p>{entry.review}</p>
+                <div>
+                  <button type='button' onClick={() => {
+                    setDraft(entry.review ?? '')
+                    setEditingReview(true)
+                    setReviewSaved(false)
+                  }}>Редактировать</button>
+                  <button type='button' onClick={() => {
+                    updateEntry(film.tmdbId, { review: '' })
+                    if (useLibrary.getState().error) return
+                    setDraft('')
+                    setEditingReview(false)
+                    setReviewSaved(false)
+                  }}>Удалить</button>
+                </div>
+              </article>}
             </section>
             {!!currentDetails?.related.length && <section className='film-card-universe' aria-labelledby='film-card-universe-title'>
               <h3 id='film-card-universe-title'>{currentDetails.universe ? 'В этой вселенной' : 'Другие части серии'}</h3>
               {currentDetails.universe && <p>{currentDetails.universe}</p>}
               <div className='film-card-series-progress'>
-                <progress aria-label='Прогресс просмотра частей' value={watchedParts} max={related.length + 1} />
-                <span>Просмотрено {watchedParts} из {related.length + 1}</span>
+                <ProgressPill label='Просмотрено частей' count={watchedParts} total={related.length + 1} tone='franchise' />
               </div>
               <ul>
                 {currentDetails.related.map(item => {
@@ -235,12 +380,38 @@ export function FilmCardDialog() {
                 })}
               </ul>
             </section>}
+            {isCatalogPage && <section className='film-card-universe film-card-similar-shelf' aria-labelledby='film-card-similar-title'>
+              <h3 id='film-card-similar-title'>Похожие фильмы</h3>
+              {similar?.id === film.tmdbId ? similar.items.length ? <ul>
+                {similar.items.map(item => {
+                  const image = posterUrl(new Film(item))
+                  return <li key={item.id}><button type='button' onClick={() => openRelated(item)}>
+                    <span className='film-card-universe-poster'>
+                      {image && <img src={image} alt='' loading='lazy' decoding='async' />}
+                    </span>
+                    <span>{item.title}</span>
+                  </button></li>
+                })}
+              </ul> : <p role='status'>В Каталоге пока нет похожих тайтлов</p> : <>
+                <button type='button' className='film-card-note-button' disabled={similarLoading || loading} onClick={findSimilar}>
+                  {similarLoading ? 'Подбираем фильмы…' : 'Показать похожие'}
+                </button>
+                {relatedMessage && <p role='status'>{relatedMessage}</p>}
+              </>}
+            </section>}
             {catalogError && <p className='film-card-warning'>Не удалось загрузить подробности. <button onClick={() => setRetry(value => value + 1)}>Повторить</button></p>}
             {library.error && <p role='alert' className='film-card-warning'>{library.error}</p>}
+            </div>
           </div>
-        </> : <div className='film-card-loading'><Dialog.Title>Загружаем фильм…</Dialog.Title><Dialog.Description id='film-card-description'>Получаем данные выбранного постера.</Dialog.Description></div>}
+        </> : <div className='film-card-loading'>
+          {isCatalogPage ? <h1>{catalogError ? 'Фильм недоступен' : 'Загружаем фильм…'}</h1> : <Dialog.Title>Загружаем фильм…</Dialog.Title>}
+          {catalogError ? <button type='button' onClick={() => setRetry(value => value + 1)}>Повторить</button>
+            : <div id='film-card-description' role='status'>
+              <span className='sr-only'>Получаем данные фильма.</span>
+              <div className='film-card-skeleton' aria-hidden='true'><span /><span /><span /></div>
+            </div>}
+        </div>}
         </div>
-      </Dialog.Content>
-    </Dialog.Portal>
+    </FilmFrame>}
   </Dialog.Root>
 }

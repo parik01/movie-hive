@@ -1,7 +1,28 @@
-.film-card-overlay{position:fixed;inset:0;z-index:80;background:rgb(4 6 9 / .84);animation:film-overlay-in .2s ease-out}
-.film-card-dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:81;width:min(1200px,calc(100vw - 48px));max-height:calc(100dvh - 48px);overflow:hidden;border:1px solid #34363c;border-radius:22px;background:#17191e;color:#efeff2;box-shadow:0 32px 100px #0009;outline:none;font-size:14px;line-height:1.5;animation:film-card-in .22s cubic-bezier(.2,.7,.2,1);color-scheme:dark}
+.film-card-overlay{position:fixed;inset:0;z-index:80;background:rgb(12 8 5 / .84);animation:film-overlay-in .2s ease-out}
+.film-card-dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:81;width:min(1200px,calc(100vw - 48px));max-height:calc(100dvh - 48px);overflow:hidden;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);color:var(--cinema-ink);box-shadow:0 32px 100px #0009;outline:none;font-size:14px;line-height:1.5;animation:film-card-in .22s cubic-bezier(.2,.7,.2,1);color-scheme:dark}
+.film-card-page{inset:0;transform:none;width:100%;height:100dvh;max-height:none;overflow:auto;overscroll-behavior:contain;border:0;border-radius:0;animation:none;box-shadow:none}
+.film-card-page .film-card-scroll{
+  --film-card-gutter:var(--film-page-gutter);
+  width:100%;max-width:none;max-height:none;overflow:visible;
+}
+.film-card-page .film-card-backdrop{height:clamp(200px,36dvh,380px)}
+.film-card-page .film-card-description{max-inline-size:75ch}
+@media(min-width:601px){
+  .film-card-page .film-card-scroll{grid-template-columns:min(22%,clamp(190px,17vw,290px)) minmax(0,1fr)}
+}
+.film-card-page-player{margin-top:28px;padding-top:24px;border-top:1px solid #ffffff16}
+.film-card-page-player h3{font-size:18px;margin-bottom:16px;scroll-margin-top:24px}
+.film-card-details .film-card-jump{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:fit-content;margin-bottom:16px;padding:9px 18px;border-radius:9px;background:#e9c581;color:#201e19;font-weight:700}
+.film-card-details .film-card-jump:hover{background:#f5d79d}
+.film-card-original{margin:-10px 0 14px;color:#a5abb8;font-size:13px}
+.film-card-tagline{margin-bottom:7px;font-style:italic}
+.film-card-source-links{display:flex;gap:12px;margin-bottom:18px;font-size:12px}
+.film-card-source-links:empty{display:none}
+.film-card-source-links a,.film-card-note-button{color:#e9c581}
+.film-card-dialog .film-card-note-button{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:36px;padding:6px 10px;border:1px solid #b799615e;border-radius:8px;text-align:left}
+.light .film-card-dialog :is(.film-card-source-links a,.film-card-note-button,.film-card-original){color:var(--film-light-accent)}
 .film-card-scroll {
-  --film-card-surface: #17191e;
+  --film-card-surface: var(--cinema-surface);
   --film-card-gutter: clamp(14px, 3vw, 32px);
   display: grid;
   grid-template-columns: min(25%, 190px) minmax(0, 1fr);
@@ -21,7 +42,8 @@
   background: linear-gradient(145deg, #85725c35, transparent 70%);
 }
 .film-card-backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
-.film-card-backdrop img[hidden] { display: none; }
+.film-card-backdrop .film-card-backdrop-poster { object-position: center 32%; opacity: .68; }
+.film-card-backdrop img[data-loaded=false] { opacity: 0; }
 .film-card-backdrop::after {
   content: '';
   position: absolute;
@@ -30,12 +52,20 @@
 }
 .film-card-poster-column, .film-card-details { position: relative; }
 .film-card-details { min-width: 0; padding-top: 58px; }
-.film-card-details > .film-card-description { margin-top: 17px; }
-.light .film-card-scroll { --film-card-surface: #fcf9f3; }
+.film-card-body > .film-card-description { margin-top: 17px; }
 @media (max-width: 600px) {
   .film-card-scroll { grid-template-columns: min(32%, 130px) minmax(0, 1fr); }
   .film-card-details { padding-top: 44px; }
   .film-card-details .film-card-actors { grid-template-columns: minmax(0, 1fr); }
+  .film-card-page .film-card-details { display:contents; }
+  .film-card-page .film-card-heading { position:relative;padding-top:44px;min-width:0; }
+  .film-card-page .film-card-body { grid-column:1 / -1;position:relative;margin-top:16px;min-width:0; }
+  .film-card-page .film-card-jump { width:100%; }
+  .film-card-page .film-card-eyebrow { flex-wrap:wrap;gap:6px;margin-right:0; }
+  .film-card-page .film-card-poster-column .film-card-similar { font-size:11px;gap:4px;padding:7px 4px;margin-top:8px; }
+}
+@media (min-width: 601px) and (min-height: 560px) {
+  .film-card-page .film-card-poster-column { position:sticky;top:24px;align-self:start; }
 }
 .film-card-dialog button{cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
 .film-card-dialog button:disabled{opacity:.45;cursor:default}
@@ -83,25 +113,44 @@
 .film-card-actions button[aria-pressed=true]{border-color:#b7996166;background:#e9c58112;color:#e9c581}
 .film-card-actions button[aria-expanded=true]{border-color:#7a818f;color:#fff}
 .film-card-playback{display:grid;gap:10px;margin-bottom:16px}
+.film-episode-grid{padding-top:14px;border-top:1px solid #81899b40}
+.film-episode-grid-heading,.film-episode-pages{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.film-episode-grid-heading h4{font-weight:650}
+.film-episode-grid-heading small,.film-episode-pages span{margin-inline-start:8px;color:#929dac;font-size:11px;font-weight:400}
+.film-episode-grid-heading button{width:auto}
+.film-episode-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));gap:10px}
+.film-episode-tile{min-width:0;text-align:left;border:1px solid #363a43;border-radius:9px;overflow:hidden;background:#202329}
+.film-episode-tile:hover,.film-episode-tile[aria-pressed=true]{border-color:#ba9d68}
+.film-episode-art{display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;background:#232735;color:#9a9eab}
+.film-episode-art img{width:100%;height:100%;object-fit:cover;object-position:center 36%}
+.film-episode-art[data-fallback] img{opacity:.62}
+.film-episode-label{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 8px;color:#eeeef3;font-size:12px}
+.film-episode-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.film-episode-label svg{flex:none;color:#e9c581}
+.film-episode-tile progress{display:block;width:100%;height:3px;accent-color:#e9c581}
+.film-episode-pages{margin:10px 0 0}
+.film-episode-pages button{padding:5px 8px;border:1px solid #363a43;border-radius:6px}
 .film-card-playback video{display:block;width:100%;max-height:48vh;background:#090b0f;border-radius:10px;aspect-ratio:16/9}
 .film-card-playback-quality{display:flex;align-items:center;gap:8px;font-size:12px}
 .film-card-quality-trigger{height:34px;border-color:#363a43;color:#eeeef3;background:#202329}
-.film-card-quality-menu{z-index:110}
+.workspace-genre-menu.film-card-quality-menu{z-index:110}
 .film-card-count{background:#e9c58120;padding:0 5px;border-radius:4px;font-size:10px}
 .film-card-collections{padding:15px;margin-top:12px;background:#111318;border:1px solid #30343e;border-radius:10px}
 .film-card-collection-list{display:grid;gap:7px;margin-bottom:12px;max-height:140px;overflow:auto}
 .film-card-collection-list label{display:flex;gap:9px;align-items:center;font-size:12px;cursor:pointer}
 .film-card-collection-list input{accent-color:#e9c581}
 .film-card-collection-list small{margin-left:auto;color:#777f8e}
+.film-card-shared-collections{display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #8885}
+.film-card-shared-collections .film-card-collection-list{margin-bottom:0}
 .film-card-collections form{display:flex;gap:7px;margin-top:12px}
 .film-card-collections input:not([type=checkbox]){min-width:0;flex:1;background:#1b1e25;border:1px solid #3b404b;border-radius:6px;padding:8px;font-size:12px;color:#eee}
 .film-card-collections form button,.film-card-review-footer button{display:flex;gap:6px;align-items:center;justify-content:center;border:1px solid #c7aa7555;border-radius:7px;background:#e9c581;color:#201e19;padding:8px 11px;font-size:11px;font-weight:650}
 .film-card-personal{padding-top:19px}
 .film-card-episode { padding: 14px 0; border-bottom: 1px solid #81899b40; }
 .film-card-episode > div, .film-card-series-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.film-card-episode label { display: flex; align-items: center; gap: 5px; }
-.film-card-episode :is(input, button) { padding: 5px 8px; border: 1px solid #81899b60; border-radius: 6px; }
-.film-card-episode input { width: 64px; }
+.film-card-episode button { padding: 5px 8px; border: 1px solid #81899b60; border-radius: 6px; }
+.film-card-episode [role='combobox'] { width: auto; min-width: 100px; }
+.film-card-episode button:disabled { opacity: .5; }
 .film-card-episode p { margin-top: 8px; font-size: 11px; }
 .film-card-playback-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .film-card-playback-controls label { display: flex; align-items: center; gap: 4px; font-size: 12px; }
@@ -118,19 +167,29 @@
 .film-card-half-star.right-half svg{left:-15px}
 .film-card-half-star.filled{color:#e9c581}
 .film-card-half-star.filled svg{fill:#e9c581}
-.film-card-reset{font-size:10px;color:#8d95a4;text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.film-card-reset{font-size:10px;color:#8d95a4;background:none;border:0;cursor:pointer}
 .film-card-personal textarea{display:block;width:100%;min-height:90px;resize:vertical;border:1px solid #393d47;border-radius:10px;background:#111318;color:#e5e7ed;padding:12px;font:inherit;font-size:12px;line-height:1.6}
 .film-card-personal textarea::placeholder{color:#727a89}
 .film-card-review-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}
 .film-card-review-footer>span{font-size:10px;color:#7f8796}
 .film-card-warning{font-size:12px;color:#e9bd7f;margin-top:12px}
-.film-card-warning button{text-decoration:underline}
+.film-card-warning button:hover,.film-card-reset:hover{color:var(--workspace-accent,#e6c58e)}
+.film-card-saved-review{margin-top:16px;padding:12px 14px;border:1px solid #81899b45;border-radius:8px;background:#81899b12}
+.film-card-saved-review p{white-space:pre-wrap;overflow-wrap:anywhere}
+.film-card-saved-review div{display:flex;gap:14px;margin-top:8px}
+.film-card-saved-review button{cursor:pointer;font-size:11px;color:inherit}
+.film-card-saved-review button:hover{color:var(--workspace-accent,#e6c58e)}
+.film-card-skeleton{display:grid;gap:8px;max-width:440px;width:100%;margin-top:12px}
+.film-card-skeleton span{height:14px;border-radius:6px;background:#81899b25}
+.film-card-skeleton span:last-child{width:70%}
+.film-card-skeleton-episodes{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
+.film-card-skeleton-episodes span,.film-card-skeleton-episodes span:last-child{width:100%;height:56px}
 .film-card-loading{grid-column:1/-1;min-height:220px;display:grid;place-content:center;text-align:center;gap:12px;color:#b8bfcb}
 @keyframes film-card-in{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @keyframes film-overlay-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.film-card-dialog,.film-card-overlay{animation:none}}
 
-.light .film-card-dialog{--film-light-line:#dcd4c8;--film-light-ink:#29251e;--film-light-muted:#5f594f;--film-light-accent:#77501c;background:#fcf9f3;border-color:var(--film-light-line);color:var(--film-light-ink);color-scheme:light}
+.light .film-card-dialog{--film-light-line:var(--cinema-line);--film-light-ink:var(--cinema-ink);--film-light-muted:var(--cinema-muted);--film-light-accent:var(--cinema-accent);color-scheme:light}
 .light .film-card-dialog :is(h3,.film-card-review-label,.film-card-title){color:var(--film-light-ink)}
 .light .film-card-dialog :is(.film-card-description,.film-card-eyebrow,.film-card-hint,.film-card-score small,.film-card-actor-name,.film-card-universe p,.film-card-universe button,.film-card-universe small,.film-card-muted,.film-card-rating-heading span,.film-card-reset,.film-card-review-footer>span,.film-card-loading){color:var(--film-light-muted)}
 .light .film-card-dialog :is(.film-card-close,.film-card-genre,.film-card-actions button,.film-card-collections,.film-card-collections input:not([type=checkbox]),textarea){background:#f2ece2;border-color:var(--film-light-line);color:var(--film-light-ink)}
@@ -138,3 +197,37 @@
 .light .film-card-dialog :is(.film-card-score,.film-card-similar,.film-card-actions button[aria-pressed=true],.film-card-warning){color:var(--film-light-accent)}
 .light .film-card-dialog :is(.film-card-actions,.film-card-universe){border-color:var(--film-light-line)}
 .light .film-card-dialog .film-card-actor-avatar{background:#ebe2d5;border-color:#bbad98;color:#5e5141;box-shadow:inset 0 0 0 3px #fcf9f3}
+
+.film-card-dialog .film-card-title{font:600 var(--cinema-title-size)/1.15 var(--cinema-heading);letter-spacing:-.025em}
+.film-card-dialog :is(.film-card-poster,.film-card-similar,.film-card-collections,.film-card-saved-review,.film-card-quality-trigger,.film-episode-tile){
+  border-color:var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-raised);color:var(--cinema-ink);
+}
+.film-card-dialog :is(.film-card-description,.film-card-original,.film-card-muted,.film-card-eyebrow,.film-card-hint,.film-card-actor-name,.film-card-director,.film-card-score small,.film-card-universe small,.film-card-universe p){
+  color:var(--cinema-muted);
+}
+.film-card-dialog :is(.film-card-score,.film-card-source-links a,.film-card-note-button){color:var(--cinema-accent)}
+.film-card-dialog :is(.film-card-actions,.film-card-page-player,.film-card-universe,.film-episode-grid,.film-card-episode){
+  border-color:var(--cinema-line);
+}
+.film-card-dialog :is(.film-card-close,.film-card-genre,.film-card-actions button,.film-card-collections input:not([type=checkbox]),textarea){
+  border-color:var(--cinema-line);background:var(--cinema-raised);color:var(--cinema-ink);
+}
+.film-card-dialog .film-card-actions button{border-radius:var(--cinema-radius)}
+.film-card-dialog :is(.film-card-genre,.film-card-close,.film-card-actions button,.film-card-similar):hover:not(:disabled){
+  border-color:var(--cinema-accent);color:var(--cinema-accent);
+}
+.film-card-dialog .film-card-actions button[aria-pressed=true]{
+  border-color:var(--cinema-accent);color:var(--cinema-accent);
+}
+.film-card-dialog .film-card-actions button[aria-pressed=true]:has(svg.lucide-heart){
+  border-color:var(--cinema-warm);color:var(--cinema-warm);
+}
+.film-card-dialog :is(.film-episode-label,.film-card-review-label,h3){color:var(--cinema-ink)}
+.film-card-dialog :is(.film-episode-art,.film-card-universe-poster){background:var(--cinema-raised);border-color:var(--cinema-line)}
+.film-card-dialog :is(.film-card-details .film-card-jump,.film-card-playback button[type=submit],.film-card-collections form button,.film-card-review-footer button){
+  border-color:var(--cinema-accent);border-radius:var(--cinema-radius);
+  background:var(--cinema-accent);color:var(--cinema-accent-ink);
+}
+.film-card-dialog :is(.film-card-details .film-card-jump,.film-card-playback button[type=submit]):hover:not(:disabled){
+  background:color-mix(in srgb,var(--cinema-accent) 88%,var(--cinema-ink));color:var(--cinema-accent-ink);
+}

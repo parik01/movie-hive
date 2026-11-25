@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react'
-import type { EpisodeProgress } from '@/store/library'
+import { isEpisodeComplete, useLibrary, type EpisodeProgress } from '@/store/library'
 import type { Film } from '@/vf/utils/films'
 import { Check } from 'lucide-react'
 import { loadCatalogEpisodes } from './local-catalog'
 import './episode-count.css'
 
-export function ProgressPill({ label, count, total }: { label: string; count: number; total: number }) {
-  const completion = total ? 100 * count / total : 0
-  return <div className='profile-progress-pill'>
-    <progress aria-label={label} aria-valuetext={`${count} из ${total}`} value={count} max={Math.max(1, total)}
-      style={{ color: `color-mix(in oklab, #6997ee, #ebbc6d ${completion}%)` }} />
-    <strong aria-hidden='true'>{count} из {total}{total > 0 && count === total && <Check size={14} />}</strong>
+export function ProgressPill({ label, count, total, tone = 'episode' }: {
+  label: string; count: number; total: number; tone?: 'episode' | 'franchise'
+}) {
+  const value = Math.max(0, Math.min(count, total))
+  const completion = total > 0 ? 100 * value / total : 0
+  const complete = total > 0 && value === total
+  return <div className='profile-progress-pill' data-tone={tone} data-complete={complete}>
+    <span className='profile-progress-track' role='progressbar' aria-label={label}
+      aria-valuemin={0} aria-valuemax={Math.max(1, total)} aria-valuenow={value} aria-valuetext={`${value} из ${total}`}>
+      <span className='profile-progress-fill' aria-hidden='true' style={{ width: `${completion}%` }} />
+    </span>
+    <strong aria-hidden='true'>{value} из {total}{complete && <Check size={14} />}</strong>
   </div>
 }
 
@@ -19,6 +25,7 @@ export function EpisodeCount({ film, marker, watched }: {
   film: Pick<Film, 'tmdbId' | 'imdbId' | 'title'>; marker?: EpisodeProgress | null; watched?: boolean
 }) {
   const { tmdbId, imdbId, title } = film
+  const playback = useLibrary(state => state.films[tmdbId]?.playback)
   const [result, setResult] = useState<EpisodeResult>()
   useEffect(() => {
     const controller = new AbortController()
@@ -36,6 +43,7 @@ export function EpisodeCount({ film, marker, watched }: {
   const total = result.episodes.length
   if (!total) return <p className='episode-count-note'>Нет данных об общем числе серий.</p>
   const index = marker ? result.episodes.findIndex(item => item.season === marker.season && item.episode === marker.episode) : -1
-  if (marker && index < 0 && !watched) return <p className='episode-count-note'>Отмеченной серии нет в списке эпизодов.</p>
-  return <ProgressPill label={`Прогресс: ${title}`} count={watched ? total : index + 1} total={total} />
+  if (marker && index < 0 && !watched && !playback) return <p className='episode-count-note'>Отмеченной серии нет в списке эпизодов.</p>
+  const count = result.episodes.filter(item => isEpisodeComplete({ progress: marker, watched, playback }, item)).length
+  return <ProgressPill label={`Прогресс: ${title}`} count={count} total={total} />
 }

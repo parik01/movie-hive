@@ -5,6 +5,10 @@ import type { CELL_LIMIT, DEVICE_CLASS } from '../vf/consts'
 // Version for migration tracking
 const SETTINGS_VERSION = 1
 
+export type PlaybackQuality = 'auto' | '1080' | '720'
+export type AudioPreference = 'dub' | 'any' | 'last'
+export type HiveGraphics = 'auto' | 'light' | 'standard' | 'max'
+
 // Persistent user preferences that should survive across sessions
 export type PersistentSettings = {
   version: number
@@ -13,6 +17,12 @@ export type PersistentSettings = {
   preset?: VOROFORCE_PRESET
   cellLimit?: CELL_LIMIT
   deviceClass?: DEVICE_CLASS
+  playbackQuality?: PlaybackQuality
+  audioPreference?: AudioPreference
+  lastAudio?: { label: string; language: string }
+  autoplayNextEpisode?: boolean
+  hiveGraphics?: HiveGraphics
+  reduceMotion?: boolean
   userConfig: UserConfig
 }
 
@@ -189,4 +199,8 @@ export const resetPersistentSettings = (): PersistentSettings => {
 // Check if settings exist (for first-time user detection)
 export const hasExistingSettings = (): boolean => {
   return localStorage.getItem(SETTINGS_STORAGE_KEY) !== null
+}
+
+export function reduceMotionEnabled() {
+  return getPersistentSettings().reduceMotion ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }

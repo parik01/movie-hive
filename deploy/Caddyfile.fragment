@@ -1,0 +1,20 @@
+# Вставить внутрь существующего блока lampac.48-102-181-54.sslip.io
+# до handle @lampa; этот файл не является самостоятельной конфигурацией.
+handle_path /movie-hive-api/* {
+    rewrite * /api{uri}
+    reverse_proxy 127.0.0.1:4189 {
+        header_up Host 127.0.0.1:4189
+    }
+}
+handle_path /movie-hive-assets/* {
+    rewrite * /original-assets{uri}
+    reverse_proxy 127.0.0.1:4189 {
+        header_up Host 127.0.0.1:4189
+    }
+}
+handle_path /movie-hive-localized/* {
+    rewrite * /original-localized{uri}
+    reverse_proxy 127.0.0.1:4189 {
+        header_up Host 127.0.0.1:4189
+    }
+}

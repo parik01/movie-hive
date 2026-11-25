@@ -1,0 +1,23 @@
+[Unit]
+Description=Movie Hive backend
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=codex
+Group=codex
+WorkingDirectory=/home/codex/movie-hive-stage/work/original-app-d5acf468
+Environment=MOVIE_HIVE_LAMPAC_ORIGIN=http://127.0.0.1:9118
+EnvironmentFile=/etc/movie-hive/backend.env
+ExecStart=/opt/evening-player/runtime/bin/node node_modules/vite/bin/vite.js preview --config vite.local.config.ts --host 127.0.0.1 --port 4189 --strictPort
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/codex/movie-hive-stage/work/original-app-d5acf468/node_modules/.vite-temp
+
+[Install]
+WantedBy=multi-user.target

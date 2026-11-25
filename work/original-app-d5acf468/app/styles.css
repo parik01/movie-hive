@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @custom-variant light (&:is(.light *));
@@ -8,7 +7,34 @@
     @slot
   }
 }
+:root.light {
+  --cinema-bg: #f5f1e9;
+  --cinema-surface: #fcf9f3;
+  --cinema-raised: #ede5d8;
+  --cinema-line: #d9d3c7;
+  --cinema-ink: #31271d;
+  --cinema-muted: #6c6052;
+  --cinema-accent: #735221;
+  --cinema-accent-ink: #fff9ef;
+  --cinema-warm: #a55037;
+}
 :root {
+  --cinema-bg: #141210;
+  --cinema-surface: #1d1916;
+  --cinema-raised: #26211c;
+  --cinema-line: #362e26;
+  --cinema-ink: #f3ede2;
+  --cinema-muted: #a3988a;
+  --cinema-accent: #e6c58e;
+  --cinema-accent-ink: #20180f;
+  --cinema-warm: #c97b5d;
+  --cinema-radius-small: 6px;
+  --cinema-radius: 10px;
+  --cinema-radius-panel: 16px;
+  --cinema-heading: 'Lora', Georgia, serif;
+  --cinema-ticket: 'PT Sans Narrow', 'Arial Narrow', sans-serif;
+  --cinema-title-size: clamp(27px, 3.4vw, 42px);
+  --cinema-section-size: clamp(18px, 2vw, 24px);
   --background: hsl(0 0% 3.9%);
   --foreground: hsl(0 0% 98%);
   --card: hsl(0 0% 3.9%);
@@ -90,7 +116,7 @@
   --color-chart-5: var(--chart-5);
 
 
-  --default-font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --default-font-family: "Onest", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
 @theme {

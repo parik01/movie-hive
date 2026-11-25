@@ -70,7 +70,7 @@ export const Hotkeys = ({ className }: { className?: string }) => {
           {/* ESC - Left side of row 1 */}
           <HotkeyItem
             icon={escIcon}
-            description='Close current view or modal'
+            description='Закрыть текущее окно'
             className='col-start-1 row-start-1'
             imgClassName='-mb-2'
           />
@@ -78,7 +78,7 @@ export const Hotkeys = ({ className }: { className?: string }) => {
           {/* Enter - Right side (2x2) */}
           <HotkeyItem
             icon={enterIcon}
-            description='Toggle view mode'
+            description='Переключить режим просмотра'
             className='col-span-2 col-start-9 row-span-2 row-start-1 justify-start'
             imgClassName='object-contain w-auto h-[103%] -ml-3.75'
           />
@@ -86,34 +86,34 @@ export const Hotkeys = ({ className }: { className?: string }) => {
           {/* Arrow keys - Top center */}
           <HotkeyItem
             icon={upIcon}
-            description='Navigate up'
+            description='Перейти вверх'
             className='col-start-7 row-start-1'
             imgClassName='-mb-2'
           />
           <HotkeyItem
             icon={leftIcon}
-            description='Navigate left'
+            description='Перейти влево'
             className='col-start-6 row-start-2'
           />
           <HotkeyItem
             icon={downIcon}
-            description='Navigate down'
+            description='Перейти вниз'
             className='col-start-7 row-start-2'
           />
           <HotkeyItem
             icon={rightIcon}
-            description='Navigate right'
+            description='Перейти вправо'
             className='col-start-8 row-start-2'
           />
 
           {/* Spacebar - Bottom Left (wide) */}
           <HotkeyItem
             icon={spaceIcon}
-            description='Toggle view mode'
+            description='Переключить режим просмотра'
             className='!aspect-auto col-span-5 col-start-1 row-start-2'
             imgClassName='h-full w-full'
             overlay={
-              <h3 className='mb-2 font-semibold text-xs'>Keyboard Shortcuts</h3>
+              <h3 className='mb-2 font-semibold text-xs'>Клавиши управления</h3>
             }
           />
         </div>
@@ -122,14 +122,14 @@ export const Hotkeys = ({ className }: { className?: string }) => {
             <img
               src={mouseImg}
               className='h-28 w-auto cursor-pointer grayscale hover:opacity-70'
-              alt='mouse'
+              alt='Мышь'
             />
           </TooltipTrigger>
           <TooltipContent>
             <p>
-              <b>Click</b>: Toggle view mode
+              <b>Клик</b> — переключить режим просмотра
               <br />
-              <b>Wheel</b>: Zoom in/out
+              <b>Колесо</b> — приблизить или отдалить
             </p>
           </TooltipContent>
         </Tooltip>
