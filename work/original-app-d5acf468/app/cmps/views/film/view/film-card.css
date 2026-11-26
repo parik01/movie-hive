@@ -321,3 +321,19 @@
 @media(prefers-reduced-motion:reduce){.hive-player-side-navigation{transition:none}}
 
 .film-card-missing-part{display:grid;align-content:start;gap:5px;color:var(--cinema-muted);font-size:12px}.film-card-missing-part .film-card-universe-poster{display:grid;place-items:center;border-style:dashed;background:var(--cinema-raised);text-align:center;padding:12px}.film-card-missing-part small{font-size:11px}
+
+/* Shared immersive film card for the Hive, profile lists and catalog. */
+.film-card-modal-page{position:fixed;inset:0;transform:none;width:100%;height:100dvh;max-height:none;border:0;border-radius:0;overflow:auto;animation:none}
+.film-card-modal-page .film-card-close{position:fixed;top:clamp(12px,2vw,26px);right:clamp(12px,2vw,26px);z-index:10;width:42px;height:42px;border-color:var(--cinema-line);background:var(--cinema-surface);color:var(--cinema-ink)}
+.film-card-page .film-card-scroll{width:100%;max-width:none;box-sizing:border-box;--film-card-gutter:clamp(16px,4vw,64px)}
+.film-card-page .film-card-backdrop{width:100%;left:0;right:0;max-width:none}
+.film-card-page .film-card-personal{display:grid;gap:8px;margin:0 0 16px;padding:14px 16px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:color-mix(in srgb,var(--cinema-surface) 88%,transparent)}
+.film-card-personal h3{margin:0;font-size:14px}
+.film-card-personal .film-card-rating-row{margin:0}
+.film-card-dialog .film-card-personal textarea{background:var(--cinema-raised);color:var(--cinema-ink);border-color:var(--cinema-line)}
+.film-card-dialog .film-card-personal textarea::placeholder{color:var(--cinema-muted)}
+.film-card-dialog :is(.film-card-genre,.film-card-similar,.film-card-note-button,.film-card-collections){border-color:var(--cinema-line);color:var(--cinema-accent);background:var(--cinema-surface)}
+.film-card-dialog :is(.film-card-original,.film-card-eyebrow,.film-card-actor-name,.film-card-director,.film-card-hint,.film-card-muted){color:var(--cinema-muted)}
+.film-card-world-shelf{padding:18px 20px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.film-card-world-shelf p{font-size:13px;color:var(--cinema-muted);margin-bottom:12px}
+@media(max-width:600px){.film-card-page .film-card-scroll{--film-card-gutter:14px}.film-card-page .film-card-personal,.film-card-world-shelf{padding:12px}.film-card-page .film-card-personal .film-card-stars{max-width:100%}}
