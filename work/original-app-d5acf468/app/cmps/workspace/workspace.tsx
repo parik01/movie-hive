@@ -239,7 +239,7 @@ export function Workspace() {
   const contentRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const catalogCache = useRef(new Map<string, { result: CatalogPage; expiresAt: number }>())
-  const categoryWarm = useRef<{ key: string; controller: AbortController; promise: Promise<void> }>()
+  const categoryWarm = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined)
   const excludedKey = useMemo(() => hideWatched ? Object.keys(library.films).filter(id => library.films[id].watched).join(',') : '', [hideWatched, library.films])
   const catalogKey = catalogCacheKey(catalogFilters, excludedKey)
   const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey)
