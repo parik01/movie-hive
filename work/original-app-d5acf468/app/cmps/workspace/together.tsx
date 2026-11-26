@@ -30,10 +30,11 @@ function GameCard({ title, description, icons: [Left, Right], mode, onClick }: {
 }) {
   return <button type='button' className='together-card' onClick={onClick}>
     <span className='together-card-art' data-game={mode} aria-hidden='true'>
+      <span className='together-art-orbit' /><span className='together-art-stamp'>{formats[mode]}</span>
       <span className='together-card-plate together-card-left'><Left /></span>
       <span className='together-card-plate together-card-right'><Right /></span>
     </span>
-    <span className='together-card-format'>{formats[mode]}{mode === 'vote' ? ' · Для старта' : ''}</span>
+    <span className='together-card-format'>{mode === 'vote' ? 'Быстрый старт' : 'Киноигра'}</span>
     <span className='together-card-caption'>{title}</span>
     <span className='together-card-description'>{description}</span>
     <span className='together-card-cta' aria-hidden='true'>Начать игру <span>→</span></span>
@@ -84,6 +85,7 @@ export function Together() {
       <span className='workspace-eyebrow'>ИГРЫ ДЛЯ ВЫБОРА ФИЛЬМА</span>
       <h1 id='together-title'>Вместе</h1>
       <p>Выберите, как провести киносеанс: играйте, обсуждайте и находите фильм вместе.</p>
+      <span className='together-intro-count'>{Object.keys(choiceGames).length} способов выбрать кино</span>
     </div>
     {lastRoom && <div className='together-active-room'><span>Активная комната</span><button type='button' className='workspace-primary' onClick={() => { history.replaceState(history.state, '', `/together?${new URLSearchParams({ game: lastRoom.mode, room: lastRoom.code })}`); setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></div>}
     <ul className='together-grid'>
