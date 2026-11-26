@@ -183,42 +183,42 @@ export class Voroforce extends CustomEventTarget {
     this.dimensions.addEventListener('resize', this.resize)
     this.ticker.addEventListener('tick', this.update)
 
-    // TODO
-    if (this.config.handleVisibilityChange?.enabled && !isTouchDevice) {
-      initVisibilityEventHandlers(
-        () => {
-          this.visible = true
-          clearTimeout(this.tickerFreezeTimeout)
-          this.ticker.start()
-          this.dispatchEvent(
-            new VisibilityChangeEvent({
-              visible: true,
-            }),
-          )
-        },
-        () => {
-          this.visible = false
-          this.dispatchEvent(
-            new VisibilityChangeEvent({
-              visible: false,
-            }),
-          )
-          clearTimeout(this.tickerFreezeTimeout)
-          this.tickerFreezeTimeout = setTimeout(() => {
-            if (this.visible) return
-            this.ticker.stop()
-          }, this.config.handleVisibilityChange.hiddenDelay)
-        },
-      )
+    this.visible = !document.hidden
+    if (this.config.handleVisibilityChange?.enabled) {
+      const onVisible = () => {
+        if (this.disposed) return
+        this.visible = true
+        clearTimeout(this.tickerFreezeTimeout)
+        this.ticker.start()
+        this.dispatchEvent(new VisibilityChangeEvent(true))
+      }
+      const onHidden = () => {
+        if (this.disposed) return
+        this.visible = false
+        this.dispatchEvent(new VisibilityChangeEvent(false))
+        clearTimeout(this.tickerFreezeTimeout)
+        this.tickerFreezeTimeout = setTimeout(() => {
+          if (!this.visible && !this.disposed) this.ticker.stop()
+        }, this.config.handleVisibilityChange.hiddenDelay)
+      }
+      if (isTouchDevice) {
+        const onChange = () => document.hidden ? onHidden() : onVisible()
+        document.addEventListener('visibilitychange', onChange)
+        this.removeVisibilityHandlers = () => document.removeEventListener('visibilitychange', onChange)
+      } else {
+        this.removeVisibilityHandlers = initVisibilityEventHandlers(onVisible, onHidden)
+      }
+      if (document.hidden) onHidden()
     }
 
     // setTimeout drift detection
     let last = performance.now()
-    setInterval(() => {
+    this.driftTimer = setInterval(() => {
       const now = performance.now()
       const diff = now - last
       last = now
 
+      if (this.disposed || this.ticker.frozen || this.ticker.killed) return
       if (this.config.handleVisibilityChange?.enabled && !this.visible) return
 
       if (diff > 2000) {
@@ -373,6 +373,12 @@ export class Voroforce extends CustomEventTarget {
 
   // TODO
   dispose() {
+    if (this.disposed) return
+    this.disposed = true
+    clearInterval(this.driftTimer)
+    clearTimeout(this.tickerFreezeTimeout)
+    this.removeVisibilityHandlers?.()
+    this.ticker.kill()
     this.removeEventListeners()
     this.disposeDevTools()
     this.simulation.dispose()
