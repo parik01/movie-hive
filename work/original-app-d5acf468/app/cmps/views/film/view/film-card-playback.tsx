@@ -271,7 +271,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       const query = new URLSearchParams({ id: String(film.tmdbId) })
       if (selectedProvider !== 'auto') query.set('provider', selectedProvider)
       if (target) { query.set('season', String(target.season)); query.set('episode', String(target.episode)) }
-      const response = await fetch(`/api/playback?${query}`, { signal: controller.signal })
+      const response = await fetch(`/api/playback?${query}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]) })
       const data = await response.json() as { sources?: Source[]; error?: string; provider?: string }
       if (controller.signal.aborted || request.current !== controller) return
       if (!response.ok || !data.sources?.length) {
@@ -295,8 +295,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       setQuality(Math.max(0, preferred >= 0 ? preferred : fallback))
       setActiveProvider(data.provider ?? '')
       setSources(sources)
-    } catch {
-      if (!controller.signal.aborted) setError('Источник видео сейчас недоступен. Попробуй ещё раз.')
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof DOMException && cause.name === 'TimeoutError'
+        ? 'Источник слишком долго отвечает. Попробуйте другой источник или повторите запрос.'
+        : 'Источник видео сейчас недоступен. Попробуй ещё раз.')
     } finally {
       if (request.current === controller) {
         request.current = undefined
@@ -305,7 +307,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     }
   }
 
-  function selectQuality(index: number, play = !(player.current?.paused ?? false)) {
+  function selectQuality(index: number, play = player.current && player.current.readyState > 0 ? !player.current.paused : resume.current.play) {
     if (index === quality) return
     const video = player.current
     resume.current = { time: video && video.readyState > 0 ? video.currentTime : resume.current.time, play }
@@ -422,7 +424,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         </SelectContent>
       </Select> : <span>{audioOptions[0]?.label ?? (audioReady || error ? 'Озвучка не указана' : 'Загружаем…')}</span>}
     </div>}
-    {error && <p role='status' className='film-card-hint'>{error} {source && <button type='button' className='film-card-similar' onClick={() => { void start(provider, playbackTarget) }}>Повторить</button>}</p>}
+    {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, source ? playbackTarget : undefined) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, playbackTarget) } }}>Другой источник</button>}</p>}
     {!!episodes?.length && <EpisodeGrid episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
       entry={entry} fallback={posterUrl(film)} disabled={false} onSelect={target => { void start(provider, target) }} />}
   </section>
