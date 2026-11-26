@@ -10,6 +10,7 @@ import { loadCatalogEpisodes } from './local-catalog'
 import type { CatalogEpisode } from './episode-provider'
 import { EpisodeGrid } from './episode-grid'
 import type Hls from 'hls.js'
+import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
 type Source = { label: string; url: string }
 type AudioOption = { index: number; label: string; language: string; dubbed: boolean }
@@ -58,7 +59,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const request = useRef<AbortController | undefined>(undefined)
   const player = useRef<HTMLVideoElement>(null)
   const resume = useRef({ time: 0, play: true })
-  const playbackTarget = useRef<EpisodeProgress | undefined>(undefined)
+  const [playbackTarget, setPlaybackTarget] = useState<EpisodeProgress>()
+  const [sessionId, setSessionId] = useState(0)
   const lastSaved = useRef(0)
   const source = sources[quality]
   const positionKey = (target?: EpisodeProgress) => target ? episodeKey(target.season, target.episode) : 'movie'
@@ -87,7 +89,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     return () => window.clearTimeout(timer)
   }, [autoResume])
 
-  function savePosition(video: HTMLVideoElement, target = playbackTarget.current, completed = false) {
+  function savePosition(video: HTMLVideoElement, target: EpisodeProgress | undefined, completed = false) {
     if (useLibrary.getState().ownerId !== libraryOwner) return
     if (!Number.isFinite(video.duration) || video.duration <= 0 || video.currentTime < 1) return
     const key = positionKey(target)
@@ -110,11 +112,24 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   useEffect(() => {
     const video = player.current
     if (!video || !source) return
-    const target = playbackTarget.current
+    const target = playbackTarget
     const saveOnExit = () => saveLatest.current(video, target)
     window.addEventListener('pagehide', saveOnExit)
     const controller = new AbortController()
     let instance: Hls | null = null
+    let retryTimer: number | undefined
+    let probeTimer: number | undefined
+    const recover = createRecoveryBudget()
+    const metrics = createPlaybackDiagnostics()
+    const onPlaying = () => metrics.playing()
+    const onWaiting = () => { if (!video.paused && !video.seeking) metrics.waiting() }
+    const onPause = () => metrics.paused()
+    const onVideoError = () => metrics.error()
+    video.addEventListener('playing', onPlaying)
+    video.addEventListener('waiting', onWaiting)
+    video.addEventListener('pause', onPause)
+    video.addEventListener('seeking', onPause)
+    video.addEventListener('error', onVideoError)
     setHlsLevels([])
     setHlsLevel(-1)
     setAudioOptions([])
@@ -122,13 +137,25 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     setAudioReady(false)
     async function attach() {
       try {
-        const probe = await fetch(source!.url, { headers: { Range: 'bytes=0-0' }, signal: controller.signal })
-        if (!probe.ok) throw new Error('Источник недоступен')
-        const isHls = /mpegurl/i.test(probe.headers.get('content-type') ?? '') ||
-          new URL(source!.url, window.location.href).pathname.endsWith('.m3u8')
-        await probe.body?.cancel()
+        let format = streamFormat(source!.url, window.location.href)
+        if (format === 'unknown') {
+          probeTimer = window.setTimeout(() => {
+            metrics.error()
+            setError('Источник не ответил. Попробуйте ещё раз.')
+            controller.abort()
+          }, 12_000)
+          try {
+            const probe = await fetch(source!.url, { headers: { Range: 'bytes=0-0' }, signal: controller.signal })
+            const ok = probe.ok
+            format = /mpegurl/i.test(probe.headers.get('content-type') ?? '') ? 'hls' : 'file'
+            await probe.body?.cancel()
+            if (!ok) throw new Error('Источник недоступен')
+          } finally {
+            window.clearTimeout(probeTimer)
+          }
+        }
         if (controller.signal.aborted) return
-        if (!isHls) {
+        if (format !== 'hls') {
           video!.src = source!.url
           return
         }
@@ -138,7 +165,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
           if (video!.canPlayType('application/vnd.apple.mpegurl')) { video!.src = source!.url; return }
           throw new Error('HLS недоступен в этом браузере')
         }
-        instance = new HlsPlayer()
+        instance = new HlsPlayer(playbackBufferConfig(window.matchMedia('(max-width: 660px), (pointer: coarse)').matches))
         hlsRef.current = instance
         const hls = instance
         const updateAudio = () => {
@@ -159,9 +186,9 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         hls.on(HlsPlayer.Events.AUDIO_TRACKS_UPDATED, () => {
           queueMicrotask(() => { if (!controller.signal.aborted) updateAudio() })
         })
-        hls.on(HlsPlayer.Events.AUDIO_TRACK_SWITCHED, (_event, { id }) => setAudioIndex(id))
+        hls.on(HlsPlayer.Events.AUDIO_TRACK_SWITCHED, (_event, { id }) => { if (!controller.signal.aborted) setAudioIndex(id) })
         instance.on(HlsPlayer.Events.MANIFEST_PARSED, () => {
-          if (!instance) return
+          if (!instance || controller.signal.aborted) return
           const levels = instance.levels.map((level, index) => ({ index, label: level.height ? `${level.height}p` : `${Math.round(level.bitrate / 1000)} кбит/с` }))
           setHlsLevels(levels)
           const quality = settings.playbackQuality ?? 'auto'
@@ -171,25 +198,55 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
           if (preferred >= 0) instance.loadLevel = preferred
         })
         instance.on(HlsPlayer.Events.ERROR, (_event, data) => {
-          if (data.fatal) setError('Не удалось загрузить видео. Попробуйте другой источник.')
+          if (!data.fatal || controller.signal.aborted) return
+          metrics.error()
+          if (retryTimer !== undefined) return
+          const terminal = () => {
+            hls.stopLoad()
+            setError('Не удалось загрузить видео. Попробуйте другой источник.')
+          }
+          if (data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR && recover('network')) {
+            metrics.recovery()
+            retryTimer = window.setTimeout(() => {
+              retryTimer = undefined
+              if (controller.signal.aborted) return
+              try { hls.startLoad(video.currentTime || -1) } catch { terminal() }
+            }, 1000)
+          } else if (data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && recover('media')) {
+            metrics.recovery()
+            try { hls.recoverMediaError() } catch { terminal() }
+          } else terminal()
         })
         instance.loadSource(source!.url)
         instance.attachMedia(video!)
       } catch {
-        if (!controller.signal.aborted) setError('Не удалось загрузить видео. Попробуйте другой источник.')
+        if (!controller.signal.aborted) { metrics.error(); setError('Не удалось загрузить видео. Попробуйте другой источник.') }
       }
     }
     void attach()
     return () => {
       saveOnExit()
       window.removeEventListener('pagehide', saveOnExit)
-      controller.abort(); instance?.destroy(); hlsRef.current = null; video.removeAttribute('src'); video.load()
+      controller.abort()
+      window.clearTimeout(retryTimer)
+      window.clearTimeout(probeTimer)
+      video.removeEventListener('playing', onPlaying)
+      video.removeEventListener('waiting', onWaiting)
+      video.removeEventListener('pause', onPause)
+      video.removeEventListener('seeking', onPause)
+      video.removeEventListener('error', onVideoError)
+      metrics.finish()
+      instance?.destroy()
+      if (hlsRef.current === instance) hlsRef.current = null
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
     }
-  }, [source?.url, audioPreference, settings.playbackQuality, settings.lastAudio])
+  }, [sessionId, source?.url])
 
   async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined) {
     setUpNext(undefined)
-    if (request.current) return
+    request.current?.abort()
     const currentSettings = getPersistentSettings()
     setSettings(currentSettings)
     const controller = new AbortController()
@@ -206,12 +263,14 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       if (target) { query.set('season', String(target.season)); query.set('episode', String(target.episode)) }
       const response = await fetch(`/api/playback?${query}`, { signal: controller.signal })
       const data = await response.json() as { sources?: Source[]; error?: string; provider?: string }
+      if (controller.signal.aborted || request.current !== controller) return
       if (!response.ok || !data.sources?.length) {
         setError(data.error ?? 'Видео для этой карточки недоступно.')
         return
       }
       const sources = data.sources
-      playbackTarget.current = target
+      setPlaybackTarget(target)
+      setSessionId(id => id + 1)
       const library = useLibrary.getState()
       if (library.ownerId !== libraryOwner) return
       const savedEntry = library.films[film.tmdbId]
@@ -229,13 +288,17 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     } catch {
       if (!controller.signal.aborted) setError('Источник видео сейчас недоступен. Попробуй ещё раз.')
     } finally {
-      if (!controller.signal.aborted) setLoading(false)
-      if (request.current === controller) request.current = undefined
+      if (request.current === controller) {
+        request.current = undefined
+        if (!controller.signal.aborted) setLoading(false)
+      }
     }
   }
 
   function selectQuality(index: number, play = !(player.current?.paused ?? false)) {
-    resume.current = { time: player.current?.currentTime ?? 0, play }
+    if (index === quality) return
+    const video = player.current
+    resume.current = { time: video && video.readyState > 0 ? video.currentTime : resume.current.time, play }
     setError('')
     setQuality(index)
   }
@@ -243,9 +306,9 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   return <section className='film-card-playback' aria-label='Плеер'>
     <div className='film-card-playback-quality'>
       <span>Источник</span>
-      <Select value={provider} disabled={loading} onValueChange={value => {
+      <Select value={provider} onValueChange={value => {
         setProvider(value)
-        if (source || error) void start(value)
+        if (source || error || loading) void start(value)
       }}>
         <SelectTrigger aria-label='Источник видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
         <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>
@@ -271,15 +334,16 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         <Play size={17} />{loading ? 'Подключаем видео…' : episodic ? 'Смотреть серию' : 'Смотреть'}
       </button>
     </form>}
-    {source && <video key={source.url} ref={player} controls playsInline preload='metadata'
-      onPause={event => savePosition(event.currentTarget)}
+    {source && <video key={sessionId + ':' + source.url} ref={player} controls playsInline preload='metadata'
+      onPause={event => { if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
       onTimeUpdate={event => {
-        if (!event.currentTarget.paused && !event.currentTarget.seeking && Date.now() - lastSaved.current >= 15_000) savePosition(event.currentTarget)
+        if (event.currentTarget === player.current && !event.currentTarget.paused && !event.currentTarget.seeking && Date.now() - lastSaved.current >= 15_000) savePosition(event.currentTarget, playbackTarget)
       }}
       onEnded={event => {
         const video = event.currentTarget
         if (!Number.isFinite(video.duration) || video.currentTime < video.duration - 1) return
-        const target = playbackTarget.current
+        if (video !== player.current) return
+        const target = playbackTarget
         savePosition(video, target, true)
         if (!episodic || !target || !getPersistentSettings().autoplayNextEpisode) return
         const index = episodes?.findIndex(item => item.season === target.season && item.episode === target.episode) ?? -1
@@ -288,13 +352,15 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       }}
       onPlay={() => setUpNext(undefined)}
       onLoadedMetadata={event => {
+        if (event.currentTarget !== player.current) return
         setAudioReady(true)
         const video = event.currentTarget
         const { time, play } = resume.current
         if (time > 0 && time < video.duration) video.currentTime = time
         if (play) void video.play().catch(() => {})
       }}
-      onError={() => {
+      onError={event => {
+        if (event.currentTarget !== player.current) return
         if (quality + 1 < sources.length) selectQuality(quality + 1, resume.current.play)
         else setError(sources.length > 1 ? 'Видео не удалось загрузить. Попробуйте другое качество.' : 'Браузер не смог воспроизвести поток.')
       }} />}
@@ -344,6 +410,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     </div>}
     {error && <p role='status' className='film-card-hint'>{error}</p>}
     {!!episodes?.length && <EpisodeGrid episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
-      entry={entry} fallback={posterUrl(film)} disabled={loading} onSelect={target => { void start(provider, target) }} />}
+      entry={entry} fallback={posterUrl(film)} disabled={false} onSelect={target => { void start(provider, target) }} />}
   </section>
 }
