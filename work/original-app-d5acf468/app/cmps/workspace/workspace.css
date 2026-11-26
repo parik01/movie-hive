@@ -716,3 +716,8 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 .profile-watch-calendar>span[data-active]{border-color:#c89554;background:#c8955426;font-weight:700}
 .profile-watch-calendar small{font-size:10px}
 @media (pointer:coarse){.workspace-kind-tabs button,.workspace-library-filters button,.workspace-tabs a{min-height:44px}.workspace-tile-actions button{min-height:44px}.workspace-settings-trigger{min-width:44px;min-height:44px}}
+
+.workspace-quick-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;font-size:12px}
+.workspace-quick-filters .workspace-actor-filter{margin:0;max-width:100%;overflow-wrap:anywhere}
+.workspace-quick-filters button[aria-pressed=true]{border-color:var(--cinema-accent,#c89554);font-weight:700}
+@media(pointer:coarse){.workspace-quick-filters button{min-height:44px}}
