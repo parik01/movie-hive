@@ -35,6 +35,7 @@ export interface FilmPlaybackPreference {
   quality?: string
   audio?: { label: string; language: string }
 }
+export interface FranchiseAward { title: string; earnedAt: number; total: number }
 export interface FilmEntry {
   watched?: boolean
   watchedAt?: number
@@ -49,6 +50,7 @@ export interface FilmEntry {
   playback?: Record<string, PlaybackProgress>
   playbackPreference?: FilmPlaybackPreference
   watchDays?: WatchDays
+  franchiseAwards?: Record<string, FranchiseAward>
 }
 export const collectionColors = ['amber', 'plum', 'teal', 'ink'] as const
 export interface Collection {
@@ -80,6 +82,7 @@ interface LibraryState extends LibraryData {
   setFeaturedTicket: (ticket: AchievementTicketId | null) => boolean
   recordGame: (result: GameResult, ownerId: string | null) => void
   updateFilm: (id: number, patch: FilmEntry) => void
+  claimFranchise: (key: string, title: string, ids: readonly number[]) => boolean
   recordWatchDay: (id: number, key: string, day: string, details: FilmData) => void
   recordPlayback: (id: number, key: string, progress: Omit<PlaybackProgress, 'updatedAt'>, details: FilmData) => void
   createCollection: (name: string, filmId?: number) => string | undefined
@@ -181,6 +184,15 @@ export const useLibrary = create<LibraryState>((set, get) => {
       if (next.rating !== undefined) next.rating = Math.max(0, Math.min(5, Math.round(next.rating * 2) / 2))
       save({ ...data(), films: { ...get().films, [id]: { ...get().films[id], ...next } } })
     },
+    claimFranchise(key, title, ids) {
+      const parts = [...new Set(ids)].filter(id => Number.isSafeInteger(id) && id > 0)
+      const films = get().films
+      if (parts.length < 2 || !parts.every(id => films[id]?.watched || films[id]?.playback?.movie?.completed)) return false
+      if (Object.values(films).some(entry => entry.franchiseAwards?.[key])) return true
+      const anchor = Math.min(...parts)
+      const entry = films[anchor]
+      return save({ ...data(), films: { ...films, [anchor]: { ...entry, franchiseAwards: { ...entry.franchiseAwards, [key]: { title, earnedAt: Date.now(), total: parts.length } } } } })
+    },
     recordWatchDay(id, key, day, details) {
       const existing = get().films[id]
       if (existing?.watchDays?.[day]?.[key]) return
@@ -240,7 +252,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     importBackup(backup) {
       const current = data()
       const films = { ...current.films }
-      for (const [id, entry] of Object.entries(backup.films)) films[id] = { ...entry, ...films[id], watchDays: mergeWatchDays(entry.watchDays, films[id]?.watchDays) }
+      for (const [id, entry] of Object.entries(backup.films)) films[id] = { ...entry, ...films[id], watchDays: mergeWatchDays(entry.watchDays, films[id]?.watchDays), franchiseAwards: { ...entry.franchiseAwards, ...films[id]?.franchiseAwards } }
       const collections = new Map(current.collections.map(item => [item.id, item]))
       for (const item of backup.collections) {
         if (current.deletedCollections?.includes(item.id)) continue
