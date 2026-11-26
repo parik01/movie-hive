@@ -143,7 +143,7 @@ export function startLibrarySync(ownerId: string) {
   })
   useLibrarySync.setState({ status: 'loading' })
 
-  function schedule(delay = 250) {
+  function schedule(delay = libraryRetryDelay(failures) ?? 250) {
     if (!isActive()) return
     pending = true
     if (running || navigator.onLine === false) return
@@ -222,8 +222,10 @@ export function startLibrarySync(ownerId: string) {
     failures = 0
     schedule(0)
   }
+  const onVisibility = () => { if (!document.hidden) refresh() }
   window.addEventListener('focus', refresh)
   window.addEventListener('online', reconnect)
+  document.addEventListener('visibilitychange', onVisibility)
   schedule(0)
   return () => {
     controller.abort()
@@ -231,5 +233,6 @@ export function startLibrarySync(ownerId: string) {
     unsubscribe()
     window.removeEventListener('focus', refresh)
     window.removeEventListener('online', reconnect)
+    document.removeEventListener('visibilitychange', onVisibility)
   }
 }
