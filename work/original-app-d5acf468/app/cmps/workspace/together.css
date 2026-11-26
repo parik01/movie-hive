@@ -60,3 +60,27 @@
 .together-card:hover .together-card-cta{border-color:var(--cinema-accent)}
 .together-active-room{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px;margin:0 0 20px;border:1px solid var(--cinema-line);background:var(--cinema-surface);border-radius:var(--cinema-radius-panel)}
 @media(prefers-reduced-motion:reduce){.together-card,.together-card-plate{transition:none}}
+
+/* Each existing mode is a designed game invitation rather than a generic tile. */
+.together-intro{position:relative;overflow:hidden;isolation:isolate;padding:clamp(22px,4vw,42px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:linear-gradient(105deg,var(--cinema-surface) 35%,color-mix(in srgb,var(--cinema-accent) 12%,var(--cinema-surface)))}
+.together-intro::after{content:'';position:absolute;z-index:-1;inset:0 0 0 48%;background:repeating-linear-gradient(130deg,transparent 0 48px,color-mix(in srgb,var(--cinema-accent) 12%,transparent) 49px 51px);mask-image:linear-gradient(90deg,transparent,#000)}
+.together-intro h1{font-size:clamp(36px,5vw,58px)!important;margin:9px 0 12px}
+.together-intro p{max-width:48ch;line-height:1.6;color:var(--cinema-muted)}
+.together-intro-count{display:inline-block;margin-top:15px;padding:5px 9px;border:1px solid var(--cinema-line);border-radius:999px;color:var(--cinema-accent);font-size:12px}
+.together-card{display:flex;flex-direction:column;overflow:hidden;padding:0;text-align:left}
+.together-card-art{width:100%;border:0;border-radius:0;aspect-ratio:16/10}
+.together-art-orbit{position:absolute;inset:10% 20%;border:1px solid #fff2;border-radius:50%;transform:rotate(-23deg)}
+.together-art-stamp{position:absolute;left:12px;bottom:12px;font-size:10px;letter-spacing:.08em;color:#f6e6d0;padding:5px 8px;border:1px solid #fff2;background:#20171099;border-radius:5px}
+.together-card-plate{width:28%}
+.together-card-format{margin:15px 15px 0;text-align:left;letter-spacing:.1em;text-transform:uppercase;font-size:10px}
+.together-card-caption{padding:7px 15px;font-size:21px;text-align:left}
+.together-card-description{text-align:left;padding:0 15px 12px;flex:1}
+.together-card-cta{justify-content:space-between;margin:auto 15px 15px;padding:10px 12px}
+.together-card-art[data-game=blind] .together-card-right{transform:translate(-7%,-49%) rotate(9deg);filter:saturate(.5)}
+.together-card-art[data-game=envelopes] .together-card-plate{aspect-ratio:5/4;width:32%}
+.together-card-art[data-game=tournament] .together-art-orbit{border-radius:0;transform:rotate(45deg)}
+.together-card-art[data-game=shelves] .together-card-plate{width:19%;aspect-ratio:2/5}
+.together-card-art[data-game=chain] .together-card-left{transform:translate(-100%,-63%) rotate(-5deg)}
+.together-card-art[data-game=chain] .together-card-right{transform:translate(0,-35%) rotate(5deg)}
+.together-active-room{border-left:3px solid var(--cinema-accent);padding:16px}
+@media(max-width:600px){.together-grid{gap:14px}.together-intro{padding:18px}}
