@@ -304,13 +304,16 @@ export function Workspace() {
       if (!canWarmNow()) categoryWarm.current?.controller.abort()
     }
     cancel()
+    // Keep a warm request only if it matches the category the user just chose.
+    // An unrelated background request must not compete with foreground navigation.
+    if (categoryWarm.current && categoryWarm.current.key !== catalogKey) categoryWarm.current.controller.abort()
     document.addEventListener('visibilitychange', cancel)
     window.addEventListener('offline', cancel)
     return () => {
       document.removeEventListener('visibilitychange', cancel)
       window.removeEventListener('offline', cancel)
     }
-  }, [showCatalog, catalogCovered, selectedFilm, filterKey, canWarmNow])
+  }, [showCatalog, catalogCovered, selectedFilm, catalogKey, canWarmNow])
   useEffect(() => () => categoryWarm.current?.controller.abort(), [])
 
   useEffect(() => {
