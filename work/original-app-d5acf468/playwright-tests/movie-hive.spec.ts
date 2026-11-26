@@ -71,3 +71,62 @@ test('navigates to Together and back without losing catalog state', async ({ pag
   await page.getByRole('link', { name: 'Каталог', exact: true }).click()
   await expect(page.getByRole('heading', { name: fixtures.tv.title })).toBeVisible()
 })
+
+
+test('reveals decoded posters and preserves their layout', async ({ page }) => {
+  await page.route('**/api/catalog?*', route => route.fulfill({ json: {
+    items: [{ ...fixtures.movie, poster_url: 'https://poster.test/fixture.svg' }],
+    total: 1, allTotal: 1, page: 1, genres: ['Drama'],
+  } }))
+  await page.route('https://poster.test/fixture.svg', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="#c7a574"/></svg>',
+  }))
+  await page.reload()
+  const poster = page.locator('.workspace-poster-image')
+  await expect(poster).toHaveAttribute('data-poster-ready', /true|cached/)
+  await expect(poster).toHaveCSS('opacity', '1')
+  const bounds = await page.locator('.workspace-tile-poster').boundingBox()
+  expect(bounds).not.toBeNull()
+  expect(Math.abs(bounds!.width / bounds!.height - 2 / 3)).toBeLessThan(.03)
+  await page.getByRole('button', { name: 'Хочу посмотреть', exact: true }).click()
+  await expect(page.locator('.workspace-watch-status')).toHaveText('Хочу посмотреть')
+})
+
+test('uses real collection parts before similar films and expands the video surface', async ({ page }) => {
+  const sequel = { ...fixtures.movie, id: 201, title: 'Проверочный фильм 2', release_year: 2022 }
+  await page.route('**/api/catalog/item?*', route => {
+    const id = new URL(route.request().url()).searchParams.get('id')
+    return route.fulfill({ json: { film: { ...(id === '201' ? sequel : fixtures.movie), cast: '', overview: 'Тест' }, related: [id === '201' ? fixtures.movie : sequel] } })
+  })
+  await page.route('**/api/playback?*', route => route.fulfill({ json: { provider: 'test', sources: [{ label: '720p', url: '/fixture.mp4' }] } }))
+  // No external stream: a controlled unavailable media file still exercises the
+  // player surface and the navigation independently of a third-party provider.
+  await page.route('**/fixture.mp4', route => route.fulfill({ status: 404, body: '' }))
+  await page.getByRole('button', { name: 'Открыть: ' + fixtures.movie.title }).click()
+  const collection = page.locator('.film-card-universe').first()
+  await expect(collection).toContainText(sequel.title)
+  await expect(collection.locator('ul')).toBeVisible()
+  const order = await page.locator('.film-card-universe h3').allTextContents()
+  expect(order[0]).toBe('Другие части серии')
+  await page.getByRole('button', { name: 'Смотреть', exact: true }).first().click()
+  const surface = page.locator('.hive-player-surface')
+  await expect(surface.locator('video')).toBeVisible()
+  await expect(surface.getByRole('button', { name: /Следующая часть/ })).toBeVisible()
+  await page.evaluate(() => {
+    HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error('Blocked for fallback test'))
+  })
+  await surface.getByRole('button', { name: 'Полноэкранный режим', exact: true }).click()
+  await expect(surface).toHaveAttribute('data-expanded', 'true')
+  const coversViewport = await surface.evaluate(element => {
+    const box = element.getBoundingClientRect()
+    const video = element.querySelector('video')!.getBoundingClientRect()
+    return box.width >= innerWidth - 2 && box.height >= innerHeight - 2 && video.width >= innerWidth - 2 && video.height >= innerHeight - 2
+  })
+  expect(coversViewport).toBe(true)
+  await surface.getByRole('button', { name: 'Выйти из полноэкранного режима' }).click()
+  await expect(surface).not.toHaveAttribute('data-expanded', 'true')
+  await surface.getByRole('button', { name: /Следующая часть/ }).click()
+  await expect(page).toHaveURL(/\/film\/201/)
+  await expect(page.locator('.hive-player-surface').getByRole('button', { name: /Предыдущая часть/ })).toBeVisible()
+})
