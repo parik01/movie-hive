@@ -29,3 +29,6 @@
 .profile-near-tickets ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:8px 0}
 .profile-near-tickets li{padding:10px;border:1px solid var(--workspace-line,#41454f);border-radius:8px}
 .first-session-locked .profile-progress-pill{width:82%}
+
+.profile-franchise-achievements{display:grid;gap:12px;margin-top:24px;padding:18px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.profile-franchise-achievements ul{display:grid;gap:8px}.profile-franchise-achievements li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);color:var(--cinema-ink)}.profile-franchise-achievements li>span{color:var(--cinema-muted);font-size:12px}.profile-franchise-achievements li[data-earned]{border-color:var(--cinema-accent)}.profile-franchise-achievements li[data-earned]>span{color:var(--cinema-accent)}
