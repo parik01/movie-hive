@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { ProfileCalendar } from './profile-calendar'
 import { useLibrary } from '@/store/library'
 import { Film } from '@/vf/utils/films'
 import { genreNames } from '@/utils/film-presentation'
@@ -71,6 +72,6 @@ export function ProfileTaste() {
           </span><strong>{month.count}</strong>
         </li>)}</ol> : <p>Календарь заполнится, когда появятся отметки с датой просмотра</p>}</section>
     </div>
-    <section><h3>Календарь отметок · {stats.calendarMonth}</h3><div className='profile-watch-calendar'>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(label => <small key={label}>{label}</small>)}{Array.from({ length: stats.calendarOffset }, (_, index) => <i key={index} aria-hidden='true' />)}{stats.calendar.map(day => <span key={day.day} data-active={day.count > 0 || undefined} aria-label={`${day.day}: ${day.count} отметок`} title={`${day.count} отметок`}>{day.day}{day.count > 0 && <small>{day.count}</small>}</span>)}</div></section>
+    <ProfileCalendar />
   </section>
 }
