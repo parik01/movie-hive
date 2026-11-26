@@ -14,22 +14,39 @@ export function alternateCatalogQuery(query: string) {
   return converted === lowered ? '' : converted
 }
 
-export function filterCatalog(catalog: CatalogFilm[], query: string, kind: string, genre: string, actor = '', director = '', moreGenres: readonly string[] = []) {
+type SearchFields = { genres: string[]; text?: string; actors?: string[]; directors?: string[] }
+
+// The API catalog is immutable after startup. Keep derived fields scoped to that
+// catalog, and build expensive text/name indexes only when a query needs them.
+export function createCatalogFilter(catalog: CatalogFilm[]) {
+  const index = new WeakMap<CatalogFilm, SearchFields>()
+  return (query: string, kind: string, genre: string, actor = '', director = '', moreGenres: readonly string[] = []) =>
+    filterCatalog(catalog, query, kind, genre, actor, director, moreGenres, index)
+}
+
+export function filterCatalog(catalog: CatalogFilm[], query: string, kind: string, genre: string, actor = '', director = '', moreGenres: readonly string[] = [], index?: WeakMap<CatalogFilm, SearchFields>) {
   const words = normalize(query).split(/\s+/).filter(Boolean)
   const actorName = normalize(actor)
   const directorName = normalize(director)
   const requestedGenres = [genre, ...moreGenres].filter(Boolean)
   return catalog.filter(item => {
     if (kind !== 'all' && (item.kind || 'movie') !== kind) return false
-    const genres = String(item.genres || '').split(', ')
+    if (!requestedGenres.length && !actorName && !directorName && !words.length) return true
+    let fields = index?.get(item)
+    if (!fields) {
+      fields = { genres: String(item.genres || '').split(', ') }
+      index?.set(item, fields)
+    }
+    const { genres } = fields
     if (!requestedGenres.every(value => genres.includes(value))) return false
-    if (actorName && !item.cast.split('|').some(name => normalize(name) === actorName)) return false
-    if (directorName && !String(item.director || '').split('|').some(name => normalize(name) === directorName)) return false
+    if (actorName && !(fields.actors ??= item.cast.split('|').map(normalize)).includes(actorName)) return false
+    if (directorName && !(fields.directors ??= String(item.director || '').split('|').map(normalize)).includes(directorName)) return false
     if (!words.length) return true
-    const text = normalize([item.title, item.original_title, item.search_aliases, item.cast, item.director, item.release_year, ...genres.map(name => genreNames[name] || name)].join(' '))
+    const text = fields.text ??= normalize([item.title, item.original_title, item.search_aliases, item.cast, item.director, item.release_year, ...genres.map(name => genreNames[name] || name)].join(' '))
     return words.every(word => text.includes(word))
   })
 }
+
 export function savedFilms(catalog: CatalogSummary[], entries: Record<string, FilmEntry>, collections: Collection[]) {
   const collectionIds = new Set(collections.flatMap(collection => collection.films))
   const ids = new Set([...Object.keys(entries).map(Number), ...collectionIds])
