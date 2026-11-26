@@ -617,9 +617,7 @@ export function Workspace() {
                     <button type='button' className='friends-button' aria-expanded={transferOpen}
                       onClick={() => setTransferOpen(value => !value)}>Перенос библиотеки</button>
                   </>} /></Suspense>
-                  <p className='profile-club-stats'>Сеансы <strong>{watchedFilms.length}</strong><span aria-hidden='true'>·</span>
-                    Рецензии <strong>{Object.values(library.films).filter(item => item.review?.trim()).length}</strong><span aria-hidden='true'>·</span>
-                    Кассеты <strong>{library.collections.length}</strong></p>
+                  <div className='profile-club-stats' aria-label='Статистика библиотеки'><div><strong>{watchedFilms.length}</strong><span>Просмотрено</span></div><div><strong>{Object.values(library.films).filter(item => item.review?.trim()).length}</strong><span>Рецензии</span></div><div><strong>{library.collections.length}</strong><span>Кассеты</span></div></div>
                 </div>
               </div>
               {showcaseTicket && <button className='profile-header-ticket' type='button'
@@ -680,8 +678,8 @@ export function Workspace() {
               }}>{profileQuery || profileKind !== 'all' ? 'Случайный из результатов' : 'Случайный из моего списка'}</button>}
             </div>}
           </> : <>
-            <div className='workspace-title-row'><h1>Каталог</h1>{catalog && <span className='workspace-catalog-count'>{catalog.allTotal.toLocaleString('ru')} в подборке</span>}</div>
-            <div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={kind === id}
+            <div className='workspace-title-row'><div><span className='workspace-eyebrow catalog-eyebrow'>КИНОТЕКА</span><h1>Каталог</h1></div>{activeCatalog && <span className='workspace-catalog-count'>{activeCatalog.total.toLocaleString('ru')} {pluralWorks(activeCatalog.total)}</span>}</div>
+            <div className='catalog-control-panel'><div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={kind === id}
                 onPointerEnter={event => { if (event.pointerType === 'mouse' && kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onFocus={() => { if (kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
@@ -759,6 +757,7 @@ export function Workspace() {
               <button type='button' className='workspace-actor-filter' aria-pressed={minRating === '8'} onClick={() => setCatalogFilters({ minRating: minRating === '8' ? '' : '8' })}>Рейтинг 8+</button>
               <button type='button' className='workspace-actor-filter' aria-pressed={!!hideWatched} onClick={() => setCatalogFilters({ hideWatched: !hideWatched })}>Не смотрел</button>
               {!query && recentSearches.length > 0 && <><span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button></>}
+            </div>
             </div>
             {!!activeCatalog?.correctedQuery && <p className='workspace-results-label'>Результаты по запросу «{activeCatalog.correctedQuery}» <button type='button'
               onClick={() => setCatalogFilters({ query: activeCatalog.correctedQuery })}>Исправить запрос</button></p>}
