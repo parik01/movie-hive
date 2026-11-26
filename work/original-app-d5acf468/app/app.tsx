@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ThemeProvider } from './cmps/layout/theme'
 import { selectIsSelectMode, useShallowState } from './store'
 import { accountConfigured, accountStorageKey, hasStoredAccount, useAccount } from './store/account-state'
@@ -43,6 +43,7 @@ function MovieHive() {
     engine: state.voroforce, mediaReady: state.voroforceMediaPreloaded, hiveFilmOpen: selectIsSelectMode(state),
   }))
   const [graphicsLost, setGraphicsLost] = useState(false)
+  const onGraphicsFailure = useCallback(() => setGraphicsLost(true), [])
   const ready = useAccount(state => state.ready)
   const [storedAccount, setStoredAccount] = useState(hasStoredAccount)
   const workspaceVisited = useRef(false)
@@ -83,10 +84,16 @@ function MovieHive() {
     if (!gl) return
     const canvas = gl.canvas
     const onLost = () => setGraphicsLost(true)
+    const onLayerError = () => { if (!mediaReady) { engine.ticker.freeze(); onGraphicsFailure() } }
+    engine.loader.addEventListener('mediaLayerError', onLayerError)
+    if (!mediaReady && engine.loader.failedLayers.size > 0) onLayerError()
     canvas.addEventListener('webglcontextlost', onLost)
     if (gl.isContextLost()) onLost()
-    return () => canvas.removeEventListener('webglcontextlost', onLost)
-  }, [engine])
+    return () => {
+      canvas.removeEventListener('webglcontextlost', onLost)
+      engine.loader.removeEventListener('mediaLayerError', onLayerError)
+    }
+  }, [engine, mediaReady, onGraphicsFailure])
 
   useLayoutEffect(() => {
     document.documentElement.dataset.workspacePage = page
@@ -120,7 +127,7 @@ function MovieHive() {
     {accountVisited.current && <Suspense fallback={null}><AccountSession /></Suspense>}
     {showHive && graphicsLost && <section className='workspace-hive-recovery' role='alert'>
       <h2>Графический движок остановлен</h2>
-      <p>Браузер потерял доступ к WebGL. Каталог по-прежнему доступен.</p>
+      <p>Не удалось запустить или загрузить графику Улья. Каталог по-прежнему доступен.</p>
       <button type='button' onClick={() => window.location.reload()}>Перезапустить улей</button>
       <button type='button' onClick={() => useWorkspace.getState().navigate('catalog')}>Открыть каталог</button>
     </section>}
@@ -128,7 +135,7 @@ function MovieHive() {
       <Navbar />
       <PrimaryViews />
       <Intro />
-      <Voroforce />
+      <Voroforce onFailure={onGraphicsFailure} />
     </Suspense>}
     {workspaceVisited.current && <Suspense fallback={filmPageId === undefined ? <p className='workspace-route-notice' role='status'>Открываем раздел…</p> : null}><Workspace /></Suspense>}
     {showFilm && !(showHive && graphicsLost) && (accountVisited.current && !ready ? <FilmOpening />
