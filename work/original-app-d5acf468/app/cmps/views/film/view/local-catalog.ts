@@ -1,4 +1,4 @@
-import { knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
+import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
 import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
 import { createSharedCatalogRequest } from './shared-catalog-request'
@@ -74,18 +74,24 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
   return sharedDetails(id, async transportSignal => {
     const details = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal)
     const group = knownFilmSeriesFor(id)
-    if (!group || !details.film) return details
-    const related = orderedFilmParts(details.related.filter(item => item.id !== id), group.ids)
-    const missing = group.ids.filter(part => part !== id && !related.some(item => item.id === part))
-    if (!missing.length) return { ...details, universe: undefined, related, collectionName: group.title }
-    // Compatible with older deployed API: hydrate only confirmed IDs, not search guesses.
+    if (!details.film || details.film.tmdb_type === 'tv' || details.universe && !group) return details
+    // The general collection index applies to all catalog genres. Only explicit
+    // continuity corrections may replace an existing confirmed server collection.
+    const ids = group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
+    transportSignal.throwIfAborted()
+    if (!ids || ids.length < 2) return details
+    const confirmed = details.related.filter(item => item.id !== id && (!group || (ids as readonly number[]).includes(item.id)))
+    const order = (items: CatalogSummary[]) => orderedFilmParts(items, group?.ids)
+    const missing = ids.filter(part => part !== id && !confirmed.some(item => item.id === part))
+    const result = { ...details, ...(group && { universe: undefined, collectionName: group.title }), related: order(confirmed) }
+    if (!missing.length) return result
     try {
-      const items = await lookupCatalog(missing.join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]))
-      return { ...details, universe: undefined, collectionName: group.title,
-        related: orderedFilmParts([...related, ...items.filter(item => item.id !== id)], group.ids) }
+      const pages = await Promise.all(Array.from({ length: Math.ceil(missing.length / CATALOG_PAGE_SIZE) }, (_, index) =>
+        lookupCatalog(missing.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]))))
+      return { ...result, related: order([...confirmed, ...pages.flat().filter(item => item.id !== id && (ids as readonly number[]).includes(item.id))]) }
     } catch {
       transportSignal.throwIfAborted()
-      return { ...details, universe: undefined, collectionName: group.title, related }
+      return result
     }
   }, signal)
 }
