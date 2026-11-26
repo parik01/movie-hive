@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { accountClient } from './account'
+import { createLibraryTransport, libraryRetryDelay } from './library-sync-transport'
 import {
   emptyLibrary, LIBRARY_KEY, parseLibrary, readLibrary, snapshotLibrary, useLibrary,
   type Collection, type FilmEntry, type LibraryData,
@@ -115,40 +116,58 @@ export function startLibrarySync(ownerId: string) {
   let running = false
   let pending = false
   let applying = false
+  let refreshRequested = true
+  let failures = 0
+  let lastRefresh = -Infinity
+  const transport = createLibraryTransport<LibraryData>({
+    active: isActive,
+    empty: emptyLibrary,
+    async read() {
+      const result = await client.from('account_libraries').select('revision,content').eq('account_id', ownerId)
+        .abortSignal(controller.signal).maybeSingle<{ revision: number; content: unknown }>()
+      if (result.error) throw result.error
+      lastRefresh = performance.now()
+      return result.data ? { revision: result.data.revision, content: parseLibrary(result.data.content) } : null
+    },
+    async write(previous, content) {
+      const table = client.from('account_libraries')
+      const write = previous
+        ? table.update({ content, revision: previous.revision + 1 })
+          .eq('account_id', ownerId).eq('revision', previous.revision)
+        : table.insert({ account_id: ownerId, content })
+      const saved = await write.select('revision').abortSignal(controller.signal).maybeSingle<{ revision: number }>()
+      if (saved.error?.code === '23505' || (!saved.error && !saved.data)) return null
+      if (saved.error) throw saved.error
+      return saved.data
+    },
+  })
   useLibrarySync.setState({ status: 'loading' })
 
   function schedule(delay = 250) {
     if (!isActive()) return
     pending = true
-    if (running) return
+    if (running || navigator.onLine === false) return
     clearTimeout(timer)
     timer = setTimeout(() => { void flush() }, delay)
   }
 
   async function flush() {
-    if (!client || running || !isActive()) return
+    if (running || !isActive() || navigator.onLine === false) return
+    clearTimeout(timer)
     running = true
     pending = false
+    const forceRefresh = refreshRequested
+    refreshRequested = false
+    let retryDelay: number | undefined
     try {
       for (let attempt = 0; attempt < 3 && isActive(); attempt++) {
         const local = snapshotLibrary(useLibrary.getState())
-        const result = await client.from('account_libraries').select('revision,content').eq('account_id', ownerId)
-          .abortSignal(controller.signal).maybeSingle<{ revision: number; content: unknown }>()
+        const row = await transport.read(forceRefresh && attempt === 0)
         if (!isActive()) return
-        if (result.error) throw result.error
-        const remote = result.data ? parseLibrary(result.data.content) : emptyLibrary()
+        const remote = transport.content(row)
         const merged = mergeLibrary(remote, local, baseline)
-        if (!equal(merged, remote)) {
-          const table = client.from('account_libraries')
-          const write = result.data
-            ? table.update({ content: merged, revision: result.data.revision + 1 })
-              .eq('account_id', ownerId).eq('revision', result.data.revision)
-            : table.insert({ account_id: ownerId, content: merged })
-          const saved = await write.select('revision').abortSignal(controller.signal).maybeSingle<{ revision: number }>()
-          if (!isActive()) return
-          if (saved.error?.code === '23505' || (!saved.error && !saved.data)) continue
-          if (saved.error) throw saved.error
-        }
+        if (!equal(merged, remote) && !await transport.write(row, merged)) continue
+        if (!isActive()) return
 
         const current = snapshotLibrary(useLibrary.getState())
         const rebased = equal(current, local) ? merged : mergeLibrary(merged, current, local)
@@ -157,19 +176,29 @@ export function startLibrarySync(ownerId: string) {
           if (!equal(current, rebased) && !useLibrary.getState().replaceSyncedLibrary(ownerId, rebased)) {
             throw new Error('Local library update failed')
           }
-          localStorage.setItem(storageKey, JSON.stringify(merged))
-          baseline = merged
+          // Persist only changed baselines; unchanged focus refreshes need no disk write.
+          if (!equal(baseline, merged)) {
+            localStorage.setItem(storageKey, JSON.stringify(merged))
+            baseline = merged
+          }
         } finally { applying = false }
         if (!equal(rebased, merged)) pending = true
+        failures = 0
         useLibrarySync.setState({ status: 'ready' })
         return
       }
       if (isActive()) throw new Error('Concurrent library update')
     } catch {
-      if (isActive()) useLibrarySync.setState({ status: 'error' })
+      if (isActive()) {
+        transport.invalidate()
+        refreshRequested = true
+        retryDelay = libraryRetryDelay(++failures)
+        useLibrarySync.setState({ status: 'error' })
+      }
     } finally {
       running = false
-      if (pending) schedule()
+      if (retryDelay !== undefined) schedule(retryDelay)
+      else if (pending && failures === 0) schedule()
     }
   }
 
@@ -177,17 +206,30 @@ export function startLibrarySync(ownerId: string) {
     if (!applying && current.ownerId === ownerId && (current.films !== previous.films ||
       current.collections !== previous.collections || current.earnedTickets !== previous.earnedTickets ||
       current.featuredTicket !== previous.featuredTicket || current.ticketDates !== previous.ticketDates ||
-      current.togetherResults !== previous.togetherResults || current.deletedCollections !== previous.deletedCollections)) schedule()
+      current.togetherResults !== previous.togetherResults || current.deletedCollections !== previous.deletedCollections)) {
+      if (failures > 5) failures = 0
+      schedule()
+    }
   })
-  const refresh = () => schedule(0)
+  const refresh = () => {
+    if (performance.now() - lastRefresh < 5000 && failures === 0) return
+    refreshRequested = true
+    failures = 0
+    schedule(0)
+  }
+  const reconnect = () => {
+    refreshRequested = true
+    failures = 0
+    schedule(0)
+  }
   window.addEventListener('focus', refresh)
-  window.addEventListener('online', refresh)
+  window.addEventListener('online', reconnect)
   schedule(0)
   return () => {
     controller.abort()
     clearTimeout(timer)
     unsubscribe()
     window.removeEventListener('focus', refresh)
-    window.removeEventListener('online', refresh)
+    window.removeEventListener('online', reconnect)
   }
 }
