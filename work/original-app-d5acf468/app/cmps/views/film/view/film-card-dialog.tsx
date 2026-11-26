@@ -104,6 +104,14 @@ export function FilmCardDialog() {
     : [], [film, currentDetails])
   const confirmedOrder = film && !currentDetails?.universe ? knownFilmSeriesFor(film.tmdbId)?.ids : undefined
   const partSlots = confirmedOrder?.map(id => ({ id, item: parts.find(item => item.id === id) })) ?? parts.map(item => ({ id: item.id, item }))
+  const awardIds = currentDetails?.franchiseIds ?? partSlots.map(slot => slot.id)
+  const awardKey = awardIds.length > 1 ? 'franchise:' + Math.min(...awardIds) : undefined
+  const awardTitle = currentDetails?.collectionName || String(parts[0]?.title || film?.title || 'Киносерия')
+  const awardCount = awardIds.filter(id => library.films[id]?.watched || library.films[id]?.playback?.movie?.completed).length
+  const awardEarned = !!awardKey && Object.values(library.films).some(entry => entry.franchiseAwards?.[awardKey])
+  useEffect(() => {
+    if (awardKey && !awardEarned && awardCount === awardIds.length) useLibrary.getState().claimFranchise(awardKey, awardTitle, awardIds)
+  }, [awardKey, awardEarned, awardCount, awardIds, awardTitle])
   const partIndex = partSlots.findIndex(slot => slot.id === filmId)
   // Do not silently skip a missing middle installment when the order is confirmed.
   const previousPart = partIndex > 0 ? partSlots[partIndex - 1]?.item : undefined
@@ -387,6 +395,7 @@ export function FilmCardDialog() {
                   <p>{currentDetails.universe || currentDetails.collectionName || 'Порядок выхода фильмов'}</p></div>
                 <ProgressPill label='Просмотрено частей' count={watchedParts} total={currentDetails.universe ? related.length + 1 : partSlots.length} tone='franchise' />
               </div>
+              {awardKey && <p className='film-card-franchise-award' data-earned={awardEarned || undefined}>Достижение: {awardTitle} · {awardEarned ? 'Получено' : awardCount + ' / ' + awardIds.length + ' частей'}</p>}
               <ul>
                 {(currentDetails.universe ? currentDetails.related.map(item => ({ id: item.id, item })) : partSlots).map(({ id, item }, index) => {
                   if (!item) return <li key={id} className='film-card-missing-part'><div className='film-card-universe-poster'><span className='film-card-part-number'>{index + 1}</span><span>Нет в каталоге</span></div><span>Часть {index + 1}</span><small>Пока недоступна</small></li>
