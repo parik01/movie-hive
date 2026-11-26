@@ -56,7 +56,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const [hlsLevel, setHlsLevel] = useState(-1)
   const [audioOptions, setAudioOptions] = useState<AudioOption[]>([])
   const [audioIndex, setAudioIndex] = useState(-1)
-  const [audioReady, setAudioReady] = useState(false)
   const preferredAudio = useRef<typeof settings.lastAudio>(undefined)
   const [upNext, setUpNext] = useState<{ target: EpisodeProgress; seconds: number }>()
   const hlsRef = useRef<Hls | null>(null)
@@ -152,7 +151,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     setHlsLevel(-1)
     setAudioOptions([])
     setAudioIndex(-1)
-    setAudioReady(false)
+
     async function attach() {
       try {
         let format = streamFormat(source!.url, window.location.href)
@@ -193,7 +192,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
             return [{ index, label: name || track.lang || `Дорожка ${index + 1}`, language: track.lang ?? '', dubbed }]
           })
           setAudioOptions(options)
-          setAudioReady(true)
+
           const remembered = preferredAudio.current ?? (audioPreference === 'last' ? settings.lastAudio : undefined)
           const preferred = options.find(option => option.label === remembered?.label && option.language === remembered?.language)
           const active = options.find(option => option.index === hls.audioTrack)
@@ -433,7 +432,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       onPlay={() => setUpNext(undefined)}
       onLoadedMetadata={event => {
         if (event.currentTarget !== player.current) return
-        setAudioReady(true)
+
         const video = event.currentTarget
         if (initializedVideo.current === video) return
         initializedVideo.current = video
