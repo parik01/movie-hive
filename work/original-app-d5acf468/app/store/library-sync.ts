@@ -43,6 +43,7 @@ function mergeFilm(remote: FilmEntry, local: FilmEntry, baseline?: FilmEntry): F
   const result = baseline ? mergeFields(remote, local, baseline) : { ...local, ...remote }
   if (Object.keys(playback).length) result.playback = playback
   if (remote.watchDays || local.watchDays) result.watchDays = mergeWatchDays(remote.watchDays, local.watchDays)
+  if (remote.franchiseAwards || local.franchiseAwards) result.franchiseAwards = { ...local.franchiseAwards, ...remote.franchiseAwards }
   return result
 }
 
