@@ -98,8 +98,45 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
 export function lookupCatalog(ids: string, signal: AbortSignal) {
   return catalogRequest<CatalogSummary[]>('/lookup', { ids }, signal)
 }
-export function loadCatalogSeries(ids: number[], signal: AbortSignal) {
-  return catalogRequest<CatalogSeries[]>('/series', { ids: ids.join(',') }, signal)
+export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
+  const existing = await catalogRequest<CatalogSeries[]>('/series', { ids: ids.join(',') }, signal)
+  const groups = new Map<string, { ids: readonly number[]; title?: string; explicit: boolean }>()
+  await Promise.all(ids.map(async id => {
+    const known = knownFilmSeriesFor(id)
+    if (!known && existing.some(group => group.key.startsWith('universe:') && group.members.some(item => item.id === id))) return
+    const parts = known?.ids ?? await indexedFilmIds(id).catch(() => undefined)
+    if (!parts || parts.length < 2) return
+    const key = known ? 'series:' + known.key : 'index:' + Math.min(...parts)
+    groups.set(key, { ids: parts, title: known?.title, explicit: !!known })
+  }))
+  signal.throwIfAborted()
+  if (!groups.size) return existing
+  const knownItems = new Map(existing.flatMap(group => group.members.map(item => [item.id, item] as const)))
+  const missing = [...new Set([...groups.values()].flatMap(group => group.ids))].filter(id => !knownItems.has(id))
+  try {
+    // Bounded batches rather than a request per movie.
+    for (let i = 0; i < missing.length; i += CATALOG_PAGE_SIZE) {
+      const items = await lookupCatalog(missing.slice(i, i + CATALOG_PAGE_SIZE).join(','), AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+      for (const item of items) knownItems.set(item.id, item)
+    }
+  } catch { signal.throwIfAborted() }
+  const result = [...existing]
+  for (const [key, group] of groups) {
+    const members = orderedFilmParts(group.ids.flatMap(id => knownItems.get(id) ?? []), group.explicit ? group.ids : undefined)
+    if (members.length < 2) continue
+    const overlaps = result.filter(series => series.members.some(item => group.ids.includes(item.id)))
+    const matching = overlaps.find(series => series.key === key || series.members.every(item => group.ids.includes(item.id)))
+    if (!group.explicit && overlaps.some(series => series.key.startsWith('universe:'))) continue
+    // Preserve additional confirmed server members (e.g. newly indexed sequels).
+    const combined = group.explicit ? members : orderedFilmParts([...members, ...overlaps.flatMap(series => series.members)])
+    for (const overlap of overlaps) {
+      if (overlap.key.startsWith('universe:') && !group.explicit) continue
+      const position = result.indexOf(overlap)
+      if (position >= 0) result.splice(position, 1)
+    }
+    result.push({ key: matching?.key ?? key, title: group.title ?? matching?.title ?? combined[0].title, members: combined })
+  }
+  return result
 }
 export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<CatalogEpisode[]> {
   const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
