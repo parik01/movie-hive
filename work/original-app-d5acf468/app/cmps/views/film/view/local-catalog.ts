@@ -1,3 +1,4 @@
+import { catalogAdditions } from './catalog-additions'
 import { cinemaUniverseFor } from './cinema-universes'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
@@ -74,6 +75,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
   if (cached) return cached
   return sharedDetails(id, async transportSignal => {
     const details = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal)
+    if (!details.film) details.film = catalogAdditions.find(item => item.id === id) ?? null
     if (!details.film) return details
     const group = knownFilmSeriesFor(id)
     const world = cinemaUniverseFor(id)
@@ -97,8 +99,10 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
 
   }, signal)
 }
-export function lookupCatalog(ids: string, signal: AbortSignal) {
-  return catalogRequest<CatalogSummary[]>('/lookup', { ids }, signal)
+export async function lookupCatalog(ids: string, signal: AbortSignal) {
+  const items = await catalogRequest<CatalogSummary[]>('/lookup', { ids }, signal)
+  const wanted = new Set(ids.split(',').map(Number))
+  return [...items, ...catalogAdditions.filter(item => wanted.has(item.id) && !items.some(found => found.id === item.id))]
 }
 export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   const existing = await catalogRequest<CatalogSeries[]>('/series', { ids: ids.join(',') }, signal)
