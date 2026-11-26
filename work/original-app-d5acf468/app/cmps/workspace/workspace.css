@@ -800,3 +800,22 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 .profile-calendar-panel{background:var(--cinema-surface)}
 @media(max-width:600px){.catalog-control-panel{padding:8px;margin-bottom:16px}.catalog-control-panel .workspace-kind-tabs{width:100%;justify-content:space-between}.catalog-control-panel .workspace-kind-tabs button{flex:1;min-width:0;padding-inline:5px}.workspace-page[data-page=catalog] .workspace-film-tile h3{font-size:13px}.profile-diary-identity .profile-club-stats{gap:5px}.profile-club-stats>div{padding:7px}.profile-diary-record{padding:10px;gap:10px}}
 @media(prefers-reduced-motion:reduce){.workspace-page[data-page=catalog] .workspace-tile-poster .workspace-poster-image{transition:none}}
+
+/* Responsive favorite row: fill the available width with complete poster cards. */
+.profile-favorite-shelf ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));grid-auto-flow:row;grid-auto-columns:auto;gap:12px;overflow:visible}
+.profile-favorite-shelf li:nth-child(n+9){display:none}
+@media(min-width:1100px){.profile-favorite-shelf li:nth-child(9){display:block}}
+@media(max-width:900px){.profile-favorite-shelf li:nth-child(n+7){display:none}}
+@media(max-width:650px){.profile-favorite-shelf ul{grid-template-columns:repeat(4,minmax(0,1fr))}.profile-favorite-shelf li:nth-child(n+5){display:none}}
+@media(max-width:380px){.profile-favorite-shelf ul{grid-template-columns:repeat(3,minmax(0,1fr))}.profile-favorite-shelf li:nth-child(n+4){display:none}}
+.profile-calendar-panel .profile-watch-calendar>button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:32px;min-width:0;border:1px solid var(--cinema-line);border-radius:7px;background:var(--cinema-raised);color:var(--cinema-ink);font-size:11px;cursor:pointer}
+.profile-calendar-panel .profile-watch-calendar>button[data-active]{background:color-mix(in srgb,var(--cinema-accent) 18%,var(--cinema-raised));border-color:var(--cinema-accent)}
+.profile-calendar-panel .profile-watch-calendar>button:hover,.profile-calendar-panel .profile-watch-calendar>button[aria-pressed=true]{outline:1px solid var(--cinema-accent);outline-offset:1px}
+.profile-calendar-detail{margin:8px 0;padding:10px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-raised);color:var(--cinema-ink);font-size:12px}
+.profile-calendar-detail ul{display:grid;gap:4px;margin-top:5px;list-style:disc;padding-inline-start:17px}
+.workspace-page[data-page=profile]{--workspace-panel:var(--cinema-surface);--workspace-line:var(--cinema-line);--workspace-muted:var(--cinema-muted);--workspace-ink:var(--cinema-ink);--workspace-accent:var(--cinema-accent);--workspace-hover:var(--cinema-raised)}
+.workspace-page[data-page=profile] :is(.profile-diary-record,.profile-calendar-panel,.profile-favorite-shelf,.profile-continue,.profile-taste-grid>section){border-color:var(--cinema-line);background:var(--cinema-surface);color:var(--cinema-ink)}
+.workspace-page[data-page=profile] .workspace-header{background:var(--cinema-bg);border-color:var(--cinema-line)}
+.workspace-page[data-page=profile] .workspace-tabs{background:var(--cinema-surface);border-color:var(--cinema-line)}
+.workspace-page[data-page=profile] :is(.workspace-brand,.workspace-tabs a:not([data-selection-highlighted])){color:var(--cinema-muted)}
+.workspace-page[data-page=profile] .workspace-brand strong{color:var(--cinema-ink)}
