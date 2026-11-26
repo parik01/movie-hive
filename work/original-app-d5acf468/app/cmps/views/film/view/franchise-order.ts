@@ -18,6 +18,10 @@ const knownFilmSeries = [
   { key: 'halloween-2018', title: 'Хэллоуин · новая трилогия', ids: [424139, 610253, 616820] },
   { key: 'avatar', title: 'Аватар', ids: [19995, 76600, 83533] },
   { key: 'mission-impossible', title: 'Миссия невыполнима', ids: [954, 955, 956, 56292, 177677, 353081, 575264, 575265] },
+  { key: 'toy-story', title: 'История игрушек', ids: [862, 863, 10193, 301528, 1084242] },
+  { key: 'harry-potter', title: 'Гарри Поттер', ids: [671, 672, 673, 674, 675, 767, 12444, 12445] },
+  { key: 'fantastic-beasts', title: 'Фантастические твари', ids: [259316, 338952, 338953] },
+  { key: 'unbreakable', title: 'Неуязвимый · Сплит · Стекло', ids: [9741, 381288, 450465] },
 ] as const
 export function knownFilmSeriesFor(id: number) {
   return knownFilmSeries.find(group => (group.ids as readonly number[]).includes(id))
