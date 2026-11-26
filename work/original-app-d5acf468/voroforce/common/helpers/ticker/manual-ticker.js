@@ -18,7 +18,7 @@ export class ManualTicker extends CustomEventTarget {
   }
 
   start() {
-    if (this.killed) return
+    if (this.killed || this.frozen) return
     if (this.running) return
     this.running = true
 
@@ -26,13 +26,17 @@ export class ManualTicker extends CustomEventTarget {
       this.totalPausedTime += performance.now() - this.pauseStart
     }
 
-    requestAnimationFrame(this.tick)
+    this.current = performance.now()
+    this.pauseStart = 0
+    this.frameId = requestAnimationFrame(this.tick)
   }
 
   stop() {
+    if (this.running) this.pauseStart = performance.now()
     this.running = false
-    this.pauseStart = performance.now()
     this.nextRequests = 0
+    if (this.frameId !== undefined) cancelAnimationFrame(this.frameId)
+    this.frameId = undefined
   }
 
   kill() {
@@ -41,6 +45,8 @@ export class ManualTicker extends CustomEventTarget {
   }
 
   tick() {
+    this.frameId = undefined
+    if (!this.running) return
     this.nextRequests = 0
     this.fpsGraph?.end()
     this.fpsGraph?.begin()
@@ -64,15 +70,21 @@ export class ManualTicker extends CustomEventTarget {
   next() {
     if (!this.running) return
     this.nextRequests++
-    if (this.nextRequests !== 2) return
-    requestAnimationFrame(this.tick)
+    if (this.nextRequests !== 2 || this.frameId !== undefined) return
+    this.frameId = requestAnimationFrame(this.tick)
   }
 
   freeze() {
+    this.frozen = true
     this.stop()
   }
 
-  unfreeze() {
-    this.start()
+  unfreeze(resume = true) {
+    this.frozen = false
+    if (resume) this.start()
+  }
+
+  dispose() {
+    this.kill()
   }
 }
