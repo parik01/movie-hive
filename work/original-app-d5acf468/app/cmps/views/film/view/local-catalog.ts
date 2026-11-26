@@ -1,3 +1,4 @@
+import { knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
 import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
 import { createSharedCatalogRequest } from './shared-catalog-request'
@@ -19,7 +20,7 @@ export interface CatalogPage {
   decades?: number[]
   correctedQuery?: string
 }
-export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string }
+export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string }
 export interface CatalogSeries { key: string; title: string; members: CatalogSummary[] }
 
 async function catalogRequest<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
@@ -70,7 +71,23 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
   signal?.throwIfAborted()
   const cached = getCachedCatalogDetails(id)
   if (cached) return cached
-  return sharedDetails(id, transportSignal => catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal), signal)
+  return sharedDetails(id, async transportSignal => {
+    const details = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal)
+    const group = knownFilmSeriesFor(id)
+    if (!group || !details.film) return details
+    const related = orderedFilmParts(details.related.filter(item => item.id !== id), group.ids)
+    const missing = group.ids.filter(part => part !== id && !related.some(item => item.id === part))
+    if (!missing.length) return { ...details, universe: undefined, related, collectionName: group.title }
+    // Compatible with older deployed API: hydrate only confirmed IDs, not search guesses.
+    try {
+      const items = await lookupCatalog(missing.join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]))
+      return { ...details, universe: undefined, collectionName: group.title,
+        related: orderedFilmParts([...related, ...items.filter(item => item.id !== id)], group.ids) }
+    } catch {
+      transportSignal.throwIfAborted()
+      return { ...details, universe: undefined, collectionName: group.title, related }
+    }
+  }, signal)
 }
 export function lookupCatalog(ids: string, signal: AbortSignal) {
   return catalogRequest<CatalogSummary[]>('/lookup', { ids }, signal)
