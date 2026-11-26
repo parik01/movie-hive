@@ -15,7 +15,7 @@ export async function loadFriends(data?: object, signal?: AbortSignal): Promise<
   const token = auth?.data.session?.access_token
   if (!token) throw new Error('Войдите, чтобы открыть раздел «Друзья».')
   const response = await fetch('/api/friends', {
-    method: data ? 'POST' : 'GET', signal,
+    method: data ? 'POST' : 'GET', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: data && JSON.stringify(data),
   })
@@ -73,21 +73,39 @@ export function Friends() {
     if (busy) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    let inFlight = false
+    let failures = 0
     async function refresh() {
+      if (controller.signal.aborted || document.hidden || navigator.onLine === false || inFlight) return
+      clearTimeout(timer)
+      inFlight = true
       try {
         const next = await loadFriends(undefined, controller.signal)
         if (!controller.signal.aborted) {
+          failures = 0
           if (!state) setError('')
           setState(next)
         }
       } catch (cause) {
+        failures++
         if (!controller.signal.aborted && !state) setError(cause instanceof Error ? cause.message : 'Лента пока недоступна.')
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 3000)
+        inFlight = false
+        if (!controller.signal.aborted && !document.hidden && navigator.onLine !== false)
+          timer = setTimeout(refresh, Math.min(60_000, 15_000 * 2 ** Math.min(failures, 2)))
       }
     }
+    const wake = () => { clearTimeout(timer); void refresh() }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    window.addEventListener('offline', wake)
     void refresh()
-    return () => { controller.abort(); clearTimeout(timer) }
+    return () => {
+      controller.abort(); clearTimeout(timer)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+      window.removeEventListener('offline', wake)
+    }
   }, [busy, !!state])
 
   useEffect(() => {
