@@ -804,7 +804,7 @@ export function Workspace() {
               <CatalogPagination page={currentPage} total={total} onChange={changePage} />
             </section>
             <aside className='profile-diary-shelf'>
-              <Suspense fallback={null}><ProfileCalendar /></Suspense>
+              <Suspense fallback={null}><ProfileCalendar titles={Object.fromEntries(saved.map(item => [item.id, item.title]))} /></Suspense>
               <section>
                 <button type='button' className='profile-diary-section-link' onClick={() => openLibrary('collections')}>Коллекции <span aria-hidden='true'>›</span></button>
                 {library.collections.length ? <ul className='workspace-vhs-shelf'>
