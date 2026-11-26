@@ -103,6 +103,10 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     }}>
     <div className='hive-player-video' tabIndex={0} aria-label='Видео' onDoubleClick={() => { if (available) void toggleFullscreen() }}>
       {children}
+      {available && !native && <div className='hive-player-side-navigation' data-visible={visible || state.paused || undefined}>
+        {previous && <button type='button' className='hive-player-side-prev' title={previous.title} aria-label={previous.title} disabled={loading} onClick={previous.open}><ChevronLeft size={30}/></button>}
+        {next && <button type='button' className='hive-player-side-next' title={next.title} aria-label={next.title} disabled={loading} onClick={next.open}><ChevronRight size={30}/></button>}
+      </div>}
       {!available && loading && <p className='hive-player-wait' role='status'>Подключаем видео…</p>}
       {!!error && !available && <p className='hive-player-wait' role='status'>{error}</p>}
     </div>
@@ -110,9 +114,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       <input className='hive-player-timeline' aria-label='Позиция воспроизведения' type='range' min={0} max={state.duration || 1} step={0.1}
         value={Math.min(state.time, state.duration || 1)} disabled={!available || !state.duration} onChange={event => seek(Number(event.target.value))} />
       <div className='hive-player-controls-row'>
-        {previous && <button type='button' title={previous.title} aria-label={previous.title} disabled={loading} onClick={previous.open}><ChevronLeft size={24}/></button>}
         <button type='button' aria-label={state.paused ? 'Воспроизвести' : 'Пауза'} disabled={!available} onClick={toggle}>{state.paused ? <Play size={22} fill='currentColor'/> : <Pause size={22} fill='currentColor'/>}</button>
-        {next && <button type='button' title={next.title} aria-label={next.title} disabled={loading} onClick={next.open}><ChevronRight size={24}/></button>}
         <button type='button' aria-label='Назад на 10 секунд' disabled={!available} onClick={() => seek(state.time - 10)}><RotateCcw size={18}/><small>10</small></button>
         <button type='button' aria-label='Вперёд на 10 секунд' disabled={!available} onClick={() => seek(state.time + 10)}><RotateCw size={18}/><small>10</small></button>
         <span className='hive-player-time'>{formatTime(state.time)} / {formatTime(state.duration)}</span>
