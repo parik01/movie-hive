@@ -911,8 +911,8 @@ void applyBulge(inout vec2 p, inout float bulgeFactor) {
     #endif
 
     #if RIPPLE == 1
-        if (fRippleMod > 0.) {
-            float rippleCenterMod = l < RIPPLE_RADIUS ? (l - RIPPLE_RADIUS) * (l - RIPPLE_RADIUS) : 0.;
+        if (fRippleMod > 0. && l < RIPPLE_RADIUS) {
+            float rippleCenterMod = (l - RIPPLE_RADIUS) * (l - RIPPLE_RADIUS);
             float ripple = sin(RIPPLE_FREQUENCY * l - (iTime * RIPPLE_SPEED)) * RIPPLE_STRENGTH * rippleCenterMod;
             bulgeFactor *= (1.0 + ripple * (1.-RIPPLE_DECAY) * fCenterForceBulgeStrength * fCenterForceStrengthMod * fCenterForceStrengthMod * fRippleMod);
         }
@@ -955,6 +955,9 @@ vec4 calcMediaBbox(in uint index, in vec4 cellCoords, in float bulgeFactor, inou
 
     uint neighborsPosition = neighborsTexData(index*2u);
     uint neighborsLength = min(neighborsTexData(index*2u+1u), MAX_NEIGHBORS_LEVEL_1);
+    #if WEIGHTED_DIST == 1
+        float mediaWeight = mediaWeightOffsetScale * weightTexData(index);
+    #endif
 
     for (uint i = 0u; i < neighborsLength; i++) {
         uint neighborIndex = neighborsTexData(neighborsPosition+i);
@@ -970,7 +973,6 @@ vec4 calcMediaBbox(in uint index, in vec4 cellCoords, in float bulgeFactor, inou
 
         float midFactor = 0.5;
         #if WEIGHTED_DIST == 1
-            float mediaWeight = mediaWeightOffsetScale * weightTexData(index);
             float neighborMediaWeight = mediaWeightOffsetScale * weightTexData(neighborIndex);
             midFactor += (mediaWeight - neighborMediaWeight);
         #endif
@@ -1265,8 +1267,8 @@ void calcIndices(inout uvec4 indices, inout uvec4 indices2, inout uint neighbors
         }
     #endif
     neighborsPosition = neighborsTexData(indices.x * 2u);
-    uint neighborsLength = neighborsTexData(indices.x * 2u + 1u);
-    for (uint i = 0u; i < min(neighborsLength, maxNeighborIterations); i++) {
+    uint neighborsLength = min(neighborsTexData(indices.x * 2u + 1u), maxNeighborIterations);
+    for (uint i = 0u; i < neighborsLength; i++) {
         sortClosest(distances, distances2, indices, indices2, neighborsTexData(neighborsPosition+i), p, weightOffsetScale, prevMaxWeight);
     }
 }
