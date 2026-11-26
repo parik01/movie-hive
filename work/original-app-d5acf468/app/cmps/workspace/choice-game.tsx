@@ -285,7 +285,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         } else setOffline(true)
       } finally {
         inFlight = false
-        if (!controller.signal.aborted && !document.hidden && navigator.onLine !== false)
+        if (!controller.signal.aborted && !document.hidden && navigator.onLine)
           timer = setTimeout(poll, failures ? Math.min(15_000, 1100 * 2 ** Math.min(failures, 4)) : room?.phase === 'done' ? 5000 : 1100)
       }
     }
