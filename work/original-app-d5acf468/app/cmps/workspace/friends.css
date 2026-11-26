@@ -65,3 +65,15 @@
 .friend-profile-film-art img { width: 100%; height: 100%; object-fit: cover; }
 .friend-profile-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .friend-profile-pages button:disabled { opacity: .5; cursor: default; }
+
+/* Keep social activity in the same visual language as the film diary. */
+.friends-title h1{font-size:clamp(30px,4vw,46px)!important}
+.friends-layout{gap:clamp(14px,3vw,28px)}
+.friends-post{grid-template-columns:clamp(68px,9vw,96px) minmax(0,1fr);padding:18px;gap:16px}
+.friends-film-title{font:600 20px/1.2 var(--cinema-heading)}
+.friends-byline{margin-bottom:6px}
+.friends-review{border-inline-start:2px solid var(--cinema-accent);padding-inline-start:12px;font-size:14px}
+.friends-code-ticket{padding:10px 12px}
+.friends-panel :is(input,select,.friends-button){min-height:38px}
+.friend-profile-section{padding:14px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel)}
+@media(max-width:480px){.friends-post{grid-template-columns:62px minmax(0,1fr);padding:12px;gap:10px}.friends-film-title{font-size:17px}}
