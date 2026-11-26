@@ -13,6 +13,7 @@ import { achievementTickets, readyAchievementTickets } from '@/store/achievement
 import { SlidingSelection } from './sliding-selection'
 import { WorkspaceSettings } from './workspace-settings'
 import { WindowedCatalog } from './windowed-catalog'
+import { CATALOG_CACHE_TTL, CATALOG_CACHE_LIMIT, canWarmCategories, canWarmConnection, categoryWarmTargets, catalogPosterAttributes } from './catalog-prefetch'
 import './workspace.css'
 
 const DrapeBackground = lazy(() => import('./drape-background'))
@@ -48,7 +49,8 @@ function SectionLoading() {
 }
 
 function SlidingNavigation({ compact = false }: { compact?: boolean }) {
-  const { page, navigate } = useWorkspace()
+  const page = useWorkspace(state => state.page)
+  const navigate = useWorkspace(state => state.navigate)
   return <nav aria-label='Разделы сайта' className='workspace-tab-scroll'>
     <SlidingSelection className='workspace-tabs'>
       {destinations.map(item => <a key={item.id} href={`/${item.id}`}
@@ -83,9 +85,7 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
   const film = useMemo(() => new Film(data), [data])
   const poster = posterUrl(film)
   const eagerPoster = isCatalog && catalogIndex < 6
-  const tmdbPoster = isCatalog && !useOriginalPoster ? poster.match(/^(https:\/\/(?:image|media)\.tmdb\.org\/t\/p\/)w300_and_h450_bestv2(\/[^/?#]+)$/) : null
-  const posterSources = tmdbPoster ? `${tmdbPoster[1]}w185${tmdbPoster[2]} 185w, ${tmdbPoster[1]}w342${tmdbPoster[2]} 342w` : undefined
-  const posterSizes = `${eagerPoster ? '' : 'auto, '}(max-width: 363px) calc(100vw - 56px), (max-width: 526px) calc((100vw - 74px) / 2), 185px`
+  const { srcSet: posterSources, sizes: posterSizes } = catalogPosterAttributes(poster, eagerPoster, isCatalog && !useOriginalPoster)
   const prefetch = useRef<number>(undefined)
   const clearPrefetch = () => window.clearTimeout(prefetch.current)
   const warmFilm = () => {
@@ -239,6 +239,7 @@ export function Workspace() {
   const contentRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const catalogCache = useRef(new Map<string, { result: CatalogPage; expiresAt: number }>())
+  const categoryWarm = useRef<{ key: string; controller: AbortController; promise: Promise<void> }>()
   const excludedKey = useMemo(() => hideWatched ? Object.keys(library.films).filter(id => library.films[id].watched).join(',') : '', [hideWatched, library.films])
   const catalogKey = catalogCacheKey(catalogFilters, excludedKey)
   const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey)
@@ -252,13 +253,65 @@ export function Workspace() {
     return () => media.removeEventListener('change', update)
   }, [])
 
-  const saveCatalogPage = (key: string, result: CatalogPage) => {
+  const saveCatalogPage = useCallback((key: string, result: CatalogPage) => {
     const entries = catalogCache.current
     entries.delete(key)
-    entries.set(key, { result, expiresAt: Date.now() + 120_000 })
+    entries.set(key, { result, expiresAt: Date.now() + CATALOG_CACHE_TTL })
     const oldest = entries.keys().next().value
-    if (entries.size > 12 && oldest !== undefined) entries.delete(oldest)
-  }
+    if (entries.size > CATALOG_CACHE_LIMIT && oldest !== undefined) entries.delete(oldest)
+  }, [])
+
+  const canWarmNow = useCallback(() => {
+    const state = useWorkspace.getState()
+    const connection = (navigator as Navigator & { connection?: Parameters<typeof canWarmConnection>[0] }).connection
+    return state.page === 'catalog' && state.filmPageId === undefined && !state.selectedFilm &&
+      !document.hidden && navigator.onLine !== false && canWarmConnection(connection) && canWarmCategories(state.catalogFilters)
+  }, [])
+
+  const warmCategory = useCallback((filters: CatalogFilters) => {
+    if (!canWarmNow() || !canWarmCategories(filters)) return Promise.resolve()
+    const key = catalogCacheKey(filters, '')
+    const current = useWorkspace.getState().catalogFilters
+    if (key === catalogCacheKey(current, '') || (catalogCache.current.get(key)?.expiresAt ?? 0) > Date.now()) return Promise.resolve()
+    if (categoryWarm.current) return categoryWarm.current.promise
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(7000)])
+    const promise = loadCatalogPage(filters, signal).then(result => {
+      if (signal.aborted) return
+      saveCatalogPage(key, result)
+      if (!canWarmNow() || useWorkspace.getState().catalogFilters.kind === filters.kind) return
+      // Warm only the first four posters, using exactly the same srcset/sizes as visible tiles.
+      for (const item of result.items.slice(0, 4)) {
+        const poster = posterUrl(new Film(item))
+        if (!poster || !/^https?:\/\//.test(poster)) continue
+        const image = new Image()
+        image.decoding = 'async'
+        image.fetchPriority = 'low'
+        const attributes = catalogPosterAttributes(poster, true)
+        if (attributes.sizes) image.sizes = attributes.sizes
+        if (attributes.srcSet) image.srcset = attributes.srcSet
+        image.src = poster
+      }
+    }).catch(() => {}).finally(() => {
+      if (categoryWarm.current?.controller === controller) categoryWarm.current = undefined
+    })
+    categoryWarm.current = { key, controller, promise }
+    return promise
+  }, [canWarmNow, saveCatalogPage])
+
+  useEffect(() => {
+    const cancel = () => {
+      if (!canWarmNow()) categoryWarm.current?.controller.abort()
+    }
+    cancel()
+    document.addEventListener('visibilitychange', cancel)
+    window.addEventListener('offline', cancel)
+    return () => {
+      document.removeEventListener('visibilitychange', cancel)
+      window.removeEventListener('offline', cancel)
+    }
+  }, [showCatalog, catalogCovered, selectedFilm, filterKey, canWarmNow])
+  useEffect(() => () => categoryWarm.current?.controller.abort(), [])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -298,7 +351,7 @@ export function Workspace() {
     const request = new AbortController()
     setLoading(true)
     setError(false)
-    const timeout = window.setTimeout(() => {
+    const load = () => {
       loadCatalogPage(catalogFilters, request.signal, excludedKey ? excludedKey.split(',').map(Number) : [])
         .then(result => {
           if (request.signal.aborted) return
@@ -308,9 +361,12 @@ export function Workspace() {
         })
         .catch(() => { if (!request.signal.aborted) setError(true) })
         .finally(() => { if (!request.signal.aborted) setLoading(false) })
-    }, query ? 160 : 0)
+    }
+    // Only text search needs debouncing; category and page changes start immediately.
+    const timeout = query ? window.setTimeout(load, 160) : undefined
+    if (timeout === undefined) load()
     return () => { window.clearTimeout(timeout); request.abort() }
-  }, [showCatalog, catalogKey, catalogFilters, excludedKey, query, retry])
+  }, [showCatalog, catalogKey, catalogFilters, excludedKey, query, retry, saveCatalogPage])
   useLayoutEffect(() => {
     const position = catalogPosition.current
     if (showCatalog && contentRef.current) {
@@ -406,7 +462,36 @@ export function Workspace() {
     void fill().catch(() => {})
     return () => request.abort()
   }, [profile, profileIds])
-  const activeCatalog = catalogResultKey === catalogKey ? catalog : undefined
+  const readyPage = catalogCache.current.get(catalogKey)
+  const activeCatalog = catalogResultKey === catalogKey ? catalog
+    : readyPage && readyPage.expiresAt > Date.now() ? readyPage.result : undefined
+
+  useEffect(() => {
+    if (!showCatalog || !activeCatalog || catalogCovered || selectedFilm || !canWarmNow()) return
+    const targets = categoryWarmTargets(catalogFilters)
+    if (!targets.length) return
+    let stopped = false
+    let timer: number | undefined
+    let idle: number | undefined
+    const next = async () => {
+      if (stopped || !canWarmNow()) return
+      const target = targets.shift()
+      if (!target) return
+      await warmCategory(target)
+      if (!stopped) timer = window.setTimeout(scheduleIdle, 700)
+    }
+    const scheduleIdle = () => {
+      if (stopped || !canWarmNow()) return
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(() => { void next() }, { timeout: 2500 })
+      else void next()
+    }
+    timer = window.setTimeout(scheduleIdle, 1200)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+    }
+  }, [showCatalog, activeCatalog, catalogCovered, selectedFilm, catalogFilters, canWarmNow, warmCategory])
   const results = useMemo(() => {
     if (profile) return profileItems
     if (!showCatalog) return []
@@ -414,10 +499,10 @@ export function Workspace() {
     const seenTiles = new Set(previousPages.map(item => item.id))
     return [...previousPages, ...(activeCatalog?.items ?? []).filter(item => !seenTiles.has(item.id))]
   }, [profile, profileItems, showCatalog, compactCatalog, pageStack, filterKey, pageNumber, activeCatalog])
-  const total = profile ? profileFilms.length : catalog?.total ?? 0
-  const busy = !profile && (loading || !activeCatalog && !error)
-  const failed = !profile && error
-  const currentPage = profile ? effectiveProfilePage : catalog?.page ?? pageNumber
+  const total = profile ? profileFilms.length : activeCatalog?.total ?? catalog?.total ?? 0
+  const busy = !profile && !activeCatalog && (loading || !error)
+  const failed = !profile && !activeCatalog && error
+  const currentPage = profile ? effectiveProfilePage : activeCatalog?.page ?? pageNumber
   const prefetchNext = () => {
     if (!activeCatalog || currentPage * CATALOG_PAGE_SIZE >= activeCatalog.total) return
     const filters = { ...catalogFilters, pageNumber: currentPage + 1 }
@@ -556,7 +641,10 @@ export function Workspace() {
             </div>}
           </> : <>
             <div className='workspace-title-row'><h1>Каталог</h1>{catalog && <span className='workspace-catalog-count'>{catalog.allTotal.toLocaleString('ru')} в подборке</span>}</div>
-            <div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={kind === id} onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
+            <div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={kind === id}
+                onPointerEnter={event => { if (event.pointerType === 'mouse' && kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
+                onFocus={() => { if (kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
+                onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
               <div className='workspace-search-wrap'>
                 <label className='workspace-search'><Search size={16} /><input aria-label='Поиск по названию, актёру или режиссёру'
                   placeholder='Название, актёр или режиссёр' maxLength={120} value={query} onChange={event => setCatalogFilters({ query: event.target.value })} />
