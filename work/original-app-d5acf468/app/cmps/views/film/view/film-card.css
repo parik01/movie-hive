@@ -231,3 +231,48 @@
 .film-card-dialog :is(.film-card-details .film-card-jump,.film-card-playback button[type=submit]):hover:not(:disabled){
   background:color-mix(in srgb,var(--cinema-accent) 88%,var(--cinema-ink));color:var(--cinema-accent-ink);
 }
+
+
+/* Unified cinema details, preserving original poster and film imagery. */
+.film-card-backdrop img{transition:opacity .32s ease-out}
+.film-card-backdrop::after{background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--film-card-surface) 16%,transparent) 22%,color-mix(in srgb,var(--film-card-surface) 72%,transparent) 68%,var(--film-card-surface) 100%)}
+.film-card-page .film-card-title{font:600 clamp(30px,4.3vw,58px)/1.06 var(--cinema-heading);text-wrap:balance;letter-spacing:-.035em}
+.film-card-page .film-card-heading{padding-bottom:5px}
+.film-card-page .film-card-details .film-card-jump{min-height:48px;min-width:min(100%,190px);padding:12px 24px;border-radius:var(--cinema-radius);font-size:16px}
+.film-card-dialog .film-card-actions{gap:8px;padding-block:12px}
+.film-card-dialog .film-card-actions button{min-height:38px;font-size:12px;border-radius:var(--cinema-radius-small)}
+.film-card-dialog .film-card-description{font-size:14px;line-height:1.75;color:var(--cinema-muted)}
+.film-card-page .film-card-actors{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px}
+.film-card-page .film-card-actor-avatar{width:46px;height:46px}
+.film-card-dialog .film-card-universe h3{font:600 20px/1.25 var(--cinema-heading)}
+.film-card-universe ul{scroll-snap-type:x proximity;grid-auto-columns:clamp(100px,13vw,148px);gap:12px}
+.film-card-universe li{scroll-snap-align:start;min-width:0}
+.film-card-universe button{font-size:12px}
+.film-card-universe-poster{border-radius:var(--cinema-radius-small)}
+/* Keep a single actual video element and enlarge its stable wrapper. */
+.hive-player-surface{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:#080809;color:#f6f1e7;color-scheme:dark}
+.hive-player-surface:has(.hive-player-video:empty):not([data-expanded]):not([data-fullscreen]){display:none}
+.hive-player-video{position:relative;display:grid;place-items:center;min-height:0;min-width:0;aspect-ratio:16/9;outline-offset:-3px}
+.film-card-playback .hive-player-video video{width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:0;background:#080809}
+.hive-player-wait{max-width:90%;text-align:center;color:#d4c7b4;padding:12px}
+.hive-player-controls{position:absolute;z-index:2;inset:auto 0 0;display:grid;gap:7px;padding:28px 12px 9px;background:linear-gradient(transparent,#090909e8 42%,#090909f5);transition:opacity .18s}
+.hive-player-surface[data-controls=hidden]:not(:focus-within) .hive-player-controls{opacity:0;pointer-events:none}
+.hive-player-controls-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hive-player-controls-row button{position:relative;display:grid;place-items:center;min-width:34px;height:36px;color:#f5eada;border-radius:6px;background:transparent}
+.hive-player-controls-row button:hover:not(:disabled){background:#ffffff19;color:#ebc88e}
+.hive-player-controls-row button small{position:absolute;font-size:7px;line-height:1;bottom:13px}
+.hive-player-controls-row button[aria-label^='Следующая'],.hive-player-controls-row button[aria-label^='Предыдущая']{color:#e9c581}
+.hive-player-time{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;padding-inline:4px}
+.hive-player-spacer{flex:1}
+.hive-player-timeline,.hive-player-volume{accent-color:#d7b477;cursor:pointer}
+.hive-player-timeline{width:100%;margin:0;height:18px}
+.hive-player-volume{width:55px}
+.hive-player-setting{display:grid;gap:1px;max-width:125px;font-size:9px;color:#d3c8b8}
+.hive-player-setting select{width:100%;max-width:125px;background:#181613;color:#f2e9dc;border:1px solid #ffffff24;border-radius:5px;padding:4px;font-size:11px}
+.hive-player-surface:fullscreen,.hive-player-surface[data-expanded]{width:100%;height:100dvh;border:0;border-radius:0;background:#000;grid-template-rows:1fr}
+.hive-player-surface:fullscreen .hive-player-video,.hive-player-surface[data-expanded] .hive-player-video{height:100%;width:100%;aspect-ratio:auto}
+.hive-player-surface[data-expanded]{position:fixed;inset:0;z-index:10000}
+.film-card-dialog:has(.hive-player-surface[data-expanded]){inset:0;transform:none;width:100%;height:100dvh;max-height:none;border:0;border-radius:0}
+.hive-player-surface:fullscreen .hive-player-controls,.hive-player-surface[data-expanded] .hive-player-controls{padding:45px clamp(12px,3vw,38px) 16px}
+@media(max-width:700px){.hive-player-controls{padding:18px 6px 4px;gap:2px}.hive-player-controls-row button{min-width:32px;height:32px}.hive-player-volume{display:none}.hive-player-setting{max-width:100px}.hive-player-setting select{max-width:100px}.hive-player-time{font-size:10px}.hive-player-surface:not(:fullscreen):not([data-expanded]){overflow:visible}.hive-player-surface:not(:fullscreen):not([data-expanded]) .hive-player-controls{position:relative;inset:auto;background:#121110;padding:6px;opacity:1;pointer-events:auto}}
+@media(prefers-reduced-motion:reduce){.film-card-backdrop img,.hive-player-controls{transition:none}}
