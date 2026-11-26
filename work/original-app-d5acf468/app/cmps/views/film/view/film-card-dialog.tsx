@@ -95,6 +95,20 @@ export function FilmCardDialog() {
   const shouldResume = filmId !== undefined && (requestedResume === filmId || !!resumeFilm && selectedFilm?.tmdbId === filmId)
   const related = currentDetails?.related ?? []
   const watchedParts = Number(!!entry.watched) + related.filter(item => library.films[item.id]?.watched).length
+  // Broad universes can contain unrelated story arcs and spin-offs. Only use
+  // the confirmed film collection for sequential playback.
+  const parts = useMemo(() => film && currentDetails && !currentDetails.universe && film.mediaType === 'movie'
+    ? [snapshotFilm(film), ...currentDetails.related].filter(item => new Film(item).mediaType === 'movie')
+        .sort((a, b) => Number(a.release_year) - Number(b.release_year) || Number(a.id) - Number(b.id))
+    : [], [film, currentDetails])
+  const partIndex = parts.findIndex(item => Number(item.id) === filmId)
+  const previousPart = partIndex > 0 ? parts[partIndex - 1] : undefined
+  const nextPart = partIndex >= 0 ? parts[partIndex + 1] : undefined
+  const goPart = (part: typeof previousPart) => {
+    if (!part) return
+    useWorkspace.getState().openFilm(new Film(part), true)
+    if (!isCatalogPage) setSelection(new Film(part))
+  }
 
   useEffect(() => {
     if (!open) { captured.current = false; setSelection(undefined); setDetails(undefined); return }
@@ -203,6 +217,16 @@ export function FilmCardDialog() {
       }
     }
   }
+  useEffect(() => {
+    if (!isCatalogPage || !open || !currentDetails || !film || !film.genres?.length) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      loadSimilarShelf(film, new Set(currentDetails.related.map(item => item.id)), AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]))
+        .then(items => { if (!controller.signal.aborted) setSimilar({ id: film.tmdbId, items }) })
+        .catch(() => {}) // Manual retry remains available.
+    }, 500)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [isCatalogPage, open, currentDetails, film])
   const openRelated = (item: CatalogSummary) => {
     shown.current.add(item.id)
     const relatedFilm = new Film(item)
@@ -218,7 +242,7 @@ export function FilmCardDialog() {
     {open && <FilmFrame page={isCatalogPage} hasBack={filmHasBack} close={close}>
         <div className='film-card-scroll' ref={scrollRef}>
         <FilmHeaderArtwork key={JSON.stringify([filmId, backdrop, poster])}
-          backdrop={loading ? '' : backdrop} poster={loading ? '' : poster} />
+          backdrop={backdrop} poster={poster} />
         {film ? <>
           <aside className='film-card-poster-column'>
             <div className='film-card-poster'>
@@ -239,7 +263,7 @@ export function FilmCardDialog() {
             {!isCatalogPage && relatedMessage && <p role='status' className='film-card-hint'>{relatedMessage}</p>}
           </aside>
           <div className='film-card-details'>
-            {!isCatalogPage && <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress}
+            {!isCatalogPage && <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined}
               autoResume={resumeFilm && selectedFilm?.tmdbId === film.tmdbId} />}
             <div className='film-card-heading'>
             <div className='film-card-eyebrow'>{kindNames[film.kind].toLocaleUpperCase('ru')} <span>{film.year || '—'}</span>
@@ -257,7 +281,7 @@ export function FilmCardDialog() {
             <div className='film-card-body'>
             {isCatalogPage && <button type='button' className='film-card-jump' onClick={() => {
               const heading = playerHeadingRef.current
-              if (savedPlayback) setRequestedResume(film.tmdbId)
+              setRequestedResume(film.tmdbId)
               heading?.focus({ preventScroll: true })
               heading?.scrollIntoView({
                 block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -311,7 +335,7 @@ export function FilmCardDialog() {
             </section>}
             {isCatalogPage && <section className='film-card-page-player' aria-labelledby='film-card-player-title'>
               <h3 id='film-card-player-title' tabIndex={-1} ref={playerHeadingRef}>Плеер</h3>
-              <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} autoResume={shouldResume} />
+              <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined} autoResume={shouldResume} />
             </section>}
             <section className='film-card-personal'>
               <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
