@@ -42,6 +42,7 @@ function MovieHive() {
   const { engine, mediaReady, hiveFilmOpen } = useShallowState(state => ({
     engine: state.voroforce, mediaReady: state.voroforceMediaPreloaded, hiveFilmOpen: selectIsSelectMode(state),
   }))
+  const [graphicsLost, setGraphicsLost] = useState(false)
   const ready = useAccount(state => state.ready)
   const [storedAccount, setStoredAccount] = useState(hasStoredAccount)
   const workspaceVisited = useRef(false)
@@ -76,6 +77,16 @@ function MovieHive() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!engine) return
+    const gl = engine.display.renderer.gl
+    const canvas = gl.canvas
+    const onLost = () => setGraphicsLost(true)
+    canvas.addEventListener('webglcontextlost', onLost)
+    if (gl.isContextLost()) onLost()
+    return () => canvas.removeEventListener('webglcontextlost', onLost)
+  }, [engine])
+
   useLayoutEffect(() => {
     document.documentElement.dataset.workspacePage = page
     const field = document.getElementById('voroforce')
@@ -83,7 +94,7 @@ function MovieHive() {
   }, [page, showHive])
 
   useEffect(() => {
-    if (!engine || !mediaReady || showHive) return
+    if (!engine || !mediaReady || showHive || graphicsLost) return
     const wasRunning = engine.ticker.running
     engine.ticker.freeze()
     let pendingFrame: number | undefined
@@ -100,20 +111,26 @@ function MovieHive() {
       if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
       engine.ticker.unfreeze(wasRunning && document.visibilityState !== 'hidden')
     }
-  }, [engine, mediaReady, showHive])
+  }, [engine, mediaReady, showHive, graphicsLost])
 
   const showFilm = filmPageId !== undefined || !!selectedFilm || showHive && hiveFilmOpen
   return <ThemeProvider>
     <Suspense fallback={null}><ProfileTicketNotice /></Suspense>
     {accountVisited.current && <Suspense fallback={null}><AccountSession /></Suspense>}
-    {showHive && <Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем Улей…</p>}>
+    {showHive && graphicsLost && <section className='workspace-hive-recovery' role='alert'>
+      <h2>Графический движок остановлен</h2>
+      <p>Браузер потерял доступ к WebGL. Каталог по-прежнему доступен.</p>
+      <button type='button' onClick={() => window.location.reload()}>Перезапустить улей</button>
+      <button type='button' onClick={() => useWorkspace.getState().navigate('catalog')}>Открыть каталог</button>
+    </section>}
+    {showHive && !graphicsLost && <Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем Улей…</p>}>
       <Navbar />
       <PrimaryViews />
       <Intro />
       <Voroforce />
     </Suspense>}
     {workspaceVisited.current && <Suspense fallback={filmPageId === undefined ? <p className='workspace-route-notice' role='status'>Открываем раздел…</p> : null}><Workspace /></Suspense>}
-    {showFilm && (accountVisited.current && !ready ? <FilmOpening />
+    {showFilm && !(showHive && graphicsLost) && (accountVisited.current && !ready ? <FilmOpening />
       : <Suspense fallback={<FilmOpening />}><FilmCardDialog /></Suspense>)}
   </ThemeProvider>
 }
