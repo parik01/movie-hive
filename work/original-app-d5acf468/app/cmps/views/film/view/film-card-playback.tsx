@@ -1,4 +1,5 @@
 import { Play } from 'lucide-react'
+import { createWatchActivityTracker, localWatchDay } from '@/store/watch-history'
 import { useEffect, useRef, useState } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import type { Film } from '@/vf/utils/films'
@@ -65,6 +66,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const [playbackTarget, setPlaybackTarget] = useState<EpisodeProgress>()
   const [sessionId, setSessionId] = useState(0)
   const lastSaved = useRef(0)
+  const [watchTracker] = useState(createWatchActivityTracker)
   const startupStarted = useRef(0)
   const initializedVideo = useRef<HTMLVideoElement | null>(null)
   const source = sources[quality]
@@ -130,6 +132,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     const video = player.current
     if (!video || !source) return
     const target = playbackTarget
+    watchTracker.reset()
     const saveOnExit = () => saveLatest.current(video, target)
     window.addEventListener('pagehide', saveOnExit)
     const controller = new AbortController()
@@ -414,8 +417,17 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       previous={episodic ? episodeNavigation(-1) : previousPart && { title: 'Предыдущая часть · ' + previousPart.title, open: previousPart.open }}
       next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings}>
     {source && <video key={sessionId + ':' + source.url} ref={player} playsInline preload='metadata'
-      onPause={event => { if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
+      onPause={event => { watchTracker.reset(); if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
+      onSeeking={() => watchTracker.reset()}
+      onWaiting={() => watchTracker.reset()}
+      onRateChange={() => watchTracker.reset()}
       onTimeUpdate={event => {
+        const video = event.currentTarget
+        if (video === player.current && !video.paused && !video.seeking && video.readyState >= 2 && useLibrary.getState().ownerId === libraryOwner) {
+          const day = localWatchDay(), key = positionKey(playbackTarget)
+          if (watchTracker.sample({ time: video.currentTime, clock: performance.now(), rate: video.playbackRate, day, key }))
+            useLibrary.getState().recordWatchDay(film.tmdbId, key, day, snapshotFilm(film))
+        }
         if (event.currentTarget === player.current && !event.currentTarget.paused && !event.currentTarget.seeking && Date.now() - lastSaved.current >= 15_000) savePosition(event.currentTarget, playbackTarget)
       }}
       onEnded={event => {
@@ -429,7 +441,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
         const next = index >= 0 ? episodes?.[index + 1] : undefined
         if (next) setUpNext({ target: { season: next.season, episode: next.episode }, seconds: nextEpisodeDelay })
       }}
-      onPlay={() => setUpNext(undefined)}
+      onPlay={() => { watchTracker.reset(); setUpNext(undefined) }}
       onLoadedMetadata={event => {
         if (event.currentTarget !== player.current) return
 
