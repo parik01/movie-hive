@@ -98,7 +98,7 @@ function MovieHive() {
     return () => {
       document.removeEventListener('visibilitychange', keepPaused)
       if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
-      if (wasRunning) engine.ticker.unfreeze()
+      engine.ticker.unfreeze(wasRunning && document.visibilityState !== 'hidden')
     }
   }, [engine, mediaReady, showHive])
 
