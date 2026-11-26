@@ -41,3 +41,22 @@
 .vote-mode-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .vote-practice-label{font-size:11px;color:var(--workspace-muted,#aab4c7)}
 @media(prefers-reduced-motion:reduce){.together-card-plate{transition:none}}
+
+
+/* Individual games retain their original rules and get distinct, lightweight art. */
+.together-card{height:100%;padding:10px;border:1px solid var(--cinema-line);background:var(--cinema-surface);transition:border-color .18s,background .18s}
+.together-card:hover{border-color:color-mix(in srgb,var(--cinema-accent) 45%,var(--cinema-line));background:var(--cinema-raised)}
+.together-card-art::before{content:'';position:absolute;inset:0;z-index:-1;opacity:.26;background:repeating-linear-gradient(90deg,transparent 0 13px,#f4dfbd22 13px 18px,transparent 18px 29px);mask-image:linear-gradient(#000,transparent 18%,transparent 82%,#000)}
+.together-card-art[data-game=evening]::before{background:radial-gradient(circle at 70% 20%,#e8d0a4,transparent 20%),radial-gradient(circle at 20% 75%,#cad3ed,transparent 25%);mask-image:none}
+.together-card-art[data-game=tournament]::before{background:repeating-linear-gradient(45deg,transparent 0 24px,#e9c58155 25px 26px);mask-image:none}
+.together-card-art[data-game=blind]::before{background:radial-gradient(ellipse,#a98cb25c,transparent 65%);mask-image:none}
+.together-card-art[data-game=shelves]::before{background:repeating-linear-gradient(0deg,transparent 0 20px,#ead3b02d 21px 25px);mask-image:none}
+.together-card-art[data-game=chain]::before{background:repeating-linear-gradient(130deg,transparent 0 25px,#b8c7bd33 26px 28px);mask-image:none}
+.together-card-art[data-game=envelopes]::before{background:repeating-linear-gradient(45deg,transparent 0 36px,#ead3b03d 37px 38px);mask-image:none}
+.together-card-art[data-game=vote]::before{background:linear-gradient(90deg,#668e7255 49%,#bd736555 51%);mask-image:none}
+.together-card-caption{font:600 18px/1.25 var(--cinema-heading)}
+.together-card-description{line-height:1.5}
+.together-card-cta{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px;margin:6px 4px 2px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);font-size:12px;color:var(--cinema-accent)}
+.together-card:hover .together-card-cta{border-color:var(--cinema-accent)}
+.together-active-room{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px;margin:0 0 20px;border:1px solid var(--cinema-line);background:var(--cinema-surface);border-radius:var(--cinema-radius-panel)}
+@media(prefers-reduced-motion:reduce){.together-card,.together-card-plate{transition:none}}
