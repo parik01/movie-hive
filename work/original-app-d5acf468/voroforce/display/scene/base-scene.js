@@ -631,7 +631,7 @@ export default class BaseScene {
       )
     }
     const data = new Uint32Array(4) // Float32Array texture but packed as uint
-    await readPixelsAsync(
+    const result = await readPixelsAsync(
       this.gl,
       position.x * (rt.width / this.dimensions.width),
       rt.height - position.y * (rt.height / this.dimensions.height),
@@ -641,6 +641,7 @@ export default class BaseScene {
       this.gl.RGBA,
       this.gl.FLOAT,
     )
+    if (!result || this.disposed) return
 
     const index = data[0] - 1
     const index2 = data[1] - 1
