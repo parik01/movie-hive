@@ -339,20 +339,15 @@ export default class BaseScene {
       },
     )
 
-    this.loader.addEventListener(
-      'mediaLayerLoaded',
-      ({ data: { versionIndex, layerIndex, bytes, type } }) => {
-        if (!type || type === 'compressed-grid') {
-          this.compressedMediaGridTextures[versionIndex].prepareLayerUpdate?.(
-            layerIndex,
-            bytes,
-          )
-        } else {
-          // TODO hardcoded to single version
-          this.virtualMediaGridTextures[0].prepareLayerUpdate(layerIndex, bytes)
-        }
-      },
-    )
+    this.onMediaLayerLoaded = ({ data: { versionIndex, layerIndex, bytes, type } }) => {
+      if (this.disposed) return
+      if (!type || type === 'compressed-grid') {
+        this.compressedMediaGridTextures[versionIndex].prepareLayerUpdate?.(layerIndex, bytes)
+      } else {
+        this.virtualMediaGridTextures[0].prepareLayerUpdate(layerIndex, bytes)
+      }
+    }
+    this.loader.addEventListener('mediaLayerLoaded', this.onMediaLayerLoaded)
 
     switch (this.globalConfig.media.preload) {
       case 'v0':
@@ -656,5 +651,37 @@ export default class BaseScene {
     }
   }
 
-  dispose() {}
+  dispose() {
+    if (this.disposed) return
+    this.disposed = true
+    if (this.onMediaLayerLoaded) {
+      this.loader.removeEventListener('mediaLayerLoaded', this.onMediaLayerLoaded)
+    }
+    const targets = new Set([...(this.mainRenderTargets ?? []), ...(this.postRenderTargets ?? [])])
+    const targetTextures = new Set([...targets].flatMap(target => target.textures))
+    const textures = new Set([
+      ...(this.compressedMediaGridTextures ?? []),
+      ...(this.virtualMediaGridTextures ?? []),
+      this.cellCoordsTexture, this.cellNeighborsTexture, this.cellWeightsTexture,
+      this.cellMediaVersionsTexture, this.cellIdsTexture,
+    ])
+    const programs = new Set([this.mainProgram, this.postProgram, this.devPointsProgram])
+    for (const program of programs) {
+      if (!program) continue
+      for (const uniform of Object.values(program.uniforms ?? {})) {
+        if (uniform?.value instanceof Texture) textures.add(uniform.value)
+      }
+    }
+    for (const texture of textures) {
+      if (!texture || targetTextures.has(texture)) continue
+      if (texture.pendingLayerUpdates) texture.pendingLayerUpdates.length = 0
+      this.gl.deleteTexture(texture.texture)
+    }
+    for (const target of targets) target.dispose()
+    for (const mesh of [this.mainMesh, this.postMesh, this.devPointsMesh]) {
+      mesh?.setParent(null)
+      mesh?.geometry.remove()
+    }
+    for (const program of programs) program?.remove()
+  }
 }
