@@ -42,6 +42,13 @@ function GameCard({ title, description, icons: [Left, Right], mode, onClick }: {
 export function Together() {
   const [choice, setChoice] = useState<ChoiceMode>()
   const [inviteCode, setInviteCode] = useState('')
+  const [lastRoom, setLastRoom] = useState<{ mode: ChoiceMode; code: string }>()
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('movie-hive-active-room') ?? 'null')
+      if (saved && Object.hasOwn(choiceGames, saved.mode) && /^[0-9A-F]{8}$/.test(saved.code)) setLastRoom(saved)
+    } catch {}
+  }, [])
   useEffect(() => {
     function loadInvite() {
       const params = new URLSearchParams(location.hash.startsWith('#together?') ? location.hash.slice('#together?'.length) : location.search)
@@ -67,6 +74,8 @@ export function Together() {
     history.replaceState(history.state, '', '/together')
     setInviteCode('')
     setChoice(undefined)
+    setLastRoom(undefined)
+    try { sessionStorage.removeItem('movie-hive-active-room') } catch {}
   }} />
 
   return <section className='together-gallery' aria-labelledby='together-title'>
@@ -74,6 +83,7 @@ export function Together() {
       <span className='workspace-eyebrow'>ИГРЫ ДЛЯ ВЫБОРА ФИЛЬМА</span>
       <h1 id='together-title'>Вместе</h1>
     </div>
+    {lastRoom && <p><button type='button' className='workspace-primary' onClick={() => { setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></p>}
     <ul className='together-grid'>
       {(['vote', ...(Object.keys(choiceGames) as ChoiceMode[]).filter(key => key !== 'vote')] as ChoiceMode[]).map(key => <li key={key}>
         <GameCard {...choiceGames[key]} icons={gameIcons[key]} mode={key} onClick={() => setChoice(key)} />
