@@ -22,8 +22,8 @@ export interface CatalogPage {
   decades?: number[]
   correctedQuery?: string
 }
-export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; cinematicUniverse?: { title: string; items: CatalogSummary[] } }
-export interface CatalogSeries { key: string; title: string; members: CatalogSummary[] }
+export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { title: string; items: CatalogSummary[] } }
+export interface CatalogSeries { key: string; title: string; members: CatalogSummary[]; expectedIds?: number[] }
 
 async function catalogRequest<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/catalog${path}?${new URLSearchParams(params)}`, { signal })
@@ -94,7 +94,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
     const universeItems = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (
       !!world && (world.ids as readonly number[]).includes(item.id) || !!legacyUniverse && details.related.some(old => old.id === item.id))))
-    return { ...details, related, universe: undefined, ...(group && { collectionName: group.title }),
+    return { ...details, related, universe: undefined, ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
       ...((world || legacyUniverse) && { cinematicUniverse: { title: world?.title ?? legacyUniverse!, items: universeItems } }) }
 
   }, signal)
@@ -109,7 +109,6 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   const groups = new Map<string, { ids: readonly number[]; title?: string; explicit: boolean }>()
   await Promise.all(ids.map(async id => {
     const known = knownFilmSeriesFor(id)
-    if (!known && existing.some(group => group.key.startsWith('universe:') && group.members.some(item => item.id === id))) return
     const parts = known?.ids ?? await indexedFilmIds(id).catch(() => undefined)
     if (!parts || parts.length < 2) return
     const key = known ? 'series:' + known.key : 'index:' + Math.min(...parts)
@@ -129,10 +128,9 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   const result = [...existing]
   for (const [key, group] of groups) {
     const members = orderedFilmParts(group.ids.flatMap(id => knownItems.get(id) ?? []), group.explicit ? group.ids : undefined)
-    if (members.length < 2) continue
-    const overlaps = result.filter(series => series.members.some(item => group.ids.includes(item.id)))
+    if (!members.length) continue
+    const overlaps = result.filter(series => !series.key.startsWith('universe:') && series.members.some(item => group.ids.includes(item.id)))
     const matching = overlaps.find(series => series.key === key || series.members.every(item => group.ids.includes(item.id)))
-    if (!group.explicit && overlaps.some(series => series.key.startsWith('universe:'))) continue
     // Preserve additional confirmed server members (e.g. newly indexed sequels).
     const combined = group.explicit ? members : orderedFilmParts([...members, ...overlaps.flatMap(series => series.members)])
     for (const overlap of overlaps) {
@@ -140,7 +138,7 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
       const position = result.indexOf(overlap)
       if (position >= 0) result.splice(position, 1)
     }
-    result.push({ key: matching?.key ?? key, title: group.title ?? matching?.title ?? combined[0].title, members: combined })
+    result.push({ key: matching?.key ?? key, title: group.title ?? matching?.title ?? combined[0].title, members: combined, expectedIds: [...new Set([...group.ids, ...combined.map(item => item.id)])] })
   }
   return result
 }
