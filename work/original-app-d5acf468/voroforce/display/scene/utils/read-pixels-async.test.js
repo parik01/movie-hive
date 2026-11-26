@@ -25,7 +25,7 @@ describe('GPU readback lifetime', () => {
   })
 
   it('times out an unfinished readback and frees both handles', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     let now = 0
     vi.spyOn(performance, 'now').mockImplementation(() => now)
     const gl = context('timeout')
