@@ -303,3 +303,19 @@
 .film-card-franchise li[data-current] button{cursor:default}
 .film-card-franchise li[data-current] small{color:var(--cinema-accent)}
 @media(max-width:600px){.film-card-page .film-card-scroll{--film-card-gutter:14px;padding-top:85px;gap:0 14px}.film-card-page .film-card-backdrop{height:380px}.film-card-page .film-card-heading{padding-top:8px}.film-card-page .film-card-title{font-size:clamp(24px,6.2vw,36px)}.film-card-page .film-card-body{margin-top:18px}.film-card-page .film-card-description{font-size:14px}.film-card-franchise{padding:12px}}
+
+/* Adjacent parts sit on the left/right of the actual playback surface. */
+.hive-player-side-navigation{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .18s}
+.hive-player-side-navigation[data-visible],.hive-player-side-navigation:focus-within{opacity:1}
+.hive-player-side-navigation button{position:absolute;top:50%;transform:translateY(-50%);pointer-events:auto;display:grid;place-items:center;width:46px;height:58px;border:1px solid #ffffff2b;border-radius:10px;color:#f5e5c6;background:#0c0b0bc9;box-shadow:0 5px 22px #0004}
+.hive-player-side-navigation button:hover{background:#31281b;color:#f1cd8d}
+.hive-player-side-navigation .hive-player-side-prev{left:12px}
+.hive-player-side-navigation .hive-player-side-next{right:12px}
+.hive-player-side-navigation button:active:not(:disabled){transform:translateY(-50%) scale(.96)}
+.hive-player-side-navigation:not([data-visible]):not(:focus-within) button{pointer-events:none}
+.hive-player-controls{padding-top:40px}
+.hive-player-controls-row{gap:7px}
+.hive-player-timeline{height:20px}
+.hive-player-setting select{min-height:30px;border-radius:7px}
+@media(max-width:700px){.hive-player-side-navigation button{width:36px;height:46px}.hive-player-side-navigation .hive-player-side-prev{left:6px}.hive-player-side-navigation .hive-player-side-next{right:6px}.hive-player-controls-row{gap:3px}}
+@media(prefers-reduced-motion:reduce){.hive-player-side-navigation{transition:none}}
