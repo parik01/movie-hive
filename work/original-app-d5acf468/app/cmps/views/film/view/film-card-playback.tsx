@@ -9,6 +9,7 @@ import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings
 import { loadCatalogEpisodes } from './local-catalog'
 import type { CatalogEpisode } from './episode-provider'
 import { EpisodeGrid } from './episode-grid'
+import { PlayerChrome, type PartNavigation } from './player-chrome'
 import type Hls from 'hls.js'
 import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
@@ -29,7 +30,7 @@ const movieProviders: Record<string, string> = { veoveo: 'VeoVeo', kinogo: 'Kino
 const animeProviders: Record<string, string> = { aniliberty: 'AniLiberty', kodik: 'Kodik', ...movieProviders }
 const animeMovieProviders: Record<string, string> = { kodik: 'Kodik', ...movieProviders }
 
-export function FilmCardPlayback({ film, progress, autoResume = false }: { film: Film; progress?: EpisodeProgress | null; autoResume?: boolean }) {
+export function FilmCardPlayback({ film, progress, autoResume = false, previousPart, nextPart }: { film: Film; progress?: EpisodeProgress | null; autoResume?: boolean; previousPart?: PartNavigation; nextPart?: PartNavigation }) {
   const episodic = film.mediaType === 'tv'
   const entry = useLibrary(state => state.films[film.tmdbId])
   const [libraryOwner] = useState(() => useLibrary.getState().ownerId)
@@ -330,8 +331,56 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     setQuality(index)
   }
 
+  const orderedEpisodes = [...(episodes ?? [])].sort((a, b) => a.season - b.season || a.episode - b.episode)
+  const episodeIndex = orderedEpisodes.findIndex(item => item.season === Number(season) && item.episode === Number(episode))
+  const episodeNavigation = (offset: number): PartNavigation | undefined => {
+    if (episodeIndex < 0) return
+    const target = orderedEpisodes[episodeIndex + offset]
+    if (!target) return
+    return { title: (offset < 0 ? 'Предыдущая серия' : 'Следующая серия') + ' · С' + target.season + ' Э' + target.episode,
+      open: () => { void start(provider, { season: target.season, episode: target.episode }) } }
+  }
+  const playerSettings = [{
+    label: 'Источник', value: provider,
+    options: [{ value: 'auto', label: 'Автоматически' }, ...Object.entries(providerNames).map(([value, label]) => ({ value, label }))],
+    change: (value: string) => { setProvider(value); rememberPreference({ provider: value }); void start(value) },
+  }]
+  if (sources.length > 1) playerSettings.push({
+    label: 'Качество видео', value: String(quality), options: sources.map((item, index) => ({ value: String(index), label: item.label })),
+    change: value => {
+      const index = Number(value)
+      const label = sources[index]?.label ?? ''
+      const height = label.match(/^(\d{3,4})p$/i)?.[1]
+      if (height || /^(авто|auto)$/i.test(label)) rememberPreference({ quality: height ?? 'auto' })
+      selectQuality(index)
+    },
+  })
+  else if (hlsLevels.length > 1) playerSettings.push({
+    label: 'Качество видео', value: String(hlsLevel),
+    options: [{ value: '-1', label: 'Авто' }, ...hlsLevels.map(level => ({ value: String(level.index), label: level.label }))],
+    change: value => {
+      const level = Number(value)
+      setHlsLevel(level)
+      const height = hlsRef.current?.levels[level]?.height
+      if (level === -1 || height) rememberPreference({ quality: level === -1 ? 'auto' : String(height) })
+      if (hlsRef.current) hlsRef.current.nextLevel = level
+    },
+  })
+  if (audioOptions.length > 1) playerSettings.push({
+    label: 'Озвучка', value: String(audioIndex), options: audioOptions.map(option => ({ value: String(option.index), label: option.label })),
+    change: value => {
+      const option = audioOptions.find(item => item.index === Number(value))
+      const hls = hlsRef.current
+      if (!option || !hls) return
+      preferredAudio.current = { label: option.label, language: option.language }
+      updatePersistentSetting('lastAudio', preferredAudio.current)
+      rememberPreference({ audio: preferredAudio.current })
+      setAudioIndex(option.index); hls.audioTrack = option.index
+    },
+  })
+
   return <section className='film-card-playback' aria-label='Плеер'>
-    <div className='film-card-playback-quality'>
+    {!source && <div className='film-card-playback-quality'>
       <span>Источник</span>
       <Select value={provider} onValueChange={value => {
         setProvider(value)
@@ -345,7 +394,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         </SelectContent>
       </Select>
       {provider === 'auto' && activeProvider && <span>{providerNames[activeProvider] ?? activeProvider}</span>}
-    </div>
+    </div>}
     {episodic && episodes === undefined && <div role='status'>
       <span className='sr-only'>Загружаем список серий.</span>
       <div className='film-card-skeleton film-card-skeleton-episodes' aria-hidden='true'><span /><span /><span /></div>
@@ -362,7 +411,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         <Play size={17} />{loading ? 'Подключаем видео…' : episodic ? 'Смотреть серию' : 'Смотреть'}
       </button>
     </form>}
-    {source && <video key={sessionId + ':' + source.url} ref={player} controls playsInline preload='metadata'
+    <PlayerChrome videoRef={player} session={sessionId + ':' + (source?.url ?? '')} available={!!source} loading={loading} error={error}
+      previous={episodic ? episodeNavigation(-1) : previousPart && { title: 'Предыдущая часть · ' + previousPart.title, open: previousPart.open }}
+      next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings}>
+    {source && <video key={sessionId + ':' + source.url} ref={player} playsInline preload='metadata'
       onPause={event => { if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
       onTimeUpdate={event => {
         if (event.currentTarget === player.current && !event.currentTarget.paused && !event.currentTarget.seeking && Date.now() - lastSaved.current >= 15_000) savePosition(event.currentTarget, playbackTarget)
@@ -394,58 +446,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         if (quality + 1 < sources.length) selectQuality(quality + 1, resume.current.play)
         else setError(sources.length > 1 ? 'Видео не удалось загрузить. Попробуйте другое качество.' : 'Браузер не смог воспроизвести поток.')
       }} />}
+    </PlayerChrome>
     {upNext && <div className='film-card-playback-quality'>
       <span role='status'>Следующая серия через {upNext.seconds} с</span>
       <button type='button' className='film-card-similar' onClick={() => setUpNext(undefined)}>Отмена</button>
-    </div>}
-    {source && sources.length > 1 && <div className='film-card-playback-quality'>
-      <span>Качество</span>
-      <Select value={String(quality)} onValueChange={value => {
-        const index = Number(value)
-        const label = sources[index]?.label ?? ''
-        const height = label.match(/^(\d{3,4})p$/i)?.[1]
-        if (height || /^(авто|auto)$/i.test(label)) rememberPreference({ quality: height ?? 'auto' })
-        selectQuality(index)
-      }}>
-        <SelectTrigger aria-label='Качество видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
-        <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>
-          {sources.map((item, index) => <SelectItem key={item.label} value={String(index)} className='workspace-genre-option'>{item.label}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>}
-    {source && sources.length <= 1 && hlsLevels.length > 1 && <div className='film-card-playback-quality'>
-      <span>Качество</span>
-      <Select value={String(hlsLevel)} onValueChange={value => {
-        const level = Number(value)
-        setHlsLevel(level)
-        const height = hlsRef.current?.levels[level]?.height
-        if (level === -1 || height) rememberPreference({ quality: level === -1 ? 'auto' : String(height) })
-        if (hlsRef.current) hlsRef.current.nextLevel = level
-      }}>
-        <SelectTrigger aria-label='Качество видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
-        <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>
-          <SelectItem value='-1' className='workspace-genre-option'>Авто</SelectItem>
-          {hlsLevels.map(level => <SelectItem key={level.index} value={String(level.index)} className='workspace-genre-option'>{level.label}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>}
-    {source && <div className='film-card-playback-quality'>
-      <span>Озвучка</span>
-      {audioOptions.length > 1 ? <Select value={audioOptions.some(option => option.index === audioIndex) ? String(audioIndex) : undefined} onValueChange={value => {
-        const option = audioOptions.find(item => item.index === Number(value))
-        const hls = hlsRef.current
-        if (!option || !hls) return
-        preferredAudio.current = { label: option.label, language: option.language }
-        updatePersistentSetting('lastAudio', preferredAudio.current)
-        rememberPreference({ audio: preferredAudio.current })
-        setAudioIndex(option.index)
-        hls.audioTrack = option.index
-      }}>
-        <SelectTrigger aria-label='Озвучка' className='film-card-quality-trigger'><SelectValue placeholder='Выбрать озвучку' /></SelectTrigger>
-        <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>
-          {audioOptions.map(option => <SelectItem key={option.index} value={String(option.index)} className='workspace-genre-option'>{option.label}</SelectItem>)}
-        </SelectContent>
-      </Select> : <span>{audioOptions[0]?.label ?? (audioReady || error ? 'Озвучка не указана' : 'Загружаем…')}</span>}
     </div>}
     {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, source ? playbackTarget : undefined) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, playbackTarget) } }}>Другой источник</button>}</p>}
     {!!episodes?.length && <EpisodeGrid episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
