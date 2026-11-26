@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { accountClient } from './account'
 import { createLibraryTransport, libraryRetryDelay } from './library-sync-transport'
+import { buildLibraryPatch } from './library-patch'
 import {
   emptyLibrary, LIBRARY_KEY, parseLibrary, readLibrary, snapshotLibrary, useLibrary,
   type Collection, type FilmEntry, type LibraryData,
@@ -119,6 +120,7 @@ export function startLibrarySync(ownerId: string) {
   let refreshRequested = true
   let failures = 0
   let lastRefresh = -Infinity
+  let patchAvailable = true
   const transport = createLibraryTransport<LibraryData>({
     active: isActive,
     empty: emptyLibrary,
@@ -130,6 +132,15 @@ export function startLibrarySync(ownerId: string) {
       return result.data ? { revision: result.data.revision, content: parseLibrary(result.data.content) } : null
     },
     async write(previous, content) {
+      if (previous && patchAvailable) {
+        const patch = buildLibraryPatch(previous.content, content)
+        const result = await client.rpc('patch_movie_hive_library', { expected_revision: previous.revision, ...patch }).abortSignal(controller.signal)
+        if (result.error?.code === 'PGRST202' || result.error?.code === '42883') patchAvailable = false
+        else {
+          if (result.error) throw result.error
+          return typeof result.data === 'number' && Number.isSafeInteger(result.data) ? { revision: result.data } : null
+        }
+      }
       const table = client.from('account_libraries')
       const write = previous
         ? table.update({ content, revision: previous.revision + 1 })
