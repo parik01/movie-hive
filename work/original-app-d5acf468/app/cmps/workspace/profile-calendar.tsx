@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLibrary } from '@/store/library'
 
-export function ProfileCalendar() {
+export function ProfileCalendar({ titles = {} }: { titles?: Record<string, string> }) {
   const films = useLibrary(state => state.films)
   const [offset, setOffset] = useState(0)
   const [activeDay, setActiveDay] = useState<number>()
@@ -15,12 +15,12 @@ export function ProfileCalendar() {
       if (!entry.watched || !entry.watchedAt || !Number.isFinite(entry.watchedAt)) continue
       const date = new Date(entry.watchedAt)
       if (date.getFullYear() !== year || date.getMonth() !== monthIndex) continue
-      const titles = days.get(date.getDate()) ?? []
-      titles.push(String(entry.details?.title || `Фильм №${id}`))
-      days.set(date.getDate(), titles)
+      const items = days.get(date.getDate()) ?? []
+      items.push(String(entry.details?.title || titles[id] || `Фильм №${id}`))
+      days.set(date.getDate(), items)
     }
     return days
-  }, [films, year, monthIndex])
+  }, [films, year, monthIndex, titles])
   const count = [...counts.values()].reduce((sum, value) => sum + value.length, 0)
   return <section className='profile-calendar-panel' aria-label='Календарь просмотров'>
     <h3>Календарь просмотров</h3>
