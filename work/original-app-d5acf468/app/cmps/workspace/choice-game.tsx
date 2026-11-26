@@ -281,6 +281,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         failures++
         if (error instanceof RoomError && error.status === 404) {
           setRoom(undefined)
+          try { sessionStorage.removeItem('movie-hive-active-room') } catch {}
           setError('Комната закрыта или срок её действия истёк.')
         } else setOffline(true)
       } finally {
@@ -319,11 +320,12 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         mode, revision: room?.revision, seat: room?.seat, settings: activeSettings,
         ...(starting && !('local' in values && values.local === true) && localPreferences(activeSettings, mode)), ...values,
       }, AbortSignal.timeout(10000), token)
-      if (action === 'leave') { onBack(); return }
+      if (action === 'leave') { try { sessionStorage.removeItem('movie-hive-active-room') } catch {}; onBack(); return }
       setRoom(next)
       if (starting) {
         setJoinCode(next.code)
         history.replaceState(history.state, '', roomUrl(mode, next.code))
+        try { sessionStorage.setItem('movie-hive-active-room', JSON.stringify({ mode, code: next.code })) } catch {}
       }
       if (next.local && next.phase !== 'done' && (next.seat !== room?.seat || action === 'restart')) setCurtain(true)
       setOffline(false)
