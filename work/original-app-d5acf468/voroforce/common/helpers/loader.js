@@ -17,6 +17,9 @@ export class Loader extends CustomEventTarget {
 
     this.loadedIndex = 0
     this.loadingMediaLayers = 0
+    this.controller = new AbortController()
+    this.disposed = false
+    this.failedLayers = new Set()
   }
 
   preloadAllMediaLayersVersion0(onLoad) {
@@ -54,11 +57,20 @@ export class Loader extends CustomEventTarget {
   }
 
   async loadMediaLayer(versionIndex, layerIndex, onLoad) {
-    if (
-      this.sharedLoadedMediaVersionLayersData[versionIndex].data[layerIndex] !==
-      0
-    )
-      return
+    if (this.disposed) return
+    const data = this.sharedLoadedMediaVersionLayersData[versionIndex].data
+    if (data[layerIndex] !== 0) return
+    const key = `${versionIndex}:${layerIndex}`
+    if (this.failedLayers.has(key)) return
+    data[layerIndex] = 1
+    this.loadingMediaLayers++
+    const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(30_000)])
+    const fetchLayer = async src => {
+      const response = await fetch(src, { signal })
+      if (!response.ok) throw new Error(`Media layer HTTP ${response.status}`)
+      return response
+    }
+    try {
 
     const baseUrl = this.config.baseUrl
     const config = this.config.versions[versionIndex]
@@ -76,10 +88,7 @@ export class Loader extends CustomEventTarget {
         .replaceAll('{EXT}', ext)}`
     }
 
-    if (!src) return
-
-    this.loadingMediaLayers++
-    this.sharedLoadedMediaVersionLayersData[versionIndex].data[layerIndex] = 1
+    if (!src) throw new Error('Missing media layer source')
 
     let bytes
     const type = config.type ?? 'compressed-grid'
@@ -95,7 +104,7 @@ export class Loader extends CustomEventTarget {
       // DXT compression formats
       const FOURCC_DXT1 = 0x31545844
 
-      const response = await fetch(src)
+      const response = await fetchLayer(src)
       const arrayBuffer = await response.arrayBuffer()
       const header = new Int32Array(arrayBuffer, 0, 31)
 
@@ -128,7 +137,7 @@ export class Loader extends CustomEventTarget {
 
       bytes = new Uint8Array(arrayBuffer, 128, size) // 128 is size of DDS header
     } else if (isKtx) {
-      const response = await fetch(src)
+      const response = await fetchLayer(src)
       const arrayBuffer = await response.arrayBuffer()
 
       const idCheck = [
@@ -137,7 +146,7 @@ export class Loader extends CustomEventTarget {
       const id = new Uint8Array(arrayBuffer, 0, 12)
       for (let i = 0; i < id.length; i++)
         if (id[i] !== idCheck[i])
-          return console.error('File missing KTX identifier')
+          throw new Error('File missing KTX identifier')
 
       const size = Uint32Array.BYTES_PER_ELEMENT
       const head = new DataView(arrayBuffer, 12, 13 * size)
@@ -161,28 +170,22 @@ export class Loader extends CustomEventTarget {
       offset += 4 // levelSize field
       bytes = new Uint8Array(arrayBuffer, offset, levelSize)
     } else {
-      const blob = await (
-        await fetch(src, {
-          // mode: 'no-cors',
-        })
-      ).blob()
-
-      async function loadImage(src) {
-        return new Promise((resolve, reject) => {
+      const blob = await (await fetchLayer(src)).blob()
+      const objectUrl = URL.createObjectURL(blob)
+      try {
+        bytes = await new Promise((resolve, reject) => {
           const img = new Image()
-          img.onload = () => {
-            URL.revokeObjectURL(img.src)
-            resolve(img)
-          }
-          img.onerror = () => {
-            reject(new Error('Failed to load image'))
-          }
-          // img.crossOrigin = 'use-credentials'
-          img.src = src
+          const cleanup = () => { img.onload = null; img.onerror = null; signal.removeEventListener('abort', abort) }
+          const abort = () => { cleanup(); img.src = ''; reject(signal.reason) }
+          img.onload = () => { cleanup(); resolve(img) }
+          img.onerror = () => { cleanup(); reject(new Error('Failed to load image')) }
+          signal.addEventListener('abort', abort, { once: true })
+          if (signal.aborted) abort()
+          else img.src = objectUrl
         })
-      }
-      bytes = await loadImage(URL.createObjectURL(blob))
+      } finally { URL.revokeObjectURL(objectUrl) }
     }
+    if (this.disposed || signal.aborted) throw signal.reason ?? new Error('Loader disposed')
 
     this.loadedIndex++
     this.dispatchEvent(
@@ -199,9 +202,22 @@ export class Loader extends CustomEventTarget {
 
     onLoad?.()
 
-    this.loadingMediaLayers--
+    } catch (error) {
+      data[layerIndex] = 0
+      if (!this.disposed) {
+        this.failedLayers.add(key)
+        this.dispatchEvent(new LoaderEvent('mediaLayerError', { versionIndex, layerIndex, error }))
+      }
+    } finally {
+      this.loadingMediaLayers--
+      if (!this.disposed) this.checkFinish()
+    }
+  }
 
-    this.checkFinish()
+  dispose() {
+    this.disposed = true
+    this.controller.abort()
+    this.failedLayers.clear()
   }
 
   checkFinish() {
