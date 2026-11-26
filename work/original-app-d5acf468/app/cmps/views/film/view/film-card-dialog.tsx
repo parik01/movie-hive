@@ -173,11 +173,11 @@ export function FilmCardDialog() {
   }, [editingReview])
 
   useEffect(() => {
-    if (isCatalogPage && shouldResume) playerHeadingRef.current?.scrollIntoView({ block: 'start' })
+    if (shouldResume) playerHeadingRef.current?.scrollIntoView({ block: 'start' })
   }, [isCatalogPage, shouldResume, filmId])
 
-  const cast = film?.cast?.slice(0, isCatalogPage ? 8 : 4) ?? []
-  const directors = (film?.director?.split('|').map(name => name.trim()).filter(Boolean) ?? []).slice(0, isCatalogPage ? undefined : 1)
+  const cast = film?.cast?.slice(0, 8) ?? []
+  const directors = (film?.director?.split('|').map(name => name.trim()).filter(Boolean) ?? []).slice(0, 6)
   const runtime = Number(currentDetails?.film?.runtime)
   const sourceTrailer = String(currentDetails?.film?.trailer_url ?? '')
   const verifiedTrailer = /^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com|rutube\.ru)\//i.test(sourceTrailer) ? sourceTrailer : ''
@@ -265,10 +265,10 @@ export function FilmCardDialog() {
           <div className='film-card-details'>
             <div className='film-card-heading'>
             <div className='film-card-eyebrow'>{kindNames[film.kind].toLocaleUpperCase('ru')} <span>{film.year || '—'}</span>
-              {isCatalogPage && Number.isFinite(runtime) && runtime > 0 && <span>{runtime} мин{film.mediaType === 'tv' ? ' / серия' : ''}</span>}
+              {Number.isFinite(runtime) && runtime > 0 && <span>{runtime} мин{film.mediaType === 'tv' ? ' / серия' : ''}</span>}
             </div>
             {isCatalogPage ? <h1 className='film-card-title'>{film.title}</h1> : <Dialog.Title className='film-card-title'>{film.title}</Dialog.Title>}
-            {isCatalogPage && film.originalTitle && film.originalTitle.toLocaleLowerCase() !== film.title.toLocaleLowerCase() &&
+            {film.originalTitle && film.originalTitle.toLocaleLowerCase() !== film.title.toLocaleLowerCase() &&
               <p className='film-card-original'>{film.originalTitle}</p>}
             <div className='film-card-meta'>
               <span className='film-card-score'><Star size={15} fill='currentColor' />{Number.isFinite(film.rating) ? ratingLabel(film.rating / 10) : '—'} <small>{film.kind === 'movie' ? 'TMDB' : 'Рейтинг'}</small></span>
@@ -355,11 +355,11 @@ export function FilmCardDialog() {
               {userId && <FilmSharedCollections key={`${userId}:${film.tmdbId}`} userId={userId} filmId={film.tmdbId} />}
             </section>}
             <div id='film-card-description' className='film-card-description'>
-              {isCatalogPage && film.tagline && <p className='film-card-tagline'>{film.tagline}</p>}
+              {film.tagline && <p className='film-card-tagline'>{film.tagline}</p>}
               {film.overview || 'Описание этого фильма пока недоступно.'}
               {film.wikipediaSource && <> <a href={film.wikipediaSource} target='_blank' rel='noreferrer'>Википедия</a></>}
             </div>
-            {isCatalogPage && <div className='film-card-source-links'>
+            {<div className='film-card-source-links'>
               {film.imdbId && /^tt\d+$/.test(film.imdbId) && <a href={`https://www.imdb.com/title/${film.imdbId}/`} target='_blank' rel='noreferrer'>IMDb</a>}
               {!!film.providerTmdbId && film.providerTmdbId > 0 && <a href={`https://www.themoviedb.org/${film.mediaType}/${film.providerTmdbId}`} target='_blank' rel='noreferrer'>TMDB</a>}
               <a href={verifiedTrailer || `https://www.youtube.com/results?search_query=${encodeURIComponent([film.originalTitle || film.title, film.year || '', 'official trailer'].join(' '))}`}
