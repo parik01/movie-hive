@@ -2,7 +2,7 @@ import { Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import type { Film } from '@/vf/utils/films'
-import { episodeKey, isEpisodeComplete, resumablePlayback, useLibrary, type EpisodeProgress } from '@/store/library'
+import { episodeKey, isEpisodeComplete, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { isRussianDub } from '@/utils/playback-audio'
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
@@ -46,7 +46,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const [quality, setQuality] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [provider, setProvider] = useState('auto')
+  const [provider, setProvider] = useState(() => {
+    const saved = entry?.playbackPreference?.provider
+    return saved && Object.hasOwn(providerNames, saved) ? saved : 'auto'
+  })
   const [activeProvider, setActiveProvider] = useState('')
   const [hlsLevels, setHlsLevels] = useState<{ index: number; label: string }[]>([])
   const [hlsLevel, setHlsLevel] = useState(-1)
@@ -66,6 +69,16 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const initializedVideo = useRef<HTMLVideoElement | null>(null)
   const source = sources[quality]
   const positionKey = (target?: EpisodeProgress) => target ? episodeKey(target.season, target.episode) : 'movie'
+  const rememberPreference = (patch: FilmPlaybackPreference) => {
+    const library = useLibrary.getState()
+    if (library.ownerId !== libraryOwner) return
+    const previous = library.films[film.tmdbId]?.playbackPreference ?? {}
+    library.updateFilm(film.tmdbId, { playbackPreference: { ...previous, ...patch }, details: snapshotFilm(film) })
+  }
+  const rememberedQuality = () => {
+    const saved = useLibrary.getState().films[film.tmdbId]?.playbackPreference?.quality
+    return saved === 'auto' || (saved && /^\d{3,4}$/.test(saved)) ? saved : undefined
+  }
 
   useEffect(() => () => { request.current?.abort(); request.current = undefined }, [])
   useEffect(() => {
@@ -195,7 +208,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
           if (!instance || controller.signal.aborted) return
           const levels = instance.levels.map((level, index) => ({ index, label: level.height ? `${level.height}p` : `${Math.round(level.bitrate / 1000)} кбит/с` }))
           setHlsLevels(levels)
-          const quality = settings.playbackQuality ?? 'auto'
+          const quality = rememberedQuality() ?? settings.playbackQuality ?? 'auto'
           const preferred = quality === 'auto' ? -1 : closestQuality(instance.levels.map(level => level.height), Number(quality))
           instance.startLevel = preferred
           setHlsLevel(preferred)
@@ -265,7 +278,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     setError('')
     setSources([])
     setActiveProvider('')
-    preferredAudio.current = undefined
+    preferredAudio.current = useLibrary.getState().films[film.tmdbId]?.playbackPreference?.audio
     if (target) { setSeason(String(target.season)); setEpisode(String(target.episode)) }
     try {
       const query = new URLSearchParams({ id: String(film.tmdbId) })
@@ -287,7 +300,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       if (savedEntry?.resumeHidden) library.updateFilm(film.tmdbId, { resumeHidden: false })
       resume.current = { time: savedEntry?.playback?.[positionKey(target)]?.time ?? 0, play: true }
       lastSaved.current = Date.now()
-      const quality = currentSettings.playbackQuality ?? 'auto'
+      const quality = rememberedQuality() ?? currentSettings.playbackQuality ?? 'auto'
       const automatic = sources.findIndex(item => /^(авто|auto)$/i.test(item.label))
       const heights = sources.map(item => Number(item.label.match(/^(\d{3,4})p$/i)?.[1]))
       const preferred = quality === 'auto' ? automatic : closestQuality(heights, Number(quality))
@@ -322,6 +335,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       <span>Источник</span>
       <Select value={provider} onValueChange={value => {
         setProvider(value)
+        rememberPreference({ provider: value })
         if (source || error || loading) void start(value)
       }}>
         <SelectTrigger aria-label='Источник видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
@@ -386,7 +400,13 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     </div>}
     {source && sources.length > 1 && <div className='film-card-playback-quality'>
       <span>Качество</span>
-      <Select value={String(quality)} onValueChange={value => selectQuality(Number(value))}>
+      <Select value={String(quality)} onValueChange={value => {
+        const index = Number(value)
+        const label = sources[index]?.label ?? ''
+        const height = label.match(/^(\d{3,4})p$/i)?.[1]
+        if (height || /^(авто|auto)$/i.test(label)) rememberPreference({ quality: height ?? 'auto' })
+        selectQuality(index)
+      }}>
         <SelectTrigger aria-label='Качество видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
         <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>
           {sources.map((item, index) => <SelectItem key={item.label} value={String(index)} className='workspace-genre-option'>{item.label}</SelectItem>)}
@@ -398,6 +418,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       <Select value={String(hlsLevel)} onValueChange={value => {
         const level = Number(value)
         setHlsLevel(level)
+        const height = hlsRef.current?.levels[level]?.height
+        if (level === -1 || height) rememberPreference({ quality: level === -1 ? 'auto' : String(height) })
         if (hlsRef.current) hlsRef.current.nextLevel = level
       }}>
         <SelectTrigger aria-label='Качество видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
@@ -415,6 +437,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         if (!option || !hls) return
         preferredAudio.current = { label: option.label, language: option.language }
         updatePersistentSetting('lastAudio', preferredAudio.current)
+        rememberPreference({ audio: preferredAudio.current })
         setAudioIndex(option.index)
         hls.audioTrack = option.index
       }}>
