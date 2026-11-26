@@ -31,7 +31,6 @@ const Achievements = lazy(() => import('./profile-milestones').then(module => ({
 const ViewingProgress = lazy(() => import('./profile-milestones').then(module => ({ default: module.ViewingProgress })))
 const TicketArt = lazy(() => import('./first-session-ticket').then(module => ({ default: module.TicketArt })))
 const PersonalCollection = lazy(() => import('./personal-collection').then(module => ({ default: module.PersonalCollection })))
-const PersonalRecommendations = lazy(() => import('./personal-recommendations').then(module => ({ default: module.PersonalRecommendations })))
 const ProfileTaste = lazy(() => import('./profile-taste').then(module => ({ default: module.ProfileTaste })))
 const LibraryTransfer = lazy(() => import('./library-transfer').then(module => ({ default: module.LibraryTransfer })))
 
@@ -77,6 +76,21 @@ const diaryFilters: { id: LibraryFilter; label: string }[] = [
 const isDiaryFilter = (filter: LibraryFilter) => diaryFilters.some(item => item.id === filter)
 const pluralWorks = (count: number) => ({ one: 'произведение', few: 'произведения', many: 'произведений', other: 'произведения', zero: 'произведений', two: 'произведения' })[new Intl.PluralRules('ru').select(count)]
 
+// Keep the same poster geometry; reveal only after the selected image is decoded.
+const decodedPosters = new Set<string>()
+function revealPoster(image: HTMLImageElement) {
+  const source = image.currentSrc || image.src
+  if (!image.complete || !image.naturalWidth) return
+  if (decodedPosters.has(source)) { image.dataset.posterReady = 'cached'; return }
+  const reveal = () => {
+    if (!image.isConnected || (image.currentSrc || image.src) !== source || !image.naturalWidth) return
+    decodedPosters.add(source)
+    if (decodedPosters.size > 512) decodedPosters.delete(decodedPosters.values().next().value!)
+    image.dataset.posterReady = 'true'
+  }
+  if (typeof image.decode === 'function') void image.decode().then(reveal, reveal)
+  else reveal()
+}
 const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
   const openFilm = useWorkspace(state => state.openFilm)
   const entry = useLibrary(state => state.films[data.id])
@@ -86,6 +100,8 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
   const film = useMemo(() => new Film(data), [data])
   const poster = posterUrl(film)
   const eagerPoster = isCatalog && catalogIndex < 6
+  const continuing = !entry?.watched && !!resumablePlayback(entry)
+  const status = entry?.watched ? 'watched' : continuing ? 'progress' : entry?.watchlist ? 'watchlist' : undefined
   const { srcSet: posterSources, sizes: posterSizes } = catalogPosterAttributes(poster, eagerPoster, isCatalog && !useOriginalPoster)
   const prefetch = useRef<number>(undefined)
   const clearPrefetch = () => window.clearTimeout(prefetch.current)
@@ -110,18 +126,18 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
       onPointerEnter={event => { if (event.pointerType === 'mouse') prefetchDetails() }} onPointerLeave={clearPrefetch}
       onFocus={prefetchDetails} onBlur={clearPrefetch}>
       <div className='workspace-tile-poster'>
-        {!broken && poster ? <img loading={eagerPoster ? 'eager' : 'lazy'}
+        {!broken && poster ? <img key={poster + ':' + useOriginalPoster} className='workspace-poster-image' ref={image => { if (image) revealPoster(image) }} onLoad={event => revealPoster(event.currentTarget)} loading={eagerPoster ? 'eager' : 'lazy'}
           fetchPriority={catalogIndex === 0 ? 'high' : undefined} decoding='async' src={poster}
           srcSet={posterSources} sizes={posterSources ? posterSizes : undefined} width={300} height={450}
           alt='' onError={() => posterSources ? setUseOriginalPoster(true) : setBroken(true)} /> : <FilmIcon size={28} />}
         {!!entry?.rating && <span className='workspace-personal-rating'><Star size={10} fill='currentColor' />{entry.rating.toLocaleString('ru')}</span>}
-        {isCatalog && Number.isFinite(film.rating) && <span className='workspace-tile-score'><Star size={10} aria-hidden='true' />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
+        {isCatalog && Number.isFinite(film.rating) && <span className='workspace-tile-score'><Star size={10} fill='currentColor' aria-hidden='true' />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
         {(entry?.favorite || !isCatalog && (entry?.watched || entry?.watchlist)) && <span className='workspace-tile-flags'>
           {entry?.favorite && <Heart size={12} fill='currentColor' />}{!isCatalog && entry?.watched && <CheckCheck size={14} />}{!isCatalog && entry?.watchlist && <Bookmark size={12} />}
         </span>}
       </div>
       <h3>{film.title}</h3>
-      <p>{film.year || '—'} <span>·</span> {kindNames[film.kind]}{!isCatalog && Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
+      <p className='workspace-tile-meta'><time>{film.year || '—'}</time>{isCatalog && status ? <span className='workspace-watch-status' data-status={status}>{status === 'watched' ? <CheckCheck size={12} /> : status === 'progress' ? <Play size={11} /> : <Bookmark size={11} />}{status === 'watched' ? 'Просмотрено' : status === 'progress' ? 'В процессе' : 'Хочу посмотреть'}</span> : <><span>·</span> {kindNames[film.kind]}</>}{!isCatalog && Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
     </button>
     {isCatalog && <div className='workspace-tile-actions' role='group' aria-label={`Отметки: ${film.title}`}>
       {([{ key: 'watchlist', label: 'Хочу посмотреть', Icon: Bookmark }, { key: 'watched', label: 'Просмотрено', Icon: CheckCheck }] as const)
@@ -242,7 +258,7 @@ export function Workspace() {
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [profilePage, setProfilePage] = useState(1)
-  const [profileSection, setProfileSection] = useState<'library' | 'achievements' | 'progress' | 'taste' | 'recommendations'>('library')
+  const [profileSection, setProfileSection] = useState<'library' | 'achievements' | 'progress' | 'taste'>('library')
   const [profileQuery, setProfileQuery] = useState('')
   const [profileKind, setProfileKind] = useState('all')
   const [profileSort, setProfileSort] = useState('auto')
@@ -421,6 +437,7 @@ export function Workspace() {
   const watchedFilms = useMemo(() => saved.filter(item => library.films[item.id]?.watched).sort(byWatchDate), [saved, library.films, byWatchDate])
   const latestWatched = useMemo(() => watchedFilms.filter(item => library.films[item.id]?.watchedAt), [watchedFilms, library.films])
   const recentFilms = useMemo(() => (latestWatched.length ? latestWatched : watchedFilms).slice(0, 5), [latestWatched, watchedFilms])
+  const favoriteShelf = useMemo(() => saved.filter(item => library.films[item.id]?.favorite).slice(0, 6), [saved, library.films])
   const profileBackdrop = useMemo(() => profile ? saved
     .filter(item => library.films[item.id]?.favorite || library.films[item.id]?.rating === 5)
     .sort(byWatchDate).map(item => new Film(item).backdrop).find(Boolean) : undefined, [profile, saved, library.films, byWatchDate])
@@ -545,7 +562,7 @@ export function Workspace() {
     setLibraryFilter(filter)
     setCollectionId(collection)
   }
-  const openProfileSection = (section: 'achievements' | 'progress' | 'taste' | 'recommendations') => {
+  const openProfileSection = (section: 'achievements' | 'progress' | 'taste') => {
     if (profileSection === section) return
     contentRef.current?.scrollTo({ top: 0 })
     setProfileSection(section)
@@ -619,8 +636,8 @@ export function Workspace() {
               </button>
               <button className='workspace-profile-extra' aria-pressed={profileSection === 'progress'} onClick={() => openProfileSection('progress')}>Прогресс</button>
               <button className='workspace-profile-extra' aria-pressed={profileSection === 'taste'} onClick={() => openProfileSection('taste')}>Статистика</button>
-              <button className='workspace-profile-extra' aria-pressed={profileSection === 'recommendations'} onClick={() => openProfileSection('recommendations')}>Для вас</button>
             </SlidingSelection>
+            {showingDiary && libraryFilter === 'diary' && favoriteShelf.length > 0 && <section className='profile-favorite-shelf'><div className='profile-favorite-heading'><h2>Любимые фильмы</h2><button type='button' className='profile-diary-section-link' onClick={() => openLibrary('favorite')}>Все →</button></div><ul>{favoriteShelf.map(item => <li key={item.id}><button type='button' title={item.title} aria-label={`Открыть: ${item.title}`} onClick={() => useWorkspace.getState().openFilm(new Film(item))}><DiaryPoster film={new Film(item)} /><span>{item.title}</span></button></li>)}</ul></section>}
             {showingDiary && libraryFilter === 'diary' && !!continueFilms.length && <section className='profile-continue' aria-labelledby='profile-continue-title'>
               <h2 id='profile-continue-title'>Продолжить просмотр</h2>
               <ul>{continueFilms.map(({ item, label, percent }) => <li key={item.id}>
@@ -850,7 +867,7 @@ export function Workspace() {
             </div>
           </section>}
           {!showingCollections && (profile && profileSection === 'achievements' ? <Achievements /> : profile && profileSection === 'progress' ? <ViewingProgress /> :
-            profile && profileSection === 'taste' ? <ProfileTaste /> : profile && profileSection === 'recommendations' ? <Suspense fallback={<SectionLoading />}><PersonalRecommendations /></Suspense> : <>
+            profile && profileSection === 'taste' ? <ProfileTaste /> : <>
           <div className='workspace-results-label' role='status'>{busy ? catalog ? 'Обновляем…' : 'Загрузка…' : !failed && `${total.toLocaleString('ru')} ${profile ? 'в библиотеке' : pluralWorks(total)}`}</div>
           {busy && !results.length && !profile && <div className='workspace-film-grid' aria-hidden='true'>
             {Array.from({ length: 16 }, (_, index) => <div key={index} className='workspace-poster-skeleton'><span /><i /></div>)}
