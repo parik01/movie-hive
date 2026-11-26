@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { accountClient } from '@/store/account'
+import { useLibrary } from '@/store/library'
 import { useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
 import { posterUrl } from '@/utils/film-presentation'
@@ -32,6 +33,7 @@ export function FriendProfileLink({ code, name }: { code: string; name: string }
 function FriendProfileView({ code }: { code: string }) {
   const [profile, setProfile] = useState<FriendProfile | null>()
   const [avatar, setAvatar] = useState('')
+  const myFilms = useLibrary(state => state.films)
 
   useEffect(() => {
     const client = accountClient
@@ -74,7 +76,16 @@ function FriendProfileView({ code }: { code: string }) {
       <h3>Статистика</h3>
       <p>Просмотрено {profile.stats.watched} · Билетов {profile.stats.tickets}</p>
     </section>}
-    {profile.favorites && <FriendFilmList title='Любимое' ids={profile.favorites} />}
+    {profile.favorites && (() => {
+      const shared = profile.favorites.filter(id => myFilms[id]?.favorite)
+      const suggested = profile.favorites.filter(id => !myFilms[id]?.watched && !myFilms[id]?.rating && !myFilms[id]?.favorite && !myFilms[id]?.watchlist)
+      return <>
+        <p>Общие любимые: {shared.length} · Новых рекомендаций: {suggested.length}</p>
+        {shared.length > 0 && <FriendFilmList title='Наши общие любимые' ids={shared} />}
+        {suggested.length > 0 && <FriendFilmList title='Рекомендации от друга' ids={suggested} />}
+        <FriendFilmList title='Любимое' ids={profile.favorites} />
+      </>
+    })()}
     {profile.watchlist && <FriendFilmList title='Хочу посмотреть' ids={profile.watchlist} />}
   </>
 }
