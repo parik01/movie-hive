@@ -1,116 +1,29 @@
-const browserPrefixes = ['moz', 'ms', 'o', 'webkit']
-let isVisible = true // internal flag, defaults to true
-
-// get the correct attribute name
-function getHiddenPropertyName(prefix) {
-  return prefix ? `${prefix}Hidden` : 'hidden'
-}
-
-// get the correct event name
-function getVisibilityEvent(prefix) {
-  return `${prefix ? prefix : ''}visibilitychange`
-}
-
-// get current browser vendor prefix
-function getBrowserPrefix() {
-  for (let i = 0; i < browserPrefixes.length; i++) {
-    if (getHiddenPropertyName(browserPrefixes[i]) in document) {
-      // return vendor prefix
-      return browserPrefixes[i]
-    }
-  }
-
-  // no vendor prefix needed
-  return null
-}
-
-// bind and handle events
-const browserPrefix = getBrowserPrefix()
-const hiddenPropertyName = getHiddenPropertyName(browserPrefix)
-const visibilityEventName = getVisibilityEvent(browserPrefix)
-
-function onVisible(handleOnVisible) {
-  // prevent double execution
-  if (isVisible) {
-    return
-  }
-
-  // change flag value
-  isVisible = true
-  handleOnVisible()
-}
-
-function onHidden(handleOnHidden) {
-  // prevent double execution
-  if (!isVisible) {
-    return
-  }
-
-  // change flag value
-  isVisible = false
-  handleOnHidden()
-}
-
-function handleVisibilityChange(forcedFlag, handleOnVisible, handleOnHidden) {
-  // forcedFlag is a boolean when this event handler is triggered by a
-  // focus or blur event otherwise it's an Event object
-  if (typeof forcedFlag === 'boolean') {
-    if (forcedFlag) {
-      return onVisible(handleOnVisible)
-    }
-
-    return onHidden(handleOnHidden)
-  }
-
-  if (document[hiddenPropertyName]) {
-    return onHidden(handleOnHidden)
-  }
-
-  return onVisible(handleOnVisible)
-}
-
+// Each engine owns its visibility listeners and removes them on disposal.
 export const initVisibilityEventHandlers = (
   handleOnVisible = () => {},
   handleOnHidden = () => {},
 ) => {
-  document.addEventListener(
-    visibilityEventName,
-    (flag) => {
-      handleVisibilityChange(flag, handleOnVisible, handleOnHidden)
-    },
-    false,
-  )
+  let visible = !document.hidden
+  const update = (next) => {
+    if (visible === next) return
+    visible = next
+    if (visible) handleOnVisible()
+    else handleOnHidden()
+  }
+  const onVisibility = () => update(!document.hidden)
+  const onFocus = () => update(!document.hidden)
+  const onBlur = () => update(false)
+  document.addEventListener('visibilitychange', onVisibility)
+  document.addEventListener('focus', onFocus)
+  document.addEventListener('blur', onBlur)
+  window.addEventListener('focus', onFocus)
+  window.addEventListener('blur', onBlur)
 
-  // extra event listeners for better behaviour
-  document.addEventListener(
-    'focus',
-    () => {
-      handleVisibilityChange(true, handleOnVisible, handleOnHidden)
-    },
-    false,
-  )
-
-  document.addEventListener(
-    'blur',
-    () => {
-      handleVisibilityChange(false, handleOnVisible, handleOnHidden)
-    },
-    false,
-  )
-
-  window.addEventListener(
-    'focus',
-    () => {
-      handleVisibilityChange(true, handleOnVisible, handleOnHidden)
-    },
-    false,
-  )
-
-  window.addEventListener(
-    'blur',
-    () => {
-      handleVisibilityChange(false, handleOnVisible, handleOnHidden)
-    },
-    false,
-  )
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility)
+    document.removeEventListener('focus', onFocus)
+    document.removeEventListener('blur', onBlur)
+    window.removeEventListener('focus', onFocus)
+    window.removeEventListener('blur', onBlur)
+  }
 }
