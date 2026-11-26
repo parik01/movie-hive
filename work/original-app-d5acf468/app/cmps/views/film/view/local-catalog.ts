@@ -77,7 +77,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     if (!details.film) return details
     const group = knownFilmSeriesFor(id)
     const world = cinemaUniverseFor(id)
-    const ids = details.film.tmdb_type === 'tv' ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
+    const ids: readonly number[] | undefined = details.film.tmdb_type === 'tv' ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
     transportSignal.throwIfAborted()
     const candidates = new Map(details.related.map(item => [item.id, item]))
     const wanted = [...new Set([...(ids ?? []), ...(world?.ids ?? [])])].filter(part => part !== id && !candidates.has(part))
