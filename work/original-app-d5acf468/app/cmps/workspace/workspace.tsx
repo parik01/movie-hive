@@ -8,13 +8,13 @@ import { CATALOG_PAGE_SIZE, loadCatalogDetails, loadCatalogPage, lookupCatalog, 
 import { genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { savedFilms } from '@/utils/workspace-films'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
-import DrapeBackground from './drape-background'
 import { reduceMotionEnabled } from '@/utils/settings'
 import { achievementTickets, readyAchievementTickets } from '@/store/achievement-tickets'
 import { SlidingSelection } from './sliding-selection'
 import { WorkspaceSettings } from './workspace-settings'
 import './workspace.css'
 
+const DrapeBackground = lazy(() => import('./drape-background'))
 const loadFriends = () => import('./friends')
 const loadTogether = () => import('./together')
 const loadAccountProfile = () => import('./account-profile')
@@ -372,7 +372,7 @@ export function Workspace() {
       if (libraryFilter === 'reviews') return !!entry?.review
       return !!entry?.[libraryFilter]
     }).filter(item => {
-      if (showingCollections) return true
+      if (showingCollections || profileKind === 'all' && !term) return true
       const film = new Film(item)
       return (profileKind === 'all' || film.kind === profileKind) &&
         (!term || `${film.title} ${film.originalTitle ?? ''} ${film.year || ''}`.toLocaleLowerCase('ru').includes(term))
@@ -406,9 +406,13 @@ export function Workspace() {
     return () => request.abort()
   }, [profile, profileIds])
   const activeCatalog = catalogResultKey === catalogKey ? catalog : undefined
-  const previousPages = compactCatalog && pageStack?.key === filterKey && pageStack.through === pageNumber ? pageStack.items : []
-  const seenTiles = new Set(previousPages.map(item => item.id))
-  const results = profile ? profileItems : [...previousPages, ...(activeCatalog?.items ?? []).filter(item => !seenTiles.has(item.id))]
+  const results = useMemo(() => {
+    if (profile) return profileItems
+    if (!showCatalog) return []
+    const previousPages = compactCatalog && pageStack?.key === filterKey && pageStack.through === pageNumber ? pageStack.items : []
+    const seenTiles = new Set(previousPages.map(item => item.id))
+    return [...previousPages, ...(activeCatalog?.items ?? []).filter(item => !seenTiles.has(item.id))]
+  }, [profile, profileItems, showCatalog, compactCatalog, pageStack, filterKey, pageNumber, activeCatalog])
   const total = profile ? profileFilms.length : catalog?.total ?? 0
   const busy = !profile && (loading || !activeCatalog && !error)
   const failed = !profile && error
@@ -464,7 +468,9 @@ export function Workspace() {
         const scrolled = top > 0
         if (main.hasAttribute('data-scrolled') !== scrolled) main.toggleAttribute('data-scrolled', scrolled)
       }} aria-label={destinations.find(item => item.id === page)?.label}>
-      {!reduceMotion && !showCatalog && page !== 'profile' && page !== 'friends' && <DrapeBackground className='workspace-drape' wind={0.55} interactionRef={contentRef} paused={!!selectedFilm}>{null}</DrapeBackground>}
+      {!reduceMotion && !showCatalog && page !== 'profile' && page !== 'friends' && <Suspense fallback={null}>
+        <DrapeBackground className='workspace-drape' wind={0.55} interactionRef={contentRef} paused={!!selectedFilm || catalogCovered}>{null}</DrapeBackground>
+      </Suspense>}
       <header className='workspace-header'>
         <a href='#hive' className='workspace-brand' onClick={event => { event.preventDefault(); navigate('hive') }}>Что смотреть <strong>будем?</strong></a>
         <SlidingNavigation />
