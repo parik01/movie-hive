@@ -80,6 +80,7 @@ function MovieHive() {
   useEffect(() => {
     if (!engine) return
     const gl = engine.display.renderer.gl
+    if (!gl) return
     const canvas = gl.canvas
     const onLost = () => setGraphicsLost(true)
     canvas.addEventListener('webglcontextlost', onLost)
