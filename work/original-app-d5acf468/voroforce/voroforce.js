@@ -187,7 +187,8 @@ export class Voroforce extends CustomEventTarget {
     this.onContextLost = event => {
       event.preventDefault()
       this.contextLost = true
-      this.ticker.stop()
+      // GPU handles are invalid; a new engine is required after context loss.
+      this.ticker.kill()
     }
     this.canvas.addEventListener('webglcontextlost', this.onContextLost)
     this.visible = !document.hidden
