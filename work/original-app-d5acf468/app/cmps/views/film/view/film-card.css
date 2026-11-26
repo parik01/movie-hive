@@ -319,3 +319,5 @@
 .hive-player-setting select{min-height:30px;border-radius:7px}
 @media(max-width:700px){.hive-player-side-navigation button{width:36px;height:46px}.hive-player-side-navigation .hive-player-side-prev{left:6px}.hive-player-side-navigation .hive-player-side-next{right:6px}.hive-player-controls-row{gap:3px}}
 @media(prefers-reduced-motion:reduce){.hive-player-side-navigation{transition:none}}
+
+.film-card-missing-part{display:grid;align-content:start;gap:5px;color:var(--cinema-muted);font-size:12px}.film-card-missing-part .film-card-universe-poster{display:grid;place-items:center;border-style:dashed;background:var(--cinema-raised);text-align:center;padding:12px}.film-card-missing-part small{font-size:11px}
