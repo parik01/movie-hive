@@ -214,7 +214,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
             retryTimer = window.setTimeout(() => {
               retryTimer = undefined
               if (controller.signal.aborted) return
-              try { hls.startLoad(video!.currentTime || -1) } catch { terminal() }
+              try {
+                if (hls.levels.length === 0) hls.loadSource(source!.url)
+                else hls.startLoad(video!.currentTime || -1)
+              } catch { terminal() }
             }, 1000)
           } else if (data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && recover('media')) {
             metrics.recovery()
@@ -240,6 +243,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       video.removeEventListener('seeking', onPause)
       video.removeEventListener('error', onVideoError)
       metrics.finish()
+      if (initializedVideo.current === video) initializedVideo.current = null
       instance?.destroy()
       if (hlsRef.current === instance) hlsRef.current = null
       video.pause()
