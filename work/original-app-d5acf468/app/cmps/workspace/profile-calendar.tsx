@@ -12,12 +12,21 @@ export function ProfileCalendar({ titles = {} }: { titles?: Record<string, strin
   const counts = useMemo(() => {
     const days = new Map<number, string[]>()
     for (const [id, entry] of Object.entries(films)) {
-      if (!entry.watched || !entry.watchedAt || !Number.isFinite(entry.watchedAt)) continue
-      const date = new Date(entry.watchedAt)
-      if (date.getFullYear() !== year || date.getMonth() !== monthIndex) continue
-      const items = days.get(date.getDate()) ?? []
-      items.push(String(entry.details?.title || titles[id] || `Фильм №${id}`))
-      days.set(date.getDate(), items)
+      const prefix = year + '-' + String(monthIndex + 1).padStart(2, '0') + '-'
+      const title = String(entry.details?.title || titles[id] || `Фильм №${id}`)
+      for (const [date, keys] of Object.entries(entry.watchDays ?? {})) {
+        if (!date.startsWith(prefix)) continue
+        const day = Number(date.slice(-2))
+        if (!Number.isInteger(day) || day < 1 || day > new Date(year, monthIndex + 1, 0).getDate()) continue
+        const items = days.get(day) ?? []
+        for (const [key, recorded] of Object.entries(keys ?? {})) {
+          if (recorded !== true) continue
+          const episode = key.match(/^(\d+):(\d+)$/)
+          if (key === 'movie') items.push(title)
+          else if (episode) items.push(title + ` · Сезон ${episode[1]}, серия ${episode[2]}`)
+        }
+        if (items.length) days.set(day, items)
+      }
     }
     return days
   }, [films, year, monthIndex, titles])
@@ -34,10 +43,11 @@ export function ProfileCalendar({ titles = {} }: { titles?: Record<string, strin
       {Array.from({length:(month.getDay() + 6) % 7}, (_, index) => <i key={index} aria-hidden='true'/>)}
       {Array.from({length:new Date(year,monthIndex + 1,0).getDate()}, (_, index) => {
         const day = index + 1, titles = counts.get(day) ?? [], count = titles.length
-        return <button type='button' key={day} data-active={count > 0 || undefined} aria-label={`${day}: ${titles.join(', ') || 'Нет отметок'}`} aria-pressed={activeDay === day} onMouseEnter={() => setActiveDay(day)} onMouseLeave={() => setActiveDay(current => current === day ? undefined : current)} onFocus={() => setActiveDay(day)} onClick={() => setActiveDay(day)}>{day}{count > 0 && <small>{count}</small>}</button>
+        return <button type='button' key={day} data-active={count > 0 || undefined} aria-label={`${day}: ${titles.join(', ') || 'Нет просмотров'}`} aria-pressed={activeDay === day} onMouseEnter={() => setActiveDay(day)} onMouseLeave={() => setActiveDay(current => current === day ? undefined : current)} onFocus={() => setActiveDay(day)} onClick={() => setActiveDay(day)}>{day}{count > 0 && <small>{count}</small>}</button>
       })}
     </div>
-    {activeDay !== undefined && <div className='profile-calendar-detail' role='status'><strong>{new Date(year, monthIndex, activeDay).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</strong>{counts.get(activeDay)?.length ? <ul>{counts.get(activeDay)!.map((title, index) => <li key={index}>{title}</li>)}</ul> : <p>Нет отмеченных просмотров</p>}</div>}
-    <p>{count} отметок · {counts.size} активных дней</p>
+    {activeDay !== undefined && <div className='profile-calendar-detail' role='status'><strong>{new Date(year, monthIndex, activeDay).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</strong>{counts.get(activeDay)?.length ? <ul>{counts.get(activeDay)!.map((title, index) => <li key={index}>{title}</li>)}</ul> : <p>Нет зафиксированного воспроизведения</p>}</div>}
+    <p className='workspace-results-label'>Учитывается фактическое воспроизведение на сайте от 30 секунд. Ручные отметки не учитываются.</p>
+    <p>{count} просмотров · {counts.size} активных дней</p>
   </section>
 }
