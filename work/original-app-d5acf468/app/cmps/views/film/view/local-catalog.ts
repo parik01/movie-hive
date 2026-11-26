@@ -3,7 +3,7 @@ import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
 import { createSharedCatalogRequest } from './shared-catalog-request'
 
 export interface CatalogSummary extends FilmData { id: number; title: string }
-export interface CatalogFilm extends CatalogSummary { cast: string; release_date?: string; vote_count?: number }
+export interface CatalogFilm extends CatalogSummary { cast: string }
 export const CATALOG_PAGE_SIZE = 48
 export interface CatalogFilters {
   query: string; kind: string; genre: string; actor: string; director: string; pageNumber: number
