@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { mergeWatchDays, type WatchDays } from './watch-history'
 import type { FilmData } from '@/vf/utils/films'
 import type { GameResult } from '../../choice-games'
 import { achievementProgress, achievementTickets, ticketIds, type AchievementTicketId } from './achievement-tickets'
@@ -47,6 +48,7 @@ export interface FilmEntry {
   resumeHidden?: boolean
   playback?: Record<string, PlaybackProgress>
   playbackPreference?: FilmPlaybackPreference
+  watchDays?: WatchDays
 }
 export const collectionColors = ['amber', 'plum', 'teal', 'ink'] as const
 export interface Collection {
@@ -78,6 +80,7 @@ interface LibraryState extends LibraryData {
   setFeaturedTicket: (ticket: AchievementTicketId | null) => boolean
   recordGame: (result: GameResult, ownerId: string | null) => void
   updateFilm: (id: number, patch: FilmEntry) => void
+  recordWatchDay: (id: number, key: string, day: string, details: FilmData) => void
   recordPlayback: (id: number, key: string, progress: Omit<PlaybackProgress, 'updatedAt'>, details: FilmData) => void
   createCollection: (name: string, filmId?: number) => string | undefined
   toggleCollection: (collectionId: string, filmId: number) => void
@@ -178,6 +181,12 @@ export const useLibrary = create<LibraryState>((set, get) => {
       if (next.rating !== undefined) next.rating = Math.max(0, Math.min(5, Math.round(next.rating * 2) / 2))
       save({ ...data(), films: { ...get().films, [id]: { ...get().films[id], ...next } } })
     },
+    recordWatchDay(id, key, day, details) {
+      const existing = get().films[id]
+      if (existing?.watchDays?.[day]?.[key]) return
+      const watchDays = mergeWatchDays(existing?.watchDays, { [day]: { [key]: true } })
+      if (watchDays[day]?.[key]) get().updateFilm(id, { details, watchDays })
+    },
     recordPlayback(id, key, progress, details) {
       const entry = get().films[id]
       const previous = entry?.playback?.[key]
@@ -231,7 +240,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     importBackup(backup) {
       const current = data()
       const films = { ...current.films }
-      for (const [id, entry] of Object.entries(backup.films)) films[id] = { ...entry, ...films[id] }
+      for (const [id, entry] of Object.entries(backup.films)) films[id] = { ...entry, ...films[id], watchDays: mergeWatchDays(entry.watchDays, films[id]?.watchDays) }
       const collections = new Map(current.collections.map(item => [item.id, item]))
       for (const item of backup.collections) {
         if (current.deletedCollections?.includes(item.id)) continue
