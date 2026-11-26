@@ -18,7 +18,7 @@ class RoomError extends Error {
 async function roomRequest(player: string, code: string, action?: string, data?: object, signal?: AbortSignal, token?: string) {
   const query = new URLSearchParams({ code, action: action ?? '' })
   const response = await fetch(`/api/choice-room?${query}`, {
-    method: action ? 'POST' : 'GET', signal,
+    method: action ? 'POST' : 'GET', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000),
     headers: { 'X-Room-Player': player, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
     body: action ? JSON.stringify(data ?? {}) : undefined,
   })
@@ -263,26 +263,44 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
     if (!code || busy || room?.local) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    let inFlight = false
+    let failures = 0
     async function poll() {
+      if (controller.signal.aborted || document.hidden || navigator.onLine === false || inFlight) return
+      clearTimeout(timer)
+      inFlight = true
       try {
         const next = await roomRequest(player, code!, undefined, undefined, controller.signal)
         if (!controller.signal.aborted) {
+          failures = 0
           setRoom(current => !current || next.revision >= current.revision ? next : current)
           setOffline(false)
         }
       } catch (error) {
         if (controller.signal.aborted) return
+        failures++
         if (error instanceof RoomError && error.status === 404) {
           setRoom(undefined)
           setError('Комната закрыта или срок её действия истёк.')
         } else setOffline(true)
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(poll, 1100)
+        inFlight = false
+        if (!controller.signal.aborted && !document.hidden && navigator.onLine !== false)
+          timer = setTimeout(poll, failures ? Math.min(15_000, 1100 * 2 ** Math.min(failures, 4)) : room?.phase === 'done' ? 5000 : 1100)
       }
     }
+    const wake = () => { clearTimeout(timer); void poll() }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    window.addEventListener('offline', wake)
     timer = setTimeout(poll, 750)
-    return () => { clearTimeout(timer); controller.abort() }
-  }, [code, busy, player, room?.local])
+    return () => {
+      clearTimeout(timer); controller.abort()
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+      window.removeEventListener('offline', wake)
+    }
+  }, [code, busy, player, room?.local, room?.phase])
 
   const send: Send = async (action, values = {}) => {
     if (pending.current) return
