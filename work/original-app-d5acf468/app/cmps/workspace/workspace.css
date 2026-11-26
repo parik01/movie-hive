@@ -702,3 +702,7 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 @media(max-width:570px){
   .workspace-hive-nav .workspace-menu-trigger{padding-inline:5px}
 }
+
+/* Long mobile catalogs preserve measured group heights when cards are unmounted. */
+.workspace-windowed-catalog{display:grid;gap:26px;overflow-anchor:none}
+.workspace-catalog-accessible-toggle{display:block;margin:0 0 12px auto;padding:7px 10px;border:1px solid var(--workspace-line,#45424a);border-radius:8px;font-size:12px;min-height:36px;color:var(--workspace-muted,#aab1bd)}
