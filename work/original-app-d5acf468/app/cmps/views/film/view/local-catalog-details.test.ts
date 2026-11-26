@@ -101,3 +101,15 @@ it('resolves Toy Story installments separately from the cinematic universe', asy
   expect(result.related.map(item => item.id)).not.toContain(1084242)
   expect(mock).toHaveBeenCalledTimes(2)
 })
+
+it('restores the omitted second Avatar film when the old API has no record', async () => {
+  const first = { id: 19995, title: 'Аватар', tmdb_type: 'movie', release_year: 2009 }
+  const third = { id: 83533, title: 'Аватар: Пламя и пепел', tmdb_type: 'movie', release_year: 2025 }
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/item?')
+    ? { film: { ...third, cast: '' }, related: [first] }
+    : []))))
+  const result = await loadCatalogDetails(83533)
+  expect(result.related.map(item => item.id)).toEqual([19995, 76600])
+  expect(result.related[1].title).toBe('Аватар: Путь воды')
+  expect(result.franchiseIds).toEqual(expect.arrayContaining([19995, 76600, 83533]))
+})
