@@ -36,6 +36,7 @@ function GameCard({ title, description, icons: [Left, Right], mode, onClick }: {
     <span className='together-card-format'>{formats[mode]}{mode === 'vote' ? ' · Для старта' : ''}</span>
     <span className='together-card-caption'>{title}</span>
     <span className='together-card-description'>{description}</span>
+    <span className='together-card-cta' aria-hidden='true'>Начать игру <span>→</span></span>
   </button>
 }
 
@@ -82,8 +83,9 @@ export function Together() {
     <div className='together-intro'>
       <span className='workspace-eyebrow'>ИГРЫ ДЛЯ ВЫБОРА ФИЛЬМА</span>
       <h1 id='together-title'>Вместе</h1>
+      <p>Выберите, как провести киносеанс: играйте, обсуждайте и находите фильм вместе.</p>
     </div>
-    {lastRoom && <p><button type='button' className='workspace-primary' onClick={() => { history.replaceState(history.state, '', `/together?${new URLSearchParams({ game: lastRoom.mode, room: lastRoom.code })}`); setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></p>}
+    {lastRoom && <div className='together-active-room'><span>Активная комната</span><button type='button' className='workspace-primary' onClick={() => { history.replaceState(history.state, '', `/together?${new URLSearchParams({ game: lastRoom.mode, room: lastRoom.code })}`); setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></div>}
     <ul className='together-grid'>
       {(['vote', ...(Object.keys(choiceGames) as ChoiceMode[]).filter(key => key !== 'vote')] as ChoiceMode[]).map(key => <li key={key}>
         <GameCard {...choiceGames[key]} icons={gameIcons[key]} mode={key} onClick={() => setChoice(key)} />
