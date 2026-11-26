@@ -86,9 +86,20 @@ function MovieHive() {
     if (!engine || !mediaReady || showHive) return
     const wasRunning = engine.ticker.running
     engine.ticker.freeze()
-    const keepPaused = () => { requestAnimationFrame(() => { if (useWorkspace.getState().page !== 'hive') engine.ticker.freeze() }) }
+    let pendingFrame: number | undefined
+    const keepPaused = () => {
+      if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = undefined
+        if (useWorkspace.getState().page !== 'hive') engine.ticker.freeze()
+      })
+    }
     document.addEventListener('visibilitychange', keepPaused)
-    return () => { document.removeEventListener('visibilitychange', keepPaused); if (wasRunning) engine.ticker.unfreeze() }
+    return () => {
+      document.removeEventListener('visibilitychange', keepPaused)
+      if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
+      if (wasRunning) engine.ticker.unfreeze()
+    }
   }, [engine, mediaReady, showHive])
 
   const showFilm = filmPageId !== undefined || !!selectedFilm || showHive && hiveFilmOpen
