@@ -24,12 +24,17 @@ export function ProfileTaste() {
         if (Number.isFinite(position.time) && Number.isFinite(position.duration) && position.duration > 0)
           recordedSeconds += Math.max(0, position.completed ? position.duration : Math.min(position.time, position.duration))
       }
+      for (const [day, keys] of Object.entries(entry.watchDays ?? {})) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue
+        const count = Object.values(keys ?? {}).filter(value => value === true).length
+        if (count) {
+          const month = day.slice(0, 7)
+          months.set(month, (months.get(month) ?? 0) + count)
+          days.set(day, (days.get(day) ?? 0) + count)
+        }
+      }
       if (!entry.watched) continue
       watched++
-      if (entry.watchedAt && Number.isFinite(entry.watchedAt) && entry.watchedAt <= 8.64e15) {
-        const date = new Date(entry.watchedAt)
-        increment(months, monthKey(date)); increment(days, dayKey(date))
-      }
       if (!entry.details) continue
       const film = new Film(entry.details)
       for (const genre of new Set(film.genres?.map(genre => genreNames[genre] || genre))) increment(genres, genre)
@@ -70,7 +75,7 @@ export function ProfileTaste() {
           <span>{month.name}</span><span className='profile-taste-chart-track' aria-hidden='true'>
             <span style={{ width: `${month.count / monthPeak * 100}%` }} />
           </span><strong>{month.count}</strong>
-        </li>)}</ol> : <p>Календарь заполнится, когда появятся отметки с датой просмотра</p>}</section>
+        </li>)}</ol> : <p>График заполнится после фактического воспроизведения на сайте</p>}</section>
     </div>
     <ProfileCalendar />
   </section>
