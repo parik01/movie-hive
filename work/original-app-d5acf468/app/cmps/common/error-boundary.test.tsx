@@ -45,28 +45,28 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     )
 
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+    expect(screen.getByText('Что-то пошло не так')).toBeInTheDocument()
     expect(
-      screen.getByText(/The app encountered an unexpected error/),
+      screen.getByText(/На сайте произошла ошибка/),
     ).toBeInTheDocument()
 
     // Should show error details
     expect(screen.getByText(/Test error message/)).toBeInTheDocument()
 
     // Should show action buttons
-    expect(screen.getByRole('button', { name: /reload/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /dismiss/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Обновить$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Закрыть$/ })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /copy details/i }),
+      screen.getByRole('button', { name: /Скопировать сведения/ }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: /report issue/i }),
+      screen.getByRole('link', { name: /Сообщить о проблеме/ }),
     ).toBeInTheDocument()
 
     consoleSpy.mockRestore()
   })
 
-  it('should match snapshot for error state', () => {
+  it('should expose stable error details and support link', () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const { container } = render(
@@ -75,7 +75,11 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     )
 
-    expect(container.firstChild).toMatchSnapshot()
+    const details = container.querySelector('pre')
+    expect(details).toHaveTextContent('message: Test error message')
+    expect(details).toHaveTextContent('stack: Error: Test error message')
+    expect(details).toHaveTextContent('userAgent:')
+    expect(screen.getByRole('link', { name: 'Сообщить о проблеме' })).toHaveAttribute('href', 'https://github.com/example/repo')
 
     consoleSpy.mockRestore()
   })
