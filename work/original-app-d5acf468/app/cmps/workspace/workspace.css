@@ -756,3 +756,13 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 @media(prefers-reduced-motion:reduce){.workspace-tile-poster .workspace-poster-image{transition:none}}
 .workspace-page[data-reduce-motion] .workspace-poster-image{transition:none}
 @media(max-width:400px){.workspace-film-tile .workspace-watch-status{font-size:9px;padding-inline:3px}}
+
+.profile-calendar-panel{min-width:0;padding:12px;border:1px solid var(--workspace-line);border-radius:var(--cinema-radius-panel)}
+.profile-calendar-panel h3{font:600 17px/1.2 var(--cinema-heading);margin-bottom:8px}
+.profile-calendar-nav{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px}
+.profile-calendar-nav button{display:grid;place-items:center;width:30px;height:32px;border:1px solid var(--workspace-line);border-radius:var(--cinema-radius-small)}
+.profile-calendar-nav button:disabled{opacity:.35}
+.profile-calendar-panel .profile-watch-calendar{gap:3px}
+.profile-calendar-panel .profile-watch-calendar>span{min-height:29px;font-size:11px}
+.profile-calendar-panel .profile-watch-calendar>small{text-align:center;color:var(--workspace-muted)}
+.profile-calendar-panel p{margin-top:8px;font-size:11px}
