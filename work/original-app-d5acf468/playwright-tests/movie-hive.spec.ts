@@ -130,3 +130,26 @@ test('uses real collection parts before similar films and expands the video surf
   await expect(page).toHaveURL(/\/film\/201/)
   await expect(page.locator('.hive-player-surface').getByRole('button', { name: /Предыдущая часть/ })).toBeVisible()
 })
+
+test('recovers missing horror franchise from older server and displays release order', async ({ page }) => {
+  const films = [
+    { ...fixtures.movie, id: 9532, title: 'Пункт назначения', release_year: 2000 },
+    { ...fixtures.movie, id: 9358, title: 'Пункт назначения 2', release_year: 2003 },
+    { ...fixtures.movie, id: 9286, title: 'Пункт назначения 3', release_year: 2006 },
+    { ...fixtures.movie, id: 19912, title: 'Пункт назначения 4', release_year: 2009 },
+    { ...fixtures.movie, id: 55779, title: 'Пункт назначения 5', release_year: 2011 },
+    { ...fixtures.movie, id: 574475, title: 'Пункт назначения: Узы крови', release_year: 2025 },
+  ]
+  await page.route('**/api/catalog/item?*', route => route.fulfill({ json: { film: { ...films[5], cast: '' }, related: [] } }))
+  await page.route('**/api/catalog/lookup?*', route => {
+    const ids = new URL(route.request().url()).searchParams.get('ids')?.split(',').map(Number) ?? []
+    return route.fulfill({ json: films.filter(f => ids.includes(f.id)).reverse() })
+  })
+  await page.goto('/film/574475')
+  const rail = page.locator('.film-card-franchise')
+  await expect(rail).toBeVisible()
+  await expect(rail.locator('li')).toHaveCount(6)
+  const labels = await rail.locator('li button > span:not(.film-card-universe-poster)').allTextContents()
+  expect(labels).toEqual(films.map(f => f.title))
+  await expect(rail.locator('li[data-current]')).toContainText('Узы крови')
+})
