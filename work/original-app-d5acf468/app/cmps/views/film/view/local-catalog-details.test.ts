@@ -80,3 +80,24 @@ describe('film details request sharing', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
+
+it('resolves Toy Story installments separately from the cinematic universe', async () => {
+  const films = [
+    { id: 862, title: 'История игрушек', kind: 'cartoon', tmdb_type: 'movie', release_year: 1995 },
+    { id: 863, title: 'История игрушек 2', kind: 'cartoon', tmdb_type: 'movie', release_year: 1999 },
+    { id: 10193, title: 'История игрушек: Большой побег', kind: 'cartoon', tmdb_type: 'movie', release_year: 2010 },
+    { id: 301528, title: 'История игрушек 4', kind: 'cartoon', tmdb_type: 'movie', release_year: 2019 },
+    { id: 1084244, title: 'История игрушек 5', kind: 'cartoon', tmdb_type: 'movie', release_year: 2026 },
+    { id: 718789, title: 'Базз Лайтер', kind: 'cartoon', tmdb_type: 'movie', release_year: 2022 },
+  ]
+  const mock = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/item?')
+    ? { film: { ...films[4], cast: '' }, related: [] }
+    : films.filter(item => item.id !== 1084244).reverse())))
+  vi.stubGlobal('fetch', mock)
+  const result = await loadCatalogDetails(1084244)
+  expect(result.related.map(item => item.id)).toEqual([862, 863, 10193, 301528])
+  expect(result.cinematicUniverse?.items.map(item => item.id)).toContain(718789)
+  expect(result.related.map(item => item.id)).not.toContain(718789)
+  expect(result.related.map(item => item.id)).not.toContain(1084242)
+  expect(mock).toHaveBeenCalledTimes(2)
+})
