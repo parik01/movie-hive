@@ -211,6 +211,23 @@ export function Workspace() {
   const library = useLibrary()
   const accountReady = useAccount(state => state.ready)
   const userId = useAccount(state => state.userId)
+  const [recentSearches, setRecentSearches] = useState<string[]>([])
+  const searchHistoryKey = `movie-hive-recent-searches:${userId ?? 'guest'}`
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(searchHistoryKey) ?? '[]')
+      setRecentSearches(Array.isArray(saved) ? saved.filter((item): item is string => typeof item === 'string').slice(0, 6) : [])
+    } catch { setRecentSearches([]) }
+  }, [searchHistoryKey])
+  const rememberSearch = (value: string) => {
+    const term = value.trim().slice(0, 120)
+    if (term.length < 2) return
+    setRecentSearches(previous => {
+      const next = [term, ...previous.filter(item => item.toLocaleLowerCase('ru') !== term.toLocaleLowerCase('ru'))].slice(0, 6)
+      try { sessionStorage.setItem(searchHistoryKey, JSON.stringify(next)) } catch {}
+      return next
+    })
+  }
   const profileUserId = page === 'profile' && accountReady ? userId : null
   const profile = Boolean(profileUserId)
   const pageNeedsSignIn = (page === 'profile' || page === 'friends') && (!accountReady || !userId)
@@ -652,11 +669,12 @@ export function Workspace() {
                 onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
               <div className='workspace-search-wrap'>
                 <label className='workspace-search'><Search size={16} /><input aria-label='Поиск по названию, актёру или режиссёру'
-                  placeholder='Название, актёр или режиссёр' maxLength={120} value={query} onChange={event => setCatalogFilters({ query: event.target.value })} />
+                  placeholder='Название, актёр или режиссёр' maxLength={120} value={query} onChange={event => setCatalogFilters({ query: event.target.value })}
+                  onKeyDown={event => { if (event.key === 'Enter') rememberSearch(query) }} />
                   {query && <button type='button' onClick={() => setCatalogFilters({ query: '' })} aria-label='Очистить поиск'><X size={14} /></button>}</label>
                 {query.trim().length >= 2 && !!activeCatalog?.items.length && <ul className='workspace-search-suggestions' aria-label='Подсказки по поиску'>
                   {activeCatalog.items.slice(0, 5).map(item => <li key={item.id}><button type='button'
-                    onClick={() => useWorkspace.getState().openFilm(new Film(item))}>{item.title}{item.release_year ? ` · ${item.release_year}` : ''}</button></li>)}
+                    onClick={() => { rememberSearch(query); useWorkspace.getState().openFilm(new Film(item)) }}>{item.title}{item.release_year ? ` · ${item.release_year}` : ''}</button></li>)}
                 </ul>}
               </div>
               <details name='catalog-filter-disclosure' className='workspace-genre-picker' onKeyDown={event => {
@@ -717,6 +735,12 @@ export function Workspace() {
                     }) })} />Показывать 18+</label>
                 </div>
               </details>
+            </div>
+            <div className='workspace-quick-filters' aria-label='Быстрые фильтры'>
+              <button type='button' className='workspace-actor-filter' aria-pressed={sort === 'newest'} onClick={() => setCatalogFilters({ sort: sort === 'newest' ? 'default' : 'newest', seed: '' })}>Новинки</button>
+              <button type='button' className='workspace-actor-filter' aria-pressed={minRating === '8'} onClick={() => setCatalogFilters({ minRating: minRating === '8' ? '' : '8' })}>Рейтинг 8+</button>
+              <button type='button' className='workspace-actor-filter' aria-pressed={!!hideWatched} onClick={() => setCatalogFilters({ hideWatched: !hideWatched })}>Не смотрел</button>
+              {!query && recentSearches.length > 0 && <><span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button></>}
             </div>
             {!!activeCatalog?.correctedQuery && <p className='workspace-results-label'>Результаты по запросу «{activeCatalog.correctedQuery}» <button type='button'
               onClick={() => setCatalogFilters({ query: activeCatalog.correctedQuery })}>Исправить запрос</button></p>}
