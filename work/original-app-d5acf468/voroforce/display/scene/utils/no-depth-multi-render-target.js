@@ -100,4 +100,17 @@ export class NoDepthMultiRenderTarget {
 
     this.gl.renderer.bindFramebuffer({ target: this.target })
   }
+
+  dispose() {
+    if (this.disposed) return
+    this.disposed = true
+    this.gl.renderer.bindFramebuffer({ target: this.target })
+    for (const texture of this.textures) {
+      this.gl.deleteTexture(texture.texture)
+    }
+    this.gl.deleteFramebuffer(this.buffer)
+    this.textures.length = 0
+    this.attachments.length = 0
+  }
+
 }
