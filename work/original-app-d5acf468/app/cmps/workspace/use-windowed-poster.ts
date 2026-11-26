@@ -4,7 +4,7 @@ type Listener = (near: boolean) => void
 type WindowObserver = { observer: IntersectionObserver; listeners: Map<Element, Listener> }
 const observers = new WeakMap<Element, WindowObserver>()
 
-function observePoster(root: Element, target: Element, listener: Listener) {
+export function observePoster(root: Element, target: Element, listener: Listener) {
   let shared = observers.get(root)
   if (!shared) {
     const listeners = new Map<Element, Listener>()
