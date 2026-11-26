@@ -57,3 +57,10 @@ it('reports a failed write without pretending the rating was saved', () => {
   expect(useLibrary.getState().error).toContain('Не удалось сохранить')
   write.mockRestore()
 })
+
+
+it('persists per-title playback preferences independently of rating and progress', () => {
+  useLibrary.getState().updateFilm(155, { playbackPreference: { provider: 'auto', quality: '1080', audio: { label: 'Дубляж', language: 'ru' } } })
+  useLibrary.getState().updateFilm(155, { rating: 4 })
+  expect(readLibrary(localStorage).films['155']).toMatchObject({ rating: 4, playbackPreference: { provider: 'auto', quality: '1080', audio: { label: 'Дубляж', language: 'ru' } } })
+})
