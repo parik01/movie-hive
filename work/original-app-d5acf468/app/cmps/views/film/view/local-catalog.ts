@@ -1,5 +1,6 @@
 import type { FilmData, Film } from '../../../../vf/utils/films'
 import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
+import { createSharedCatalogRequest } from './shared-catalog-request'
 
 export interface CatalogSummary extends FilmData { id: number; title: string }
 export interface CatalogFilm extends CatalogSummary { cast: string; release_date?: string; vote_count?: number }
@@ -26,6 +27,7 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
   if (!response.ok) throw new Error('Catalog unavailable')
   return await response.json() as T
 }
+const sharedPages = createSharedCatalogRequest<string, CatalogPage>()
 export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = []) {
   const params = new URLSearchParams({
     q: filters.query, kind: filters.kind, genre: filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
@@ -36,15 +38,24 @@ export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSig
   if (filters.beforeYear) params.set('beforeYear', filters.beforeYear)
   if (filters.maxRuntime) params.set('maxRuntime', filters.maxRuntime)
   if (filters.seed) params.set('seed', filters.seed)
-  const response = await fetch(`/api/catalog?${params}`, excluded.length ? {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(excluded), signal,
-  } : { signal })
-  if (!response.ok) throw new Error('Catalog unavailable')
-  return await response.json() as CatalogPage
+  const url = `/api/catalog?${params}`
+  const body = excluded.length ? JSON.stringify(excluded) : undefined
+  // Include the full POST body so distinct personal filters never share a response.
+  return sharedPages(JSON.stringify([url, body]), async transportSignal => {
+    const response = await fetch(url, body !== undefined ? {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: transportSignal,
+    } : { signal: transportSignal })
+    if (!response.ok) throw new Error('Catalog unavailable')
+    return await response.json() as CatalogPage
+  }, signal)
 }
 const detailsCache = new Map<number, { value: CatalogDetails; expires: number }>()
-type DetailsRequest = { controller: AbortController; promise: Promise<CatalogDetails>; consumers: number }
-const pendingDetails = new Map<number, DetailsRequest>()
+const sharedDetails = createSharedCatalogRequest<number, CatalogDetails>((id, value) => {
+  if (!value.film) return
+  detailsCache.delete(id)
+  detailsCache.set(id, { value, expires: Date.now() + 120_000 })
+  if (detailsCache.size > 48) detailsCache.delete(detailsCache.keys().next().value!)
+})
 
 export function getCachedCatalogDetails(id: number) {
   const cached = detailsCache.get(id)
@@ -55,52 +66,11 @@ export function getCachedCatalogDetails(id: number) {
   return cached.value
 }
 
-function startDetailsRequest(id: number): DetailsRequest {
-  const controller = new AbortController()
-  const request: DetailsRequest = {
-    controller, consumers: 0,
-    promise: catalogRequest<CatalogDetails>('/item', { id: String(id) }, controller.signal),
-  }
-  pendingDetails.set(id, request)
-  // Only the currently registered request may populate or clear its cache entry.
-  void request.promise.then(value => {
-    if (pendingDetails.get(id) !== request) return
-    pendingDetails.delete(id)
-    if (!value.film) return
-    detailsCache.delete(id)
-    detailsCache.set(id, { value, expires: Date.now() + 120_000 })
-    if (detailsCache.size > 48) detailsCache.delete(detailsCache.keys().next().value!)
-  }, () => {
-    if (pendingDetails.get(id) === request) pendingDetails.delete(id)
-  })
-  return request
-}
-
 export async function loadCatalogDetails(id: number, signal?: AbortSignal): Promise<CatalogDetails> {
   signal?.throwIfAborted()
   const cached = getCachedCatalogDetails(id)
   if (cached) return cached
-
-  const request = pendingDetails.get(id) ?? startDetailsRequest(id)
-  request.consumers++
-  return new Promise<CatalogDetails>((resolve, reject) => {
-    let done = false
-    const release = () => {
-      if (done) return false
-      done = true
-      signal?.removeEventListener('abort', abort)
-      request.consumers--
-      if (request.consumers === 0 && pendingDetails.get(id) === request) {
-        pendingDetails.delete(id)
-        request.controller.abort()
-      }
-      return true
-    }
-    const abort = () => { if (release()) reject(signal!.reason) }
-    signal?.addEventListener('abort', abort, { once: true })
-    if (signal?.aborted) abort()
-    void request.promise.then(value => { if (release()) resolve(value) }, error => { if (release()) reject(error) })
-  })
+  return sharedDetails(id, transportSignal => catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal), signal)
 }
 export function lookupCatalog(ids: string, signal: AbortSignal) {
   return catalogRequest<CatalogSummary[]>('/lookup', { ids }, signal)
