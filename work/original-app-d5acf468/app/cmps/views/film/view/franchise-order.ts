@@ -6,9 +6,30 @@ const knownFilmSeries = [
   { key: 'spider-man-holland', title: 'Человек-паук · Том Холланд', ids: [315635, 429617, 634649, 969681] },
   { key: 'spider-man-raimi', title: 'Человек-паук · Тоби Магуайр', ids: [557, 558, 559] },
   { key: 'spider-man-webb', title: 'Новый Человек-паук · Эндрю Гарфилд', ids: [1930, 102382] },
+  { key: 'scream', title: 'Крик', ids: [4232, 4233, 4234, 41446, 646385, 934433, 1159559] },
+  { key: 'final-destination', title: 'Пункт назначения', ids: [9532, 9358, 9286, 19912, 55779, 574475] },
+  { key: 'conjuring', title: 'Заклятие', ids: [138843, 259693, 423108, 1038392] },
+  { key: 'insidious', title: 'Астрал', ids: [49018, 91586, 280092, 406563, 614479, 1291595] },
+  { key: 'saw', title: 'Пила', ids: [176, 215, 214, 663, 11917, 22804, 41439, 298250, 602734, 951491] },
+  { key: 'it', title: 'Оно', ids: [346364, 474350] },
+  { key: 'smile', title: 'Улыбка', ids: [882598, 1100782] },
+  { key: 'terrifier', title: 'Ужасающий', ids: [420634, 663712, 1034541] },
+  { key: 'halloween-remake', title: 'Хэллоуин · перезапуск', ids: [2082, 24150] },
+  { key: 'halloween-2018', title: 'Хэллоуин · новая трилогия', ids: [424139, 610253, 616820] },
+  { key: 'avatar', title: 'Аватар', ids: [19995, 76600, 83533] },
+  { key: 'mission-impossible', title: 'Миссия невыполнима', ids: [954, 955, 956, 56292, 177677, 353081, 575264, 575265] },
 ] as const
 export function knownFilmSeriesFor(id: number) {
   return knownFilmSeries.find(group => (group.ids as readonly number[]).includes(id))
+}
+let indexedGroups: Promise<Map<number, readonly number[]>> | undefined
+export async function indexedFilmIds(id: number) {
+  const explicit = knownFilmSeriesFor(id)
+  if (explicit) return explicit.ids
+  indexedGroups ??= import('./franchise-index').then(({ indexedCollections }) =>
+    new Map(indexedCollections.flatMap(ids => ids.map(id => [id, ids] as const))))
+    .catch(error => { indexedGroups = undefined; throw error })
+  return (await indexedGroups).get(id)?.filter(part => !knownFilmSeriesFor(part))
 }
 export function orderedFilmParts<T extends CatalogSummary>(items: T[], ids?: readonly number[]): T[] {
   const unique = [...new Map(items.map(item => [item.id, item])).values()]
