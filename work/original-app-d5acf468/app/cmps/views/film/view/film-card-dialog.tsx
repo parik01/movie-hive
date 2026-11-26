@@ -101,9 +101,12 @@ export function FilmCardDialog() {
   const parts = useMemo(() => film && currentDetails && !currentDetails.universe && film.mediaType === 'movie'
     ? orderedFilmParts([{ ...snapshotFilm(film), id: film.tmdbId, title: film.title }, ...currentDetails.related].filter(item => new Film(item).mediaType === 'movie'), knownFilmSeriesFor(film.tmdbId)?.ids)
     : [], [film, currentDetails])
-  const partIndex = parts.findIndex(item => Number(item.id) === filmId)
-  const previousPart = partIndex > 0 ? parts[partIndex - 1] : undefined
-  const nextPart = partIndex >= 0 ? parts[partIndex + 1] : undefined
+  const confirmedOrder = film && !currentDetails?.universe ? knownFilmSeriesFor(film.tmdbId)?.ids : undefined
+  const partSlots = confirmedOrder?.map(id => ({ id, item: parts.find(item => item.id === id) })) ?? parts.map(item => ({ id: item.id, item }))
+  const partIndex = partSlots.findIndex(slot => slot.id === filmId)
+  // Do not silently skip a missing middle installment when the order is confirmed.
+  const previousPart = partIndex > 0 ? partSlots[partIndex - 1]?.item : undefined
+  const nextPart = partIndex >= 0 ? partSlots[partIndex + 1]?.item : undefined
   const goPart = (part: typeof previousPart) => {
     if (!part) return
     useWorkspace.getState().openFilm(new Film(part), true)
@@ -337,14 +340,15 @@ export function FilmCardDialog() {
               <h3 id='film-card-player-title' tabIndex={-1} ref={playerHeadingRef}>Плеер</h3>
               <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined} autoResume={shouldResume} />
             </section>}
-            {!!currentDetails?.related.length && <section className='film-card-universe film-card-franchise' aria-labelledby='film-card-universe-title'>
+            {currentDetails && (!!currentDetails.related.length || partSlots.length > 1) && <section className='film-card-universe film-card-franchise' aria-labelledby='film-card-universe-title'>
               <div className='film-card-franchise-header'>
                 <div><h3 id='film-card-universe-title'>{currentDetails.universe ? 'В этой вселенной' : 'Другие части серии'}</h3>
                   <p>{currentDetails.universe || currentDetails.collectionName || 'Порядок выхода фильмов'}</p></div>
-                <ProgressPill label='Просмотрено частей' count={watchedParts} total={related.length + 1} tone='franchise' />
+                <ProgressPill label='Просмотрено частей' count={watchedParts} total={currentDetails.universe ? related.length + 1 : partSlots.length} tone='franchise' />
               </div>
               <ul>
-                {(currentDetails.universe ? currentDetails.related : parts).map((item, index) => {
+                {(currentDetails.universe ? currentDetails.related.map(item => ({ id: item.id, item })) : partSlots).map(({ id, item }, index) => {
+                  if (!item) return <li key={id} className='film-card-missing-part'><div className='film-card-universe-poster'><span className='film-card-part-number'>{index + 1}</span><span>Нет в каталоге</span></div><span>Часть {index + 1}</span><small>Пока недоступна</small></li>
                   const relatedFilm = new Film(item)
                   const current = item.id === filmId
                   return <li key={item.id} data-current={current || undefined}>
