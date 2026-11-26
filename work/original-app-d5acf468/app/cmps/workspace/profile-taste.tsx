@@ -44,7 +44,7 @@ export function ProfileTaste() {
       const date = new Date(now.getFullYear(), now.getMonth(), i + 1)
       return { day: i + 1, count: days.get(dayKey(date)) ?? 0 }
     })
-    return { watched, recordedSeconds, calendar, calendarMonth: monthLabel.format(now), ratings, genres: rank(genres).slice(0, 3), director: rank(directors)[0], decade: rank(decades)[0], recent, hasDates: months.size > 0 }
+    return { watched, recordedSeconds, calendar, calendarMonth: monthLabel.format(now), calendarOffset: (new Date(now.getFullYear(), now.getMonth(), 1).getDay() + 6) % 7, ratings, genres: rank(genres).slice(0, 3), director: rank(directors)[0], decade: rank(decades)[0], recent, hasDates: months.size > 0 }
   }, [films])
   const ratingPeak = Math.max(1, ...stats.ratings)
   const monthPeak = Math.max(1, ...stats.recent.map(month => month.count))
@@ -71,6 +71,6 @@ export function ProfileTaste() {
           </span><strong>{month.count}</strong>
         </li>)}</ol> : <p>Календарь заполнится, когда появятся отметки с датой просмотра</p>}</section>
     </div>
-    <section><h3>Календарь отметок · {stats.calendarMonth}</h3><div className='profile-watch-calendar'>{stats.calendar.map(day => <span key={day.day} data-active={day.count > 0 || undefined} aria-label={`${day.day}: ${day.count} отметок`} title={`${day.count} отметок`}>{day.day}{day.count > 0 && <small>{day.count}</small>}</span>)}</div></section>
+    <section><h3>Календарь отметок · {stats.calendarMonth}</h3><div className='profile-watch-calendar'>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(label => <small key={label}>{label}</small>)}{Array.from({ length: stats.calendarOffset }, (_, index) => <i key={index} aria-hidden='true' />)}{stats.calendar.map(day => <span key={day.day} data-active={day.count > 0 || undefined} aria-label={`${day.day}: ${day.count} отметок`} title={`${day.count} отметок`}>{day.day}{day.count > 0 && <small>{day.count}</small>}</span>)}</div></section>
   </section>
 }
