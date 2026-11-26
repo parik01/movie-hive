@@ -3,6 +3,8 @@ import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, t
 import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
 import { fetchProviderEpisodes, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
 
+import { knownFilmSeriesFor, orderedFilmParts } from './app/cmps/views/film/view/franchise-order'
+
 const universes = [
   { name: 'Паучьи вселенные', ids: [324857, 569094] },
   { name: 'Волшебный мир Гарри Поттера', ids: [671, 672, 673, 674, 675, 767, 12444, 12445, 259316, 338952, 338953] },
@@ -184,11 +186,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000),
         })
         if (!response.ok) throw new Error('TMDB unavailable')
-        const details = await response.json() as { runtime?: number; episode_run_time?: number[]; videos?: { results?: { site?: string; key?: string; type?: string; official?: boolean }[] } }
+        const details = await response.json() as { runtime?: number; episode_run_time?: number[]; belongs_to_collection?: { id: number }; videos?: { results?: { site?: string; key?: string; type?: string; official?: boolean }[] } }
         const videos = details.videos?.results?.filter(video => video.site === 'YouTube' && video.type === 'Trailer' && /^[\w-]{11}$/.test(video.key ?? '')) ?? []
         const trailer = videos.find(video => video.official) ?? videos[0]
         const runtime = details.runtime || details.episode_run_time?.find(value => value > 0)
-        return { ...(runtime && { runtime }), ...(trailer && { trailer_url: `https://www.youtube.com/watch?v=${trailer.key}` }) }
+        return { ...(runtime && { runtime }), ...(trailer && { trailer_url: `https://www.youtube.com/watch?v=${trailer.key}` }), ...(kind === 'movie' && Number.isSafeInteger(details.belongs_to_collection?.id) && { tmdb_collection_id: details.belongs_to_collection!.id }) }
       }
       return {}
     })().catch(() => { extraDetails.delete(film.id); return {} })
@@ -229,12 +231,33 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     collectionMembers.set(group, members)
   }
   const universeByFilm = new Map(universes.flatMap(universe => universe.ids.map(id => [id, universe] as const)))
+  const movieByTmdb = new Map(catalog.filter(film => film.tmdb_type === 'movie' || film.kind === 'movie').map(film => [Number(film.tmdb_id || film.id), film]))
+  const remoteCollections = new Map<number, { expires: number; request: Promise<CatalogFilm[]> }>()
+  async function fetchCollection(id: number): Promise<CatalogFilm[]> {
+    const cached = remoteCollections.get(id)
+    if (cached && cached.expires > Date.now()) return cached.request
+    const token = process.env.MOVIE_HIVE_TMDB_TOKEN
+    if (!token || !Number.isSafeInteger(id) || id <= 0) return []
+    const request = (async () => {
+      const response = await fetch(`https://api.themoviedb.org/3/collection/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000),
+      })
+      if (!response.ok) throw new Error('Collection unavailable')
+      const data = await response.json() as { parts?: { id: number }[] }
+      return orderedFilmParts((data.parts ?? []).flatMap(part => movieByTmdb.get(part.id) ?? []))
+    })().catch(() => { remoteCollections.delete(id); return [] })
+    if (remoteCollections.size >= 128) remoteCollections.delete(remoteCollections.keys().next().value!)
+    remoteCollections.set(id, { expires: Date.now() + 3_600_000, request })
+    return request
+  }
   function seriesFor(id: number) {
+    const known = knownFilmSeriesFor(id)
+    if (known) return { universe: undefined, collection: undefined, known, members: known.ids.flatMap(key => byId.get(key) ?? []) }
     const universe = universeByFilm.get(id)
     const collection = collectionByFilm[id]
     const members = (universe ? universe.ids.flatMap(key => byId.get(key) ?? []) : collectionMembers.get(collection) ?? [])
       .slice().sort((a, b) => Number(a.release_year) - Number(b.release_year) || a.id - b.id)
-    return { universe, collection, members }
+    return { universe, collection, members, known: undefined }
   }
 
   return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
@@ -353,22 +376,24 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         return response.end(filmPreview(byId.get(id)))
       }
       case '/api/catalog/item': {
-        const { universe, members } = seriesFor(id)
-        const related = members.filter(item => item.id !== id).map(summarize)
+        const { universe, members, known } = seriesFor(id)
         const film = byId.get(id)
-        if (!film) return send({ film: null, related, ...(universe && { universe: universe.name }) })
-        return void loadExtra(film).then(extra => {
-          if (!response.destroyed) send({ film: { ...film, ...extra }, related, ...(universe && { universe: universe.name }) })
+        if (!film) return send({ film: null, related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }) })
+        return void loadExtra(film).then(async extra => {
+          let parts = members
+          if (!known && !universe && parts.length < 2 && Number(extra.tmdb_collection_id) > 0)
+            parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))])
+          if (!response.destroyed) send({ film: { ...film, ...extra }, related: parts.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
       case '/api/catalog/series': {
         const ids = param('ids', 800).split(',').slice(0, CATALOG_PAGE_SIZE).map(Number)
         const groups = new Map<string, CatalogSeries>()
         for (const filmId of ids) {
-          const { universe, collection, members } = seriesFor(filmId)
+          const { universe, collection, members, known } = seriesFor(filmId)
           if (members.length < 2) continue
-          const key = universe ? `universe:${universe.ids[0]}` : `collection:${collection}`
-          groups.set(key, { key, title: universe?.name ?? members[0].title, members: members.map(summarize) })
+          const key = known ? `series:${known.key}` : universe ? `universe:${universe.ids[0]}` : `collection:${collection}`
+          groups.set(key, { key, title: known?.title ?? universe?.name ?? members[0].title, members: members.map(summarize) })
         }
         return send([...groups.values()])
       }
