@@ -276,3 +276,30 @@
 .hive-player-surface:fullscreen .hive-player-controls,.hive-player-surface[data-expanded] .hive-player-controls{padding:45px clamp(12px,3vw,38px) 16px}
 @media(max-width:700px){.hive-player-controls{padding:18px 6px 4px;gap:2px}.hive-player-controls-row button{min-width:32px;height:32px}.hive-player-volume{display:none}.hive-player-setting{max-width:100px}.hive-player-setting select{max-width:100px}.hive-player-time{font-size:10px}.hive-player-surface:not(:fullscreen):not([data-expanded]){overflow:visible}.hive-player-surface:not(:fullscreen):not([data-expanded]) .hive-player-controls{position:relative;inset:auto;background:#121110;padding:6px;opacity:1;pointer-events:auto}}
 @media(prefers-reduced-motion:reduce){.film-card-backdrop img,.hive-player-controls{transition:none}}
+
+/* Film detail: use the image as an actual hero background, not an empty banner. */
+.film-card-page .film-card-scroll{position:relative;isolation:isolate;--film-card-gutter:clamp(20px,4vw,64px);padding-top:clamp(105px,18vh,180px);gap:0 clamp(20px,3vw,44px)}
+.film-card-page .film-card-backdrop{position:absolute;inset:0 0 auto;margin:0;height:clamp(380px,64vh,660px);z-index:-1;pointer-events:none}
+.film-card-page .film-card-backdrop img{object-position:center 30%}
+.film-card-page .film-card-backdrop::after{background:linear-gradient(0deg,var(--film-card-surface),color-mix(in srgb,var(--film-card-surface) 66%,transparent) 30%,color-mix(in srgb,var(--film-card-surface) 35%,transparent) 65%,color-mix(in srgb,var(--film-card-surface) 20%,transparent)),linear-gradient(90deg,color-mix(in srgb,var(--film-card-surface) 88%,transparent),transparent 95%)}
+.film-card-page .film-card-details{padding-top:12px}
+.film-card-page .film-card-heading{padding-bottom:10px}
+.film-card-page .film-card-poster-column{position:relative;top:auto;align-self:start;padding-top:0}
+.film-card-page .film-card-poster{box-shadow:0 16px 45px #0005}
+.film-card-page .film-card-title{max-width:20ch;font-size:clamp(32px,4.4vw,64px)}
+.film-card-page .film-card-description{color:var(--cinema-ink);font-size:15px;max-width:75ch}
+.film-card-page .film-card-details .film-card-jump{min-width:min(100%,240px);min-height:52px;margin-bottom:16px}
+.film-card-page .film-card-actions{display:flex;flex-wrap:wrap;gap:8px}
+.film-card-page .film-card-actions button{min-height:40px;padding:8px 12px;background:color-mix(in srgb,var(--cinema-raised) 82%,transparent)}
+.film-card-page .film-card-actions button[aria-pressed=true]{border-color:var(--cinema-accent);background:color-mix(in srgb,var(--cinema-accent) 12%,var(--cinema-surface))}
+.film-card-franchise{padding:20px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.film-card-franchise-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.film-card-franchise-header p{color:var(--cinema-muted);font-size:12px}
+.film-card-franchise ul{grid-auto-columns:clamp(112px,13vw,166px);padding:3px 3px 10px}
+.film-card-franchise .film-card-universe-poster{position:relative}
+.film-card-part-number,.film-card-part-watched{position:absolute;top:7px;display:grid;place-items:center;min-width:24px;height:24px;border-radius:6px;background:#171512e8;color:#f3e0b9;font-size:12px;font-weight:700}
+.film-card-part-number{left:7px}.film-card-part-watched{right:7px;color:#9bceaa}
+.film-card-franchise li[data-current] .film-card-universe-poster{outline:2px solid var(--cinema-accent);outline-offset:2px}
+.film-card-franchise li[data-current] button{cursor:default}
+.film-card-franchise li[data-current] small{color:var(--cinema-accent)}
+@media(max-width:600px){.film-card-page .film-card-scroll{--film-card-gutter:14px;padding-top:85px;gap:0 14px}.film-card-page .film-card-backdrop{height:380px}.film-card-page .film-card-heading{padding-top:8px}.film-card-page .film-card-title{font-size:clamp(24px,6.2vw,36px)}.film-card-page .film-card-body{margin-top:18px}.film-card-page .film-card-description{font-size:14px}.film-card-franchise{padding:12px}}
