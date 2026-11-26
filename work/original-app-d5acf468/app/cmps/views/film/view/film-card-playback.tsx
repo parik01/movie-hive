@@ -62,6 +62,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const [playbackTarget, setPlaybackTarget] = useState<EpisodeProgress>()
   const [sessionId, setSessionId] = useState(0)
   const lastSaved = useRef(0)
+  const startupStarted = useRef(0)
+  const initializedVideo = useRef<HTMLVideoElement | null>(null)
   const source = sources[quality]
   const positionKey = (target?: EpisodeProgress) => target ? episodeKey(target.season, target.episode) : 'movie'
 
@@ -95,6 +97,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     const key = positionKey(target)
     const existing = useLibrary.getState().films[film.tmdbId]?.playback?.[key]
     if (!completed && existing?.completed && video.currentTime >= video.duration - 1) return
+    if (!completed && existing && !existing.completed && existing.time === Math.floor(video.currentTime)
+      && existing.duration === Math.round(video.duration)) { lastSaved.current = Date.now(); return }
     const index = completed && target ? episodes?.findIndex(item => item.season === target.season && item.episode === target.episode) ?? -1 : -1
     const next = index >= 0 ? episodes?.slice(index + 1).find(item => !isEpisodeComplete(entry, item)) : undefined
     useLibrary.getState().recordPlayback(film.tmdbId, key, {
@@ -120,7 +124,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     let retryTimer: number | undefined
     let probeTimer: number | undefined
     const recover = createRecoveryBudget()
-    const metrics = createPlaybackDiagnostics()
+    const metrics = createPlaybackDiagnostics(startupStarted.current || performance.now())
     const onPlaying = () => metrics.playing()
     const onWaiting = () => { if (!video.paused && !video.seeking) metrics.waiting() }
     const onPause = () => metrics.paused()
@@ -210,7 +214,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
             retryTimer = window.setTimeout(() => {
               retryTimer = undefined
               if (controller.signal.aborted) return
-              try { hls.startLoad(video.currentTime || -1) } catch { terminal() }
+              try { hls.startLoad(video!.currentTime || -1) } catch { terminal() }
             }, 1000)
           } else if (data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && recover('media')) {
             metrics.recovery()
@@ -247,6 +251,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined) {
     setUpNext(undefined)
     request.current?.abort()
+    if (player.current) savePosition(player.current, playbackTarget)
+    startupStarted.current = performance.now()
     const currentSettings = getPersistentSettings()
     setSettings(currentSettings)
     const controller = new AbortController()
@@ -269,10 +275,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         return
       }
       const sources = data.sources
-      setPlaybackTarget(target)
-      setSessionId(id => id + 1)
       const library = useLibrary.getState()
       if (library.ownerId !== libraryOwner) return
+      setPlaybackTarget(target)
+      setSessionId(id => id + 1)
       const savedEntry = library.films[film.tmdbId]
       if (savedEntry?.resumeHidden) library.updateFilm(film.tmdbId, { resumeHidden: false })
       resume.current = { time: savedEntry?.playback?.[positionKey(target)]?.time ?? 0, play: true }
@@ -299,7 +305,9 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     if (index === quality) return
     const video = player.current
     resume.current = { time: video && video.readyState > 0 ? video.currentTime : resume.current.time, play }
+    startupStarted.current = performance.now()
     setError('')
+    setSessionId(id => id + 1)
     setQuality(index)
   }
 
@@ -355,6 +363,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         if (event.currentTarget !== player.current) return
         setAudioReady(true)
         const video = event.currentTarget
+        if (initializedVideo.current === video) return
+        initializedVideo.current = video
         const { time, play } = resume.current
         if (time > 0 && time < video.duration) video.currentTime = time
         if (play) void video.play().catch(() => {})
@@ -382,7 +392,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       <Select value={String(hlsLevel)} onValueChange={value => {
         const level = Number(value)
         setHlsLevel(level)
-        if (hlsRef.current) hlsRef.current.currentLevel = level
+        if (hlsRef.current) hlsRef.current.nextLevel = level
       }}>
         <SelectTrigger aria-label='Качество видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
         <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>
@@ -408,7 +418,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         </SelectContent>
       </Select> : <span>{audioOptions[0]?.label ?? (audioReady || error ? 'Озвучка не указана' : 'Загружаем…')}</span>}
     </div>}
-    {error && <p role='status' className='film-card-hint'>{error}</p>}
+    {error && <p role='status' className='film-card-hint'>{error} {source && <button type='button' className='film-card-similar' onClick={() => { void start(provider, playbackTarget) }}>Повторить</button>}</p>}
     {!!episodes?.length && <EpisodeGrid episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
       entry={entry} fallback={posterUrl(film)} disabled={false} onSelect={target => { void start(provider, target) }} />}
   </section>
