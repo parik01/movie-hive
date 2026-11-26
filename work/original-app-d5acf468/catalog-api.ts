@@ -12,8 +12,8 @@ const universes = [
 ]
 
 function summarize(film: CatalogFilm): CatalogSummary {
-  const { id, title, kind, release_year, poster_path, poster_url, vote_average, tmdb_type, tmdb_id, genres } = film
-  return { id, title, kind, release_year, poster_path, poster_url, vote_average, tmdb_type, tmdb_id, genres }
+  const { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, tmdb_type, tmdb_id, genres } = film
+  return { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, tmdb_type, tmdb_id, genres }
 }
 
 const matchTitle = (title: string) => title.normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -255,8 +255,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     if (known) return { universe: undefined, collection: undefined, known, members: known.ids.flatMap(key => byId.get(key) ?? []) }
     const universe = universeByFilm.get(id)
     const collection = collectionByFilm[id]
-    const members = (universe ? universe.ids.flatMap(key => byId.get(key) ?? []) : collectionMembers.get(collection) ?? [])
-      .slice().sort((a, b) => Number(a.release_year) - Number(b.release_year) || a.id - b.id)
+    const members = (universe ? universe.ids.flatMap(key => byId.get(key) ?? []) : (collectionMembers.get(collection) ?? []).filter(item => !knownFilmSeriesFor(item.id)))
+      .slice().sort((a, b) => Number(a.release_year) - Number(b.release_year) || String(a.release_date || '').localeCompare(String(b.release_date || '')) || a.id - b.id)
     return { universe, collection, members, known: undefined }
   }
 
@@ -381,8 +381,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }) })
         return void loadExtra(film).then(async extra => {
           let parts = members
-          if (!known && !universe && parts.length < 2 && Number(extra.tmdb_collection_id) > 0)
-            parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))])
+          if (!known && !universe && Number(extra.tmdb_collection_id) > 0)
+            parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))].filter(item => !knownFilmSeriesFor(item.id)))
           if (!response.destroyed) send({ film: { ...film, ...extra }, related: parts.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
