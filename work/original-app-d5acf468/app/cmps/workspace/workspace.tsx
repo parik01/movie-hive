@@ -12,7 +12,7 @@ import { reduceMotionEnabled } from '@/utils/settings'
 import { achievementTickets, readyAchievementTickets } from '@/store/achievement-tickets'
 import { SlidingSelection } from './sliding-selection'
 import { WorkspaceSettings } from './workspace-settings'
-import { useWindowedPoster } from './use-windowed-poster'
+import { WindowedCatalog } from './windowed-catalog'
 import './workspace.css'
 
 const DrapeBackground = lazy(() => import('./drape-background'))
@@ -74,7 +74,7 @@ const diaryFilters: { id: LibraryFilter; label: string }[] = [
 const isDiaryFilter = (filter: LibraryFilter) => diaryFilters.some(item => item.id === filter)
 const pluralWorks = (count: number) => ({ one: 'произведение', few: 'произведения', many: 'произведений', other: 'произведения', zero: 'произведений', two: 'произведения' })[new Intl.PluralRules('ru').select(count)]
 
-const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, onRemove, windowPoster = false }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void; windowPoster?: boolean }) {
+const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
   const openFilm = useWorkspace(state => state.openFilm)
   const entry = useLibrary(state => state.films[data.id])
   const isCatalog = catalogIndex !== undefined
@@ -82,7 +82,6 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
   const [useOriginalPoster, setUseOriginalPoster] = useState(false)
   const film = useMemo(() => new Film(data), [data])
   const poster = posterUrl(film)
-  const { ref: posterRef, showImage } = useWindowedPoster(windowPoster)
   const eagerPoster = isCatalog && catalogIndex < 6
   const tmdbPoster = isCatalog && !useOriginalPoster ? poster.match(/^(https:\/\/(?:image|media)\.tmdb\.org\/t\/p\/)w300_and_h450_bestv2(\/[^/?#]+)$/) : null
   const posterSources = tmdbPoster ? `${tmdbPoster[1]}w185${tmdbPoster[2]} 185w, ${tmdbPoster[1]}w342${tmdbPoster[2]} 342w` : undefined
@@ -109,8 +108,8 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
     <button onClick={openTile} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
       onPointerEnter={event => { if (event.pointerType === 'mouse') prefetchDetails() }} onPointerLeave={clearPrefetch}
       onFocus={prefetchDetails} onBlur={clearPrefetch}>
-      <div className='workspace-tile-poster' ref={posterRef}>
-        {!broken && poster ? showImage && <img loading={eagerPoster ? 'eager' : 'lazy'}
+      <div className='workspace-tile-poster'>
+        {!broken && poster ? <img loading={eagerPoster ? 'eager' : 'lazy'}
           fetchPriority={catalogIndex === 0 ? 'high' : undefined} decoding='async' src={poster}
           srcSet={posterSources} sizes={posterSources ? posterSizes : undefined} width={300} height={450}
           alt='' onError={() => posterSources ? setUseOriginalPoster(true) : setBroken(true)} /> : <FilmIcon size={28} />}
@@ -742,11 +741,13 @@ export function Workspace() {
           {failed && <div className='workspace-empty'><p>Не удалось загрузить подборку.</p><button onClick={() => setRetry(value => value + 1)}>Попробовать ещё раз</button></div>}
           {!results.length && !failed && !busy && <div className='workspace-empty'><FilmIcon size={28} /><h2>{profile ? 'Здесь начинается ваша история' : 'Ничего не нашлось'}</h2><p>{profile ? 'Сохраняйте фильмы, сериалы и аниме из их карточек — они появятся здесь.' : 'Попробуйте другое название или измените фильтры.'}</p>{profile && <button onClick={() => navigate('catalog')}>Выбрать в каталоге</button>}</div>}
           {!failed && <>
-            {results.length > 0 && <div className='workspace-film-grid'>
-              {results.map((item, index) => <PosterTile key={item.id} data={item}
-                catalogIndex={profile ? undefined : index} showReview={profile && libraryFilter === 'reviews'}
-                windowPoster={showCatalog && compactCatalog && results.length > CATALOG_PAGE_SIZE * 2} />)}
-            </div>}
+            {results.length > 0 && (showCatalog && compactCatalog && results.length > CATALOG_PAGE_SIZE * 2
+              ? <WindowedCatalog key={filterKey} items={results} pinnedId={filmPageId ?? previousFilmPage.current}
+                  renderTile={(item, index) => <PosterTile key={item.id} data={item} catalogIndex={index} />} />
+              : <div className='workspace-film-grid'>
+                  {results.map((item, index) => <PosterTile key={item.id} data={item}
+                    catalogIndex={profile ? undefined : index} showReview={profile && libraryFilter === 'reviews'} />)}
+                </div>)}
             {showCatalog && compactCatalog ? <div className='workspace-catalog-mobile-pages'>
               {currentPage * CATALOG_PAGE_SIZE < total && <button type='button' disabled={busy} onClick={appendPage}>
                 {busy ? 'Загружаем…' : `Показать ещё ${Math.min(CATALOG_PAGE_SIZE, total - currentPage * CATALOG_PAGE_SIZE)}`}
