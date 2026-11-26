@@ -1,3 +1,4 @@
+import { cinemaUniverseFor } from './cinema-universes'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
 import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
@@ -20,7 +21,7 @@ export interface CatalogPage {
   decades?: number[]
   correctedQuery?: string
 }
-export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string }
+export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; cinematicUniverse?: { title: string; items: CatalogSummary[] } }
 export interface CatalogSeries { key: string; title: string; members: CatalogSummary[] }
 
 async function catalogRequest<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
@@ -73,26 +74,27 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
   if (cached) return cached
   return sharedDetails(id, async transportSignal => {
     const details = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal)
+    if (!details.film) return details
     const group = knownFilmSeriesFor(id)
-    if (!details.film || details.film.tmdb_type === 'tv' || details.universe && !group) return details
-    // The general collection index applies to all catalog genres. Only explicit
-    // continuity corrections may replace an existing confirmed server collection.
-    const ids = group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
+    const world = cinemaUniverseFor(id)
+    const ids = details.film.tmdb_type === 'tv' ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
     transportSignal.throwIfAborted()
-    if (!ids || ids.length < 2) return details
-    const confirmed = details.related.filter(item => item.id !== id && (!group || (ids as readonly number[]).includes(item.id)))
-    const order = (items: CatalogSummary[]) => orderedFilmParts(items, group?.ids)
-    const missing = ids.filter(part => part !== id && !confirmed.some(item => item.id === part))
-    const result = { ...details, ...(group && { universe: undefined, collectionName: group.title }), related: order(confirmed) }
-    if (!missing.length) return result
+    const candidates = new Map(details.related.map(item => [item.id, item]))
+    const wanted = [...new Set([...(ids ?? []), ...(world?.ids ?? [])])].filter(part => part !== id && !candidates.has(part))
     try {
-      const pages = await Promise.all(Array.from({ length: Math.ceil(missing.length / CATALOG_PAGE_SIZE) }, (_, index) =>
-        lookupCatalog(missing.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]))))
-      return { ...result, related: order([...confirmed, ...pages.flat().filter(item => item.id !== id && (ids as readonly number[]).includes(item.id))]) }
-    } catch {
-      transportSignal.throwIfAborted()
-      return result
-    }
+      const pages = await Promise.all(Array.from({ length: Math.ceil(wanted.length / CATALOG_PAGE_SIZE) }, (_, index) =>
+        lookupCatalog(wanted.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]))))
+      for (const item of pages.flat()) if (wanted.includes(item.id)) candidates.set(item.id, item)
+    } catch { transportSignal.throwIfAborted() }
+    const legacyUniverse = details.universe
+    const related = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (group || legacyUniverse
+      ? !!ids?.includes(item.id)
+      : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
+    const universeItems = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (
+      !!world && (world.ids as readonly number[]).includes(item.id) || !!legacyUniverse && details.related.some(old => old.id === item.id))))
+    return { ...details, related, universe: undefined, ...(group && { collectionName: group.title }),
+      ...((world || legacyUniverse) && { cinematicUniverse: { title: world?.title ?? legacyUniverse!, items: universeItems } }) }
+
   }, signal)
 }
 export function lookupCatalog(ids: string, signal: AbortSignal) {
