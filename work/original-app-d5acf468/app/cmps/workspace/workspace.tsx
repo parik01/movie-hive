@@ -31,6 +31,7 @@ const Achievements = lazy(() => import('./profile-milestones').then(module => ({
 const ViewingProgress = lazy(() => import('./profile-milestones').then(module => ({ default: module.ViewingProgress })))
 const TicketArt = lazy(() => import('./first-session-ticket').then(module => ({ default: module.TicketArt })))
 const PersonalCollection = lazy(() => import('./personal-collection').then(module => ({ default: module.PersonalCollection })))
+const PersonalRecommendations = lazy(() => import('./personal-recommendations').then(module => ({ default: module.PersonalRecommendations })))
 const ProfileTaste = lazy(() => import('./profile-taste').then(module => ({ default: module.ProfileTaste })))
 const LibraryTransfer = lazy(() => import('./library-transfer').then(module => ({ default: module.LibraryTransfer })))
 
@@ -224,7 +225,7 @@ export function Workspace() {
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [profilePage, setProfilePage] = useState(1)
-  const [profileSection, setProfileSection] = useState<'library' | 'achievements' | 'progress' | 'taste'>('library')
+  const [profileSection, setProfileSection] = useState<'library' | 'achievements' | 'progress' | 'taste' | 'recommendations'>('library')
   const [profileQuery, setProfileQuery] = useState('')
   const [profileKind, setProfileKind] = useState('all')
   const [profileSort, setProfileSort] = useState('auto')
@@ -527,7 +528,7 @@ export function Workspace() {
     setLibraryFilter(filter)
     setCollectionId(collection)
   }
-  const openProfileSection = (section: 'achievements' | 'progress' | 'taste') => {
+  const openProfileSection = (section: 'achievements' | 'progress' | 'taste' | 'recommendations') => {
     if (profileSection === section) return
     contentRef.current?.scrollTo({ top: 0 })
     setProfileSection(section)
@@ -601,6 +602,7 @@ export function Workspace() {
               </button>
               <button className='workspace-profile-extra' aria-pressed={profileSection === 'progress'} onClick={() => openProfileSection('progress')}>Прогресс</button>
               <button className='workspace-profile-extra' aria-pressed={profileSection === 'taste'} onClick={() => openProfileSection('taste')}>Статистика</button>
+              <button className='workspace-profile-extra' aria-pressed={profileSection === 'recommendations'} onClick={() => openProfileSection('recommendations')}>Для вас</button>
             </SlidingSelection>
             {showingDiary && libraryFilter === 'diary' && !!continueFilms.length && <section className='profile-continue' aria-labelledby='profile-continue-title'>
               <h2 id='profile-continue-title'>Продолжить просмотр</h2>
@@ -824,7 +826,7 @@ export function Workspace() {
             </div>
           </section>}
           {!showingCollections && (profile && profileSection === 'achievements' ? <Achievements /> : profile && profileSection === 'progress' ? <ViewingProgress /> :
-            profile && profileSection === 'taste' ? <ProfileTaste /> : <>
+            profile && profileSection === 'taste' ? <ProfileTaste /> : profile && profileSection === 'recommendations' ? <Suspense fallback={<SectionLoading />}><PersonalRecommendations /></Suspense> : <>
           <div className='workspace-results-label' role='status'>{busy ? catalog ? 'Обновляем…' : 'Загрузка…' : !failed && `${total.toLocaleString('ru')} ${profile ? 'в библиотеке' : pluralWorks(total)}`}</div>
           {busy && !results.length && !profile && <div className='workspace-film-grid' aria-hidden='true'>
             {Array.from({ length: 16 }, (_, index) => <div key={index} className='workspace-poster-skeleton'><span /><i /></div>)}
