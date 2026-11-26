@@ -20,6 +20,49 @@ export function Achievements() {
   return <section className='profile-milestones' aria-labelledby='profile-achievements-title'>
     <h2 id='profile-achievements-title'>Достижения</h2>
     <AchievementAlbum key={owner ?? 'guest'} progress={progress} leaders={leaders} />
+    <FranchiseAchievements key={owner ?? 'guest'} />
+  </section>
+}
+
+function FranchiseAchievements() {
+  const films = useLibrary(state => state.films)
+  const owner = useLibrary(state => state.ownerId)
+  const idsKey = Object.entries(films).filter(([, entry]) => entry.watched || entry.playback?.movie?.completed).map(([id]) => id).sort().join(',')
+  const [groups, setGroups] = useState<CatalogSeries[]>([])
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  useEffect(() => {
+    const controller = new AbortController()
+    const ids = idsKey ? idsKey.split(',').map(Number) : []
+    const batches = Array.from({ length: Math.ceil(ids.length / CATALOG_PAGE_SIZE) }, (_, index) => ids.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE))
+    setStatus('loading')
+    Promise.all(batches.map(batch => loadCatalogSeries(batch, controller.signal))).then(values => {
+      if (controller.signal.aborted || useLibrary.getState().ownerId !== owner) return
+      setGroups([...new Map(values.flat().filter(group => !group.key.startsWith('universe:')).map(group => [group.key, group])).values()])
+      setStatus('ready')
+    }).catch(() => { if (!controller.signal.aborted) setStatus('error') })
+    return () => controller.abort()
+  }, [idsKey, owner])
+  const earned = new Map(Object.values(films).flatMap(entry => Object.entries(entry.franchiseAwards ?? {})))
+  const rows = groups.flatMap(group => {
+    const ids = [...new Set(group.expectedIds ?? group.members.map(item => item.id))]
+    if (ids.length < 2) return []
+    const key = 'franchise:' + Math.min(...ids)
+    const count = ids.filter(id => films[id]?.watched || films[id]?.playback?.movie?.completed).length
+    return [{ key, ids, count, title: group.title }]
+  })
+  useEffect(() => {
+    if (useLibrary.getState().ownerId !== owner) return
+    for (const row of rows) if (row.count === row.ids.length && !earned.has(row.key)) useLibrary.getState().claimFranchise(row.key, row.title, row.ids)
+  }, [rows, earned, owner])
+  const visible = new Map(rows.map(row => [row.key, { title: row.title, count: row.count, total: row.ids.length, earned: earned.has(row.key) }]))
+  for (const [key, award] of earned) visible.set(key, { title: award.title, count: award.total, total: award.total, earned: true })
+  return <section className='profile-franchise-achievements' aria-label='Достижения франшиз'>
+    <h3>Достижения франшиз</h3>
+    <p>Посмотри или отметь просмотренными все части серии, чтобы получить её достижение.</p>
+    {status === 'loading' && <p role='status'>Загружаем серии…</p>}
+    {status === 'error' && <p role='status'>Не удалось обновить прогресс франшиз.</p>}
+    {!!visible.size && <ul>{[...visible].map(([key, item]) => <li key={key} data-earned={item.earned || undefined}><strong>{item.title}</strong><span>{item.earned ? 'Получено' : item.count + ' / ' + item.total + ' частей'}</span></li>)}</ul>}
+    {status === 'ready' && !visible.size && <p>Начатые кинофраншизы появятся здесь после просмотра или отметки первой части.</p>}
   </section>
 }
 
