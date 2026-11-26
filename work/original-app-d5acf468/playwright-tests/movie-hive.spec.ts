@@ -52,3 +52,22 @@ test('mobile catalog remains usable', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)
   expect(overflow).toBe(false)
 })
+
+
+test('guest watchlist survives a reload', async ({ page }) => {
+  const flag = page.getByRole('button', { name: 'Хочу посмотреть', exact: true })
+  await expect(flag).toHaveAttribute('aria-pressed', 'false')
+  await flag.click()
+  await expect(flag).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Хочу посмотреть', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('navigates to Together and back without losing catalog state', async ({ page }) => {
+  await page.getByRole('button', { name: 'Сериалы', exact: true }).click()
+  await expect(page.getByRole('heading', { name: fixtures.tv.title })).toBeVisible()
+  await page.getByRole('link', { name: 'Вместе', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Вместе', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Каталог', exact: true }).click()
+  await expect(page.getByRole('heading', { name: fixtures.tv.title })).toBeVisible()
+})
