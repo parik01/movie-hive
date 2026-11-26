@@ -82,3 +82,20 @@
 @keyframes choice-reel-reveal{from{opacity:0;transform:scale(.5) rotate(-195deg)}to{opacity:1;transform:scale(1) rotate(0)}}
 @keyframes choice-winner-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.choice-dice-result svg,.choice-reel-result,.choice-winner{animation:none}}
+
+/* Bring the room, selection and winning film into the shared cinema system. */
+.choice-game{max-width:1100px;margin-inline:auto;gap:18px}
+.choice-game h1{font:600 clamp(32px,5vw,52px)/1.08 var(--cinema-heading)}
+.choice-game h2{font:600 23px/1.2 var(--cinema-heading)}
+.choice-lobby{width:100%;padding:clamp(16px,3vw,28px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.choice-game :is(input,.choice-options button,.choice-search button,.choice-lobby form button,.workspace-muted-action){border-color:var(--cinema-line);background:var(--cinema-raised);border-radius:var(--cinema-radius)}
+.choice-game .choice-options button[aria-pressed=true]{background:var(--cinema-accent);color:var(--cinema-accent-ink);border-color:var(--cinema-accent)}
+.choice-room-code{padding:12px 16px;border:1px dashed var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-surface);color:var(--cinema-muted)}
+.choice-room-code strong{color:var(--cinema-accent)}
+.choice-game .choice-candidates>button{background:var(--cinema-surface);border-color:var(--cinema-line);border-radius:var(--cinema-radius-panel);transition:border-color .2s,transform .2s}
+@media(hover:hover){.choice-game .choice-candidates>button:not(:disabled):hover{transform:translateY(-3px);border-color:var(--cinema-accent)}}
+.choice-game .choice-winner{width:min(100%,500px);max-width:none;padding:18px;grid-template-columns:minmax(82px,150px) minmax(0,1fr);gap:14px;align-items:center;box-shadow:0 16px 40px #0002}
+.choice-game .choice-winner>.choice-poster{grid-row:1 / span 3;max-width:none}
+.choice-game .choice-winner>strong{font:600 clamp(19px,3vw,28px)/1.15 var(--cinema-heading)}
+@media(max-width:480px){.choice-game .choice-winner{padding:10px;gap:9px;grid-template-columns:90px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.choice-game .choice-candidates>button{transition:none}}
