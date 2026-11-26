@@ -287,7 +287,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
       } finally {
         inFlight = false
         if (!controller.signal.aborted && !document.hidden && navigator.onLine)
-          timer = setTimeout(poll, failures ? Math.min(15_000, 1100 * 2 ** Math.min(failures, 4)) : room?.phase === 'done' ? 5000 : 1100)
+          timer = setTimeout(poll, failures ? Math.min(15_000, 1100 * 2 ** Math.min(failures, 4)) : room?.phase === 'done' ? 5000 : room?.phase === 'setup' && room.submitted ? 2500 : 1100)
       }
     }
     const wake = () => { clearTimeout(timer); void poll() }
@@ -301,7 +301,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
       window.removeEventListener('online', wake)
       window.removeEventListener('offline', wake)
     }
-  }, [code, busy, player, room?.local, room?.phase])
+  }, [code, busy, player, room?.local, room?.phase, room?.submitted])
 
   const send: Send = async (action, values = {}) => {
     if (pending.current) return
