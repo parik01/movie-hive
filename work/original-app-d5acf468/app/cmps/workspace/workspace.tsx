@@ -101,8 +101,6 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
   const film = useMemo(() => new Film(data), [data])
   const poster = posterUrl(film)
   const eagerPoster = isCatalog && catalogIndex < 6
-  const continuing = !entry?.watched && !!resumablePlayback(entry)
-  const status = entry?.watched ? 'watched' : continuing ? 'progress' : entry?.watchlist ? 'watchlist' : undefined
   const { srcSet: posterSources, sizes: posterSizes } = catalogPosterAttributes(poster, eagerPoster, isCatalog && !useOriginalPoster)
   const prefetch = useRef<number>(undefined)
   const clearPrefetch = () => window.clearTimeout(prefetch.current)
@@ -138,7 +136,7 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
         </span>}
       </div>
       <h3>{film.title}</h3>
-      <p className='workspace-tile-meta'><time>{film.year || '—'}</time>{isCatalog && status ? <span className='workspace-watch-status' data-status={status}>{status === 'watched' ? <CheckCheck size={12} /> : status === 'progress' ? <Play size={11} /> : <Bookmark size={11} />}{status === 'watched' ? 'Просмотрено' : status === 'progress' ? 'В процессе' : 'Хочу посмотреть'}</span> : <><span>·</span> {kindNames[film.kind]}</>}{!isCatalog && Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
+      <p className='workspace-tile-meta'><time>{film.year || '—'}</time><span>·</span> {kindNames[film.kind]}{!isCatalog && Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
     </button>
     {isCatalog && <div className='workspace-tile-actions' role='group' aria-label={`Отметки: ${film.title}`}>
       {([{ key: 'watchlist', label: 'Хочу посмотреть', Icon: Bookmark }, { key: 'watched', label: 'Просмотрено', Icon: CheckCheck }] as const)
