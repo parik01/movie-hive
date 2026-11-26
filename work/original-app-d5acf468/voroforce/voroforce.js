@@ -171,6 +171,7 @@ export class Voroforce extends CustomEventTarget {
   }
 
   start() {
+    if (this.disposed || this.contextLost) return this
     this.simulationWarmedUp = false
     this.displayWarmedUp = false
     this.ticker.start()
@@ -183,13 +184,19 @@ export class Voroforce extends CustomEventTarget {
     this.dimensions.addEventListener('resize', this.resize)
     this.ticker.addEventListener('tick', this.update)
 
+    this.onContextLost = event => {
+      event.preventDefault()
+      this.contextLost = true
+      this.ticker.stop()
+    }
+    this.canvas.addEventListener('webglcontextlost', this.onContextLost)
     this.visible = !document.hidden
     if (this.config.handleVisibilityChange?.enabled) {
       const onVisible = () => {
         if (this.disposed) return
         this.visible = true
         clearTimeout(this.tickerFreezeTimeout)
-        this.ticker.start()
+        if (!this.contextLost) this.ticker.start()
         this.dispatchEvent(new VisibilityChangeEvent(true))
       }
       const onHidden = () => {
@@ -218,7 +225,7 @@ export class Voroforce extends CustomEventTarget {
       const diff = now - last
       last = now
 
-      if (this.disposed || this.ticker.frozen || this.ticker.killed) return
+      if (this.disposed || this.contextLost || this.ticker.frozen || this.ticker.killed) return
       if (this.config.handleVisibilityChange?.enabled && !this.visible) return
 
       if (diff > 2000) {
@@ -260,6 +267,7 @@ export class Voroforce extends CustomEventTarget {
     this.handleLattice()
     const dimensions = this.store.get('dimensions').get()
     this.simulation.resize(dimensions, () => {
+      if (this.disposed || this.contextLost) return
       this.simulationWarmedUp = false
       this.pendingResize = false
       this.display.resize(dimensions)
@@ -275,6 +283,7 @@ export class Voroforce extends CustomEventTarget {
   }
 
   update() {
+    if (this.disposed || this.contextLost) return
     this.updateControls()
     this.updateSimulation()
     if (this.parallelDisplay) this.updateDisplay()
@@ -285,6 +294,7 @@ export class Voroforce extends CustomEventTarget {
   }
 
   onSimulationUpdated() {
+    if (this.disposed || this.contextLost) return
     this.simulationWarmedUp = true
 
     if (!this.parallelDisplay) this.updateDisplay()
@@ -296,6 +306,14 @@ export class Voroforce extends CustomEventTarget {
     }
 
     if (this.tickerMode === 'manual') this.ticker.next()
+  }
+
+  setRenderPixelRatio(ratio) {
+    if (this.disposed || this.contextLost || this.pendingResize || !this.displayWarmedUp) return false
+    if (!Number.isFinite(ratio) || ratio <= 0) return false
+    this.display.renderer.config.pixelRatio = ratio
+    this.display.resize(this.dimensions.get())
+    return true
   }
 
   updateDisplay() {
@@ -378,6 +396,7 @@ export class Voroforce extends CustomEventTarget {
     clearInterval(this.driftTimer)
     clearTimeout(this.tickerFreezeTimeout)
     this.removeVisibilityHandlers?.()
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.ticker.kill()
     this.removeEventListeners()
     this.disposeDevTools()
