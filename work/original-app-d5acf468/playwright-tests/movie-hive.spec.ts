@@ -90,7 +90,8 @@ test('reveals decoded posters and preserves their layout', async ({ page }) => {
   expect(bounds).not.toBeNull()
   expect(Math.abs(bounds!.width / bounds!.height - 2 / 3)).toBeLessThan(.03)
   await page.getByRole('button', { name: 'Хочу посмотреть', exact: true }).click()
-  await expect(page.locator('.workspace-watch-status')).toHaveText('Хочу посмотреть')
+  await expect(page.locator('.workspace-watch-status')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Хочу посмотреть', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('uses real collection parts before similar films and expands the video surface', async ({ page }) => {
