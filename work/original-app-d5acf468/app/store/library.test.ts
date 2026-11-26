@@ -64,3 +64,20 @@ it('persists per-title playback preferences independently of rating and progress
   useLibrary.getState().updateFilm(155, { rating: 4 })
   expect(readLibrary(localStorage).films['155']).toMatchObject({ rating: 4, playbackPreference: { provider: 'auto', quality: '1080', audio: { label: 'Дубляж', language: 'ru' } } })
 })
+
+it('does not turn a manual watched flag into real calendar activity', () => {
+  useLibrary.getState().updateFilm(155, { watched: true, rating: 5 })
+  expect(readLibrary(localStorage).films['155'].watchDays).toBeUndefined()
+  useLibrary.getState().recordWatchDay(155, 'movie', '2026-11-27', { id: 155, title: 'Film' })
+  expect(readLibrary(localStorage).films['155'].watchDays).toEqual({ '2026-11-27': { movie: true } })
+})
+it('unlocks a franchise achievement only when every confirmed part is watched', () => {
+  useLibrary.getState().updateFilm(19995, { watched: true })
+  useLibrary.getState().updateFilm(83533, { watched: true })
+  expect(useLibrary.getState().claimFranchise('franchise:19995', 'Аватар', [19995, 76600, 83533])).toBe(false)
+  useLibrary.getState().updateFilm(76600, { watched: true })
+  expect(useLibrary.getState().claimFranchise('franchise:19995', 'Аватар', [19995, 76600, 83533])).toBe(true)
+  expect(readLibrary(localStorage).films['19995'].franchiseAwards?.['franchise:19995']).toMatchObject({ title: 'Аватар', total: 3 })
+  useLibrary.getState().updateFilm(76600, { watched: false })
+  expect(readLibrary(localStorage).films['19995'].franchiseAwards?.['franchise:19995']).toBeDefined()
+})
