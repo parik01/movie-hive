@@ -153,3 +153,17 @@ test('recovers missing horror franchise from older server and displays release o
   expect(labels).toEqual(films.map(f => f.title))
   await expect(rail.locator('li[data-current]')).toContainText('Узы крови')
 })
+
+test('catalog filter popovers dismiss on outside click', async ({ page }) => {
+  const genres = page.locator('.workspace-genre-picker')
+  await genres.locator('summary').click()
+  await expect(genres).toHaveAttribute('open', '')
+  await page.getByRole('heading', { name: 'Каталог', exact: true }).click()
+  await expect(genres).not.toHaveAttribute('open', '')
+  const filters = page.locator('.workspace-catalog-extra')
+  await filters.locator('summary').click()
+  await expect(filters).toHaveAttribute('open', '')
+  await page.getByRole('heading', { name: 'Каталог', exact: true }).click()
+  await expect(filters).not.toHaveAttribute('open', '')
+  await expect(page.getByRole('button', { name: 'Рейтинг 8+', exact: true })).toHaveCount(0)
+})
