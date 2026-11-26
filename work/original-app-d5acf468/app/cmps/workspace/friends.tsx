@@ -91,7 +91,7 @@ export function Friends() {
         if (!controller.signal.aborted && !state) setError(cause instanceof Error ? cause.message : 'Лента пока недоступна.')
       } finally {
         inFlight = false
-        if (!controller.signal.aborted && !document.hidden && navigator.onLine !== false)
+        if (!controller.signal.aborted && !document.hidden && navigator.onLine)
           timer = setTimeout(refresh, Math.min(60_000, 15_000 * 2 ** Math.min(failures, 2)))
       }
     }
