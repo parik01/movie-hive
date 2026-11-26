@@ -22,27 +22,31 @@ export class AutoTicker extends CustomEventTarget {
   }
 
   start() {
-    if (this.killed) return
+    if (this.killed || this.frozen) return
     if (this.running) return
     this.running = true
     this.init()
-    requestAnimationFrame(this.tick)
+    this.frameId = requestAnimationFrame(this.tick)
   }
 
   stop() {
     this.running = false
+    if (this.frameId !== undefined) cancelAnimationFrame(this.frameId)
+    this.frameId = undefined
   }
 
   kill() {
+    this.stop()
     this.killed = true
   }
 
   tick() {
+    this.frameId = undefined
     if (!this.running) return
     this.fpsGraph?.end()
     this.fpsGraph?.begin()
 
-    requestAnimationFrame(this.tick)
+    this.frameId = requestAnimationFrame(this.tick)
 
     // update metrics
     const currentTime = performance.now()
@@ -75,10 +79,16 @@ export class AutoTicker extends CustomEventTarget {
   }
 
   freeze() {
+    this.frozen = true
     this.stop()
   }
 
-  unfreeze() {
-    this.start()
+  unfreeze(resume = true) {
+    this.frozen = false
+    if (resume) this.start()
+  }
+
+  dispose() {
+    this.kill()
   }
 }
