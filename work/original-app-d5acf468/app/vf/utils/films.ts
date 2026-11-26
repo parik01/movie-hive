@@ -55,18 +55,56 @@ export class Film {
   }
 }
 
-const loadCellFilmBatch = async (batchIndex: number) => {
+const MAX_CACHED_FILM_BATCHES = 32
+const pendingBatches = new WeakMap<FilmBatches, Map<number, Promise<FilmBatch | undefined>>>()
+
+const loadCellFilmBatch = async (batchIndex: number): Promise<FilmBatch | undefined> => {
   const url = `${import.meta.env.VITE_FILM_INFO_BASE_URL}/${batchIndex}.json`
   try {
     const response = await fetch(url)
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`)
-    }
-    return await response.json()
+    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`)
+    const data = await response.json()
+    if (!Array.isArray(data)) throw new Error('Invalid film batch')
+    return data as FilmBatch
   } catch (error) {
     console.log('batchIndex', batchIndex)
     console.error('Error loading JSON:', error)
+    return undefined
   }
+}
+
+async function getFilmBatch(batchIndex: number, filmBatches: FilmBatches): Promise<FilmBatch | undefined> {
+  const cached = filmBatches.get(batchIndex)
+  if (cached !== undefined) {
+    filmBatches.delete(batchIndex)
+    filmBatches.set(batchIndex, cached)
+    return cached
+  }
+
+  let pending = pendingBatches.get(filmBatches)
+  if (!pending) {
+    pending = new Map()
+    pendingBatches.set(filmBatches, pending)
+  }
+  const existing = pending.get(batchIndex)
+  if (existing) return existing
+
+  const requests = pending
+  const request = loadCellFilmBatch(batchIndex).then(batch => {
+    // A failed network request must remain retryable.
+    if (batch !== undefined) {
+      filmBatches.delete(batchIndex)
+      filmBatches.set(batchIndex, batch)
+      while (filmBatches.size > MAX_CACHED_FILM_BATCHES) {
+        const oldest = filmBatches.keys().next().value
+        if (oldest === undefined) break
+        filmBatches.delete(oldest)
+      }
+    }
+    return batch
+  }).finally(() => { requests.delete(batchIndex) })
+  requests.set(batchIndex, request)
+  return request
 }
 
 export const getCellFilm = async (
@@ -74,12 +112,7 @@ export const getCellFilm = async (
   filmBatches: FilmBatches,
 ) => {
   if (!cell) return
-  let filmBatch = filmBatches.get(cell.subgrid)
-  if (!filmBatch) {
-    filmBatch = await loadCellFilmBatch(cell.subgrid)
-    filmBatches.set(cell.subgrid, filmBatch ?? [])
-  }
-
+  const filmBatch = await getFilmBatch(cell.subgrid, filmBatches)
   return filmBatch?.[cell.subgridIndex]
     ? new Film(filmBatch[cell.subgridIndex])
     : undefined
