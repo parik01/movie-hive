@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { store } from './store'
 import { useWorkspace } from './store/workspace'
 import { initVoroforce } from './vf'
 
-export function Voroforce() {
-  const [error, setError] = useState<Error | null>(null)
+export function Voroforce({ onFailure }: { onFailure: () => void }) {
   const showHive = useWorkspace(state => state.page === 'hive')
 
   useEffect(() => {
@@ -15,7 +14,8 @@ export function Voroforce() {
       try {
         initVoroforce()
       } catch (e) {
-        setError(e as Error)
+        console.warn('Hive initialization failed', e)
+        onFailure()
       }
     }
 
@@ -32,11 +32,7 @@ export function Voroforce() {
       clearTimeout(timer)
       unsub()
     }
-  }, [showHive])
-
-  if (error) {
-    throw error
-  }
+  }, [showHive, onFailure])
 
   return null
 }
