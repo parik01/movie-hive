@@ -1,3 +1,4 @@
+import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
 import { existsSync, readFileSync } from 'node:fs'
 import upstream from './vite.config'
@@ -164,6 +165,7 @@ for (const item of importedCatalog) {
     keys.forEach(key => existingTitles.add(key))
   }
 }
+for (const item of catalogAdditions) if (!localCatalog.some(film => film.id === item.id || film.tmdb_type === item.tmdb_type && film.tmdb_id === item.tmdb_id)) localCatalog.push({ ...item })
 const catalogById = new Map(localCatalog.map(film => [film.id, film]))
 for (const film of localCatalog) {
   const localized = localizedDetails[film.id]
