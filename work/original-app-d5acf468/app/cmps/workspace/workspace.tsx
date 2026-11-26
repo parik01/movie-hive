@@ -280,6 +280,20 @@ export function Workspace() {
   const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey)
   const selectedGenres = useMemo(() => [...new Set([genre, ...(catalogFilters.genres ?? [])].filter(Boolean))], [genre, catalogFilters.genres])
   const catalogPosition = useRef<{ key: string; top: number }>(undefined)
+  useEffect(() => {
+    if (!showCatalog) return
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      // Radix select menus are portaled outside the disclosure.
+      if (target.closest('[role=listbox],[role=option],[data-radix-popper-content-wrapper]')) return
+      document.querySelectorAll<HTMLDetailsElement>('details[name=catalog-filter-disclosure][open]').forEach(panel => {
+        if (!panel.contains(target)) panel.open = false
+      })
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [showCatalog])
 
   useEffect(() => {
     const media = matchMedia('(max-width: 660px)')
@@ -438,7 +452,18 @@ export function Workspace() {
   const watchedFilms = useMemo(() => saved.filter(item => library.films[item.id]?.watched).sort(byWatchDate), [saved, library.films, byWatchDate])
   const latestWatched = useMemo(() => watchedFilms.filter(item => library.films[item.id]?.watchedAt), [watchedFilms, library.films])
   const recentFilms = useMemo(() => (latestWatched.length ? latestWatched : watchedFilms).slice(0, 5), [latestWatched, watchedFilms])
-  const favoriteShelf = useMemo(() => saved.filter(item => library.films[item.id]?.favorite).slice(0, 6), [saved, library.films])
+  const [favoriteSeed, setFavoriteSeed] = useState(() => Math.random())
+  useEffect(() => { if (profile) setFavoriteSeed(Math.random()) }, [profile])
+  const favoriteShelf = useMemo(() => {
+    const items = saved.filter(item => library.films[item.id]?.favorite)
+    // Stable during the current visit; reshuffle on entering the profile.
+    const rank = (id: number) => {
+      let value = Math.imul(id ^ Math.floor(favoriteSeed * 0xffffffff), 0x45d9f3b)
+      value = Math.imul(value ^ (value >>> 16), 0x45d9f3b)
+      return (value ^ (value >>> 16)) >>> 0
+    }
+    return items.sort((a, b) => rank(a.id) - rank(b.id)).slice(0, 12)
+  }, [saved, library.films, favoriteSeed])
   const profileBackdrop = useMemo(() => profile ? saved
     .filter(item => library.films[item.id]?.favorite || library.films[item.id]?.rating === 5)
     .sort(byWatchDate).map(item => new Film(item).backdrop).find(Boolean) : undefined, [profile, saved, library.films, byWatchDate])
@@ -693,7 +718,7 @@ export function Workspace() {
                     onClick={() => { rememberSearch(query); useWorkspace.getState().openFilm(new Film(item)) }}>{item.title}{item.release_year ? ` · ${item.release_year}` : ''}</button></li>)}
                 </ul>}
               </div>
-              <details name='catalog-filter-disclosure' className='workspace-genre-picker' onKeyDown={event => {
+              <details name='catalog-filter-disclosure' className='workspace-genre-picker' onPointerLeave={event => { if (event.pointerType === 'mouse') event.currentTarget.open = false }} onKeyDown={event => {
                 if (event.key !== 'Escape' || !event.currentTarget.open) return
                 event.currentTarget.open = false
                 event.currentTarget.querySelector('summary')?.focus()
@@ -720,7 +745,7 @@ export function Workspace() {
                   <SelectItem value='shuffle'>Вперемешку</SelectItem>
                 </SelectContent>
               </Select>
-              <details name='catalog-filter-disclosure' className='workspace-catalog-extra' onKeyDown={event => {
+              <details name='catalog-filter-disclosure' className='workspace-catalog-extra' onPointerLeave={event => { if (event.pointerType === 'mouse' && !document.querySelector('[role=listbox]') && !event.currentTarget.querySelector('[aria-expanded=true]')) event.currentTarget.open = false }} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return
                 event.currentTarget.open = false
                 event.currentTarget.querySelector('summary')?.focus()
@@ -754,7 +779,6 @@ export function Workspace() {
             </div>
             <div className='workspace-quick-filters' aria-label='Быстрые фильтры'>
               <button type='button' className='workspace-actor-filter' aria-pressed={sort === 'newest'} onClick={() => setCatalogFilters({ sort: sort === 'newest' ? 'default' : 'newest', seed: '' })}>Новинки</button>
-              <button type='button' className='workspace-actor-filter' aria-pressed={minRating === '8'} onClick={() => setCatalogFilters({ minRating: minRating === '8' ? '' : '8' })}>Рейтинг 8+</button>
               <button type='button' className='workspace-actor-filter' aria-pressed={!!hideWatched} onClick={() => setCatalogFilters({ hideWatched: !hideWatched })}>Не смотрел</button>
               {!query && recentSearches.length > 0 && <><span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button></>}
             </div>
