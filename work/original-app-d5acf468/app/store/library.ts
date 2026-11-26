@@ -29,6 +29,11 @@ export function isEpisodeComplete(entry: FilmEntry | undefined, { season, episod
   return !!(entry?.watched || entry?.playback?.[episodeKey(season, episode)]?.completed ||
     (marker && (marker.season > season || (marker.season === season && marker.episode >= episode))))
 }
+export interface FilmPlaybackPreference {
+  provider?: string
+  quality?: string
+  audio?: { label: string; language: string }
+}
 export interface FilmEntry {
   watched?: boolean
   watchedAt?: number
@@ -41,6 +46,7 @@ export interface FilmEntry {
   progressUpdatedAt?: number
   resumeHidden?: boolean
   playback?: Record<string, PlaybackProgress>
+  playbackPreference?: FilmPlaybackPreference
 }
 export const collectionColors = ['amber', 'plum', 'teal', 'ink'] as const
 export interface Collection {
