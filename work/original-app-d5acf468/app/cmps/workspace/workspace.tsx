@@ -31,6 +31,7 @@ const Achievements = lazy(() => import('./profile-milestones').then(module => ({
 const ViewingProgress = lazy(() => import('./profile-milestones').then(module => ({ default: module.ViewingProgress })))
 const TicketArt = lazy(() => import('./first-session-ticket').then(module => ({ default: module.TicketArt })))
 const PersonalCollection = lazy(() => import('./personal-collection').then(module => ({ default: module.PersonalCollection })))
+const ProfileCalendar = lazy(() => import('./profile-calendar').then(module => ({ default: module.ProfileCalendar })))
 const ProfileTaste = lazy(() => import('./profile-taste').then(module => ({ default: module.ProfileTaste })))
 const LibraryTransfer = lazy(() => import('./library-transfer').then(module => ({ default: module.LibraryTransfer })))
 
@@ -780,6 +781,7 @@ export function Workspace() {
               <CatalogPagination page={currentPage} total={total} onChange={changePage} />
             </section>
             <aside className='profile-diary-shelf'>
+              <Suspense fallback={null}><ProfileCalendar /></Suspense>
               <section>
                 <button type='button' className='profile-diary-section-link' onClick={() => openLibrary('collections')}>Коллекции <span aria-hidden='true'>›</span></button>
                 {library.collections.length ? <ul className='workspace-vhs-shelf'>
