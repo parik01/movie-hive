@@ -13,6 +13,7 @@ import { ProgressPill } from './episode-count'
 import { FilmCardPlayback } from './film-card-playback'
 import { FilmSharedCollections } from './film-shared-collections'
 import { loadCatalogDetails, loadSimilarFilm, loadSimilarShelf, type CatalogDetails, type CatalogFilters, type CatalogSummary } from './local-catalog'
+import { knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import './film-card.css'
 
 const ratingLabel = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
@@ -98,8 +99,7 @@ export function FilmCardDialog() {
   // Broad universes can contain unrelated story arcs and spin-offs. Only use
   // the confirmed film collection for sequential playback.
   const parts = useMemo(() => film && currentDetails && !currentDetails.universe && film.mediaType === 'movie'
-    ? [snapshotFilm(film), ...currentDetails.related].filter(item => new Film(item).mediaType === 'movie')
-        .sort((a, b) => Number(a.release_year) - Number(b.release_year) || Number(a.id) - Number(b.id))
+    ? orderedFilmParts([{ ...snapshotFilm(film), id: film.tmdbId, title: film.title }, ...currentDetails.related].filter(item => new Film(item).mediaType === 'movie'), knownFilmSeriesFor(film.tmdbId)?.ids)
     : [], [film, currentDetails])
   const partIndex = parts.findIndex(item => Number(item.id) === filmId)
   const previousPart = partIndex > 0 ? parts[partIndex - 1] : undefined
@@ -337,6 +337,49 @@ export function FilmCardDialog() {
               <h3 id='film-card-player-title' tabIndex={-1} ref={playerHeadingRef}>Плеер</h3>
               <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined} autoResume={shouldResume} />
             </section>}
+            {!!currentDetails?.related.length && <section className='film-card-universe film-card-franchise' aria-labelledby='film-card-universe-title'>
+              <div className='film-card-franchise-header'>
+                <div><h3 id='film-card-universe-title'>{currentDetails.universe ? 'В этой вселенной' : 'Другие части серии'}</h3>
+                  <p>{currentDetails.universe || currentDetails.collectionName || 'Порядок выхода фильмов'}</p></div>
+                <ProgressPill label='Просмотрено частей' count={watchedParts} total={related.length + 1} tone='franchise' />
+              </div>
+              <ul>
+                {(currentDetails.universe ? currentDetails.related : parts).map((item, index) => {
+                  const relatedFilm = new Film(item)
+                  const current = item.id === filmId
+                  return <li key={item.id} data-current={current || undefined}>
+                    <button type='button' aria-current={current ? 'true' : undefined} aria-disabled={current || undefined} onClick={() => { if (!current) openRelated(item) }}>
+                      <span className='film-card-universe-poster'>
+                        {posterUrl(relatedFilm) && <img src={posterUrl(relatedFilm)} alt='' loading='lazy' decoding='async' />}
+                        {!currentDetails.universe && <span className='film-card-part-number'>{index + 1}</span>}
+                        {library.films[item.id]?.watched && <span className='film-card-part-watched' title='Просмотрено'><CheckCheck size={14} /></span>}
+                      </span>
+                      <span>{item.title}</span>
+                      <small>{relatedFilm.year || '—'}{current ? ' · Сейчас открыто' : ''}</small>
+                    </button>
+                  </li>
+                })}
+              </ul>
+            </section>}
+            {isCatalogPage && <section className='film-card-universe film-card-similar-shelf' aria-labelledby='film-card-similar-title'>
+              <h3 id='film-card-similar-title'>Похожие фильмы</h3>
+              {similar?.id === film.tmdbId ? similar.items.length ? <ul>
+                {similar.items.map(item => {
+                  const image = posterUrl(new Film(item))
+                  return <li key={item.id}><button type='button' onClick={() => openRelated(item)}>
+                    <span className='film-card-universe-poster'>
+                      {image && <img src={image} alt='' loading='lazy' decoding='async' />}
+                    </span>
+                    <span>{item.title}</span>
+                  </button></li>
+                })}
+              </ul> : <p role='status'>В Каталоге пока нет похожих тайтлов</p> : <>
+                <button type='button' className='film-card-note-button' disabled={similarLoading || loading} onClick={findSimilar}>
+                  {similarLoading ? 'Подбираем фильмы…' : 'Показать похожие'}
+                </button>
+                {relatedMessage && <p role='status'>{relatedMessage}</p>}
+              </>}
+            </section>}
             <section className='film-card-personal'>
               <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
               <div className='film-card-rating-row'>
@@ -383,46 +426,6 @@ export function FilmCardDialog() {
                 </div>
               </article>}
             </section>
-            {!!currentDetails?.related.length && <section className='film-card-universe' aria-labelledby='film-card-universe-title'>
-              <h3 id='film-card-universe-title'>{currentDetails.universe ? 'В этой вселенной' : 'Другие части серии'}</h3>
-              {currentDetails.universe && <p>{currentDetails.universe}</p>}
-              <div className='film-card-series-progress'>
-                <ProgressPill label='Просмотрено частей' count={watchedParts} total={related.length + 1} tone='franchise' />
-              </div>
-              <ul>
-                {currentDetails.related.map(item => {
-                  const relatedFilm = new Film(item)
-                  return <li key={item.id}>
-                    <button onClick={() => openRelated(item)}>
-                      <span className='film-card-universe-poster'>
-                        {posterUrl(relatedFilm) && <img src={posterUrl(relatedFilm)} alt='' loading='lazy' decoding='async' />}
-                      </span>
-                      <span>{item.title}</span>
-                      <small>{[relatedFilm.year, kindNames[relatedFilm.kind]].filter(Boolean).join(' · ')}</small>
-                    </button>
-                  </li>
-                })}
-              </ul>
-            </section>}
-            {isCatalogPage && <section className='film-card-universe film-card-similar-shelf' aria-labelledby='film-card-similar-title'>
-              <h3 id='film-card-similar-title'>Похожие фильмы</h3>
-              {similar?.id === film.tmdbId ? similar.items.length ? <ul>
-                {similar.items.map(item => {
-                  const image = posterUrl(new Film(item))
-                  return <li key={item.id}><button type='button' onClick={() => openRelated(item)}>
-                    <span className='film-card-universe-poster'>
-                      {image && <img src={image} alt='' loading='lazy' decoding='async' />}
-                    </span>
-                    <span>{item.title}</span>
-                  </button></li>
-                })}
-              </ul> : <p role='status'>В Каталоге пока нет похожих тайтлов</p> : <>
-                <button type='button' className='film-card-note-button' disabled={similarLoading || loading} onClick={findSimilar}>
-                  {similarLoading ? 'Подбираем фильмы…' : 'Показать похожие'}
-                </button>
-                {relatedMessage && <p role='status'>{relatedMessage}</p>}
-              </>}
-            </section>}
             {catalogError && <p className='film-card-warning'>Не удалось загрузить подробности. <button onClick={() => setRetry(value => value + 1)}>Повторить</button></p>}
             {library.error && <p role='alert' className='film-card-warning'>{library.error}</p>}
             </div>
