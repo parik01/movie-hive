@@ -83,7 +83,7 @@ export function Together() {
       <span className='workspace-eyebrow'>ИГРЫ ДЛЯ ВЫБОРА ФИЛЬМА</span>
       <h1 id='together-title'>Вместе</h1>
     </div>
-    {lastRoom && <p><button type='button' className='workspace-primary' onClick={() => { setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></p>}
+    {lastRoom && <p><button type='button' className='workspace-primary' onClick={() => { history.replaceState(history.state, '', `/together?${new URLSearchParams({ game: lastRoom.mode, room: lastRoom.code })}`); setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></p>}
     <ul className='together-grid'>
       {(['vote', ...(Object.keys(choiceGames) as ChoiceMode[]).filter(key => key !== 'vote')] as ChoiceMode[]).map(key => <li key={key}>
         <GameCard {...choiceGames[key]} icons={gameIcons[key]} mode={key} onClick={() => setChoice(key)} />
