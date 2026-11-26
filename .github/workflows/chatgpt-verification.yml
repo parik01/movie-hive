@@ -22,3 +22,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+      - name: Install isolated browser test runner
+        run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.55.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify desktop and mobile catalog flows
+        run: npx playwright test --config playwright.movie-hive.config.ts
