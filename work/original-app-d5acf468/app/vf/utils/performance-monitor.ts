@@ -70,7 +70,7 @@ export function initPerformanceMonitor(
   }: PerformanceMonitorProps = {} as PerformanceMonitorProps,
 ) {
   const decimalPlacesRatio = 10 ** 0
-  let lastFactor = 0
+  let lastFactor = _factor
   let previous = performance.now()
 
   const api: PerformanceMonitorApi = {
@@ -90,13 +90,17 @@ export function initPerformanceMonitor(
       return () => void api.subscriptions.delete(key)
     },
     onVisibilityChange: (visible) => {
+      if (api.visible === visible) return
       api.visible = visible
       api.samples = []
+      api.averages = []
+      api.index = 0
+      previous = performance.now()
     },
     onTick: () => {
       const { samples, averages } = api
 
-      if (api.fallback) return // If the fallback has been reached, abort
+      if (!api.visible || api.fallback) return
       if (averages.length >= iterations) return
 
       const now = performance.now()
@@ -106,22 +110,25 @@ export function initPerformanceMonitor(
       if (delta > 500) {
         // Throttling or sleep likely happening
         api.samples = []
+        api.averages = []
+        api.index = 0
         return
       }
 
       samples.push(now)
       const msPassed = samples[samples.length - 1] - samples[0]
 
-      if (msPassed < ms) return
+      if (samples.length < 2 || msPassed < ms || msPassed <= 0) return
 
       api.fps =
-        Math.round((samples.length / msPassed) * 1000 * decimalPlacesRatio) /
+        Math.round(((samples.length - 1) / msPassed) * 1000 * decimalPlacesRatio) /
         decimalPlacesRatio
 
       api.samples = []
 
       api.refreshRate = Math.max(api.refreshRate, api.fps)
-      averages[api.index++ % iterations] = api.fps
+      averages.push(api.fps)
+      api.index = averages.length
 
       if (averages.length !== iterations) return
 
@@ -130,15 +137,17 @@ export function initPerformanceMonitor(
       const lowerBounds = averages.filter((value) => value < lower)
       // Trigger incline when more than -threshold- avgs exceed the upper bound
       if (upperBounds.length > iterations * threshold) {
-        api.factor = Math.min(1, api.factor + step)
-        api.flipped++
+        const next = Math.min(1, api.factor + step)
+        if (next !== api.factor) api.flipped++
+        api.factor = next
         if (onIncline) onIncline(api)
         api.subscriptions.forEach((sub) => sub.onIncline?.(api))
       }
       // Trigger decline when more than -threshold- avgs are below the lower bound
       if (lowerBounds.length > iterations * threshold) {
-        api.factor = Math.max(0, api.factor - step)
-        api.flipped++
+        const next = Math.max(0, api.factor - step)
+        if (next !== api.factor) api.flipped++
+        api.factor = next
         if (onDecline) onDecline(api)
         api.subscriptions.forEach((sub) => sub.onDecline?.(api))
       }
@@ -155,6 +164,7 @@ export function initPerformanceMonitor(
         api.subscriptions.forEach((sub) => sub.onFallback?.(api))
       }
       api.averages = []
+      api.index = 0
 
       // Resetting the refreshRate creates more problems than it solves atm
       // api.refreshRate = 0
