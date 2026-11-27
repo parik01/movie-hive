@@ -5,6 +5,7 @@ import { THEME } from '@/consts'
 import { store } from '@/store'
 import { getPersistentSettings, reduceMotionEnabled, updatePersistentSetting, type AudioPreference, type HiveGraphics, type PlaybackQuality } from '@/utils/settings'
 import { useTheme } from '../layout/theme/theme-provider'
+import { DeviceTools } from './device-tools'
 import { ThemeCord } from '../views/settings/theme-cord'
 
 export function DisplaySettings() {
@@ -113,6 +114,7 @@ export function DisplaySettings() {
         </label>
       </details>
     </section>
+    <DeviceTools />
   </div>
 }
 
