@@ -69,6 +69,16 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const [sessionId, setSessionId] = useState(0)
   const lastSaved = useRef(0)
   const [watchTracker] = useState(createWatchActivityTracker)
+  const [watchSession] = useState(() => crypto.randomUUID())
+  const lastActivity = useRef<{ day: string; key: string } | undefined>(undefined)
+  const lastActivitySave = useRef(0)
+  function flushWatchTime() {
+    if (!lastActivity.current || useLibrary.getState().ownerId !== libraryOwner) return
+    const { day, key } = lastActivity.current
+    const { seconds, nightSeconds } = watchTracker.totals(day, key)
+    if (seconds > 0) useLibrary.getState().recordWatchTime(film.tmdbId, day, watchSession + ':' + key, key, seconds, nightSeconds, snapshotFilm(film))
+    lastActivitySave.current = Date.now()
+  }
   const startupStarted = useRef(0)
   const initializedVideo = useRef<HTMLVideoElement | null>(null)
   const source = sources[quality]
@@ -135,7 +145,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     if (!video || !source) return
     const target = playbackTarget
     watchTracker.reset()
-    const saveOnExit = () => saveLatest.current(video, target)
+    const saveOnExit = () => { flushWatchTime(); saveLatest.current(video, target) }
     window.addEventListener('pagehide', saveOnExit)
     const controller = new AbortController()
     let instance: Hls | null = null
@@ -438,16 +448,19 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       previous={episodic ? episodeNavigation(-1) : previousPart && { title: 'Предыдущая часть · ' + previousPart.title, open: previousPart.open }}
       next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings}>
     {source && <video key={sessionId + ':' + source.url} ref={player} playsInline preload='metadata'
-      onPause={event => { watchTracker.reset(); if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
+      onPause={event => { flushWatchTime(); watchTracker.reset(); if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
       onSeeking={() => watchTracker.reset()}
       onWaiting={() => watchTracker.reset()}
       onRateChange={() => watchTracker.reset()}
       onTimeUpdate={event => {
         const video = event.currentTarget
         if (video === player.current && !video.paused && !video.seeking && video.readyState >= 2 && useLibrary.getState().ownerId === libraryOwner) {
-          const day = localWatchDay(), key = positionKey(playbackTarget)
-          if (watchTracker.sample({ time: video.currentTime, clock: performance.now(), rate: video.playbackRate, day, key }))
+          const now = new Date(), day = localWatchDay(now), key = positionKey(playbackTarget)
+          if (lastActivity.current && (lastActivity.current.day !== day || lastActivity.current.key !== key)) flushWatchTime()
+          lastActivity.current = { day, key }
+          if (watchTracker.sample({ time: video.currentTime, clock: performance.now(), rate: video.playbackRate, day, key, night: now.getHours() < 5 }))
             useLibrary.getState().recordWatchDay(film.tmdbId, key, day, snapshotFilm(film))
+          if (Date.now() - lastActivitySave.current >= 30_000) flushWatchTime()
         }
         if (event.currentTarget === player.current && !event.currentTarget.paused && !event.currentTarget.seeking && Date.now() - lastSaved.current >= 15_000) savePosition(event.currentTarget, playbackTarget)
       }}
@@ -456,6 +469,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
         if (!Number.isFinite(video.duration) || video.currentTime < video.duration - 1) return
         if (video !== player.current) return
         const target = playbackTarget
+        flushWatchTime()
         savePosition(video, target, true)
         if (!episodic || !target || !getPersistentSettings().autoplayNextEpisode) return
         const index = episodes?.findIndex(item => item.season === target.season && item.episode === target.episode) ?? -1
