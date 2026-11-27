@@ -25,7 +25,7 @@ export interface CatalogPage {
   eraPolicy?: string
   correctedQuery?: string
 }
-export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { title: string; items: CatalogSummary[] }; connectedStories?: { title: string; items: (CatalogSummary & { relation: string })[] } }
+export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { key?: string; title: string; items: (CatalogSummary & { relation?: string })[] }; connectedStories?: { key?: string; title: string; items: (CatalogSummary & { relation: string })[] } }
 export interface CatalogSeries { key: string; title: string; members: CatalogSummary[]; expectedIds?: number[] }
 
 async function catalogRequest<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
@@ -122,8 +122,14 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
       !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
     const connected = await resolveStoryGroup(details.film, lookupCatalog, AbortSignal.any([transportSignal, AbortSignal.timeout(6000)])).catch(() => undefined)
     transportSignal.throwIfAborted()
-    return { ...details, related, universe: undefined, ...(connected?.items.length && { connectedStories: connected }), ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
-      ...((world || legacyUniverse) && { cinematicUniverse: { title: world?.title ?? legacyUniverse!, items: universeItems } }) }
+    const sameWorld = !!connected && connected.key === world?.key
+    const relationById = new Map(sameWorld ? connected!.items.map(item => [item.id, item.relation] as const) : [])
+    const combinedWorldItems = orderedFilmParts([...universeItems, ...(sameWorld ? connected!.items : [])]).map(item => ({ ...item, ...(relationById.has(item.id) && { relation: relationById.get(item.id) }) }))
+    const separateStory = !sameWorld && connected?.items.length ? connected : undefined
+    // Preserve server-provided TV links without counting them as film installments.
+    const fallbackStory = !world && !legacyUniverse && isTv && details.related.length ? { title: 'Связанные произведения', items: details.related.filter(item => item.id !== id).map(item => ({ ...item, relation: 'Связанное произведение' })) } : undefined
+    return { ...details, related, universe: undefined, ...((separateStory || fallbackStory) && { connectedStories: separateStory || fallbackStory }), ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
+      ...((world || legacyUniverse) && { cinematicUniverse: { ...(world && { key: world.key }), title: world?.title ?? legacyUniverse!, items: combinedWorldItems } }) }
 
   }, signal)
 }
