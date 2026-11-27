@@ -1,0 +1,59 @@
+import type { EpisodeProgress } from '@/store/library'
+
+export type PlaybackSource = { label: string; url: string; intro?: { start: number; end: number }; credits?: { start: number; end: number } }
+export type PlaybackReply = { sources?: PlaybackSource[]; error?: string; provider?: string }
+export function playbackQuery(id: number, provider: string, target?: EpisodeProgress) {
+  const query = new URLSearchParams({ id: String(id) })
+  if (provider !== 'auto') query.set('provider', provider)
+  if (target) { query.set('season', String(target.season)); query.set('episode', String(target.episode)) }
+  return '/api/playback?' + query
+}
+type Health = { success: number; failure: number; startup: number }
+export function createSourceHealth() {
+  const values = new Map<string, Health>()
+  return {
+    record(id: string, success: boolean, startup = 0) {
+      if (!id || id === 'auto') return
+      const old = values.get(id) ?? { success: 0, failure: 0, startup: 0 }
+      values.set(id, { success: old.success + Number(success), failure: old.failure + Number(!success),
+        startup: success ? (old.success ? old.startup * .7 + startup * .3 : startup) : old.startup })
+    },
+    order(ids: string[]) {
+      const score = (id: string) => { const h = values.get(id); return h ? (h.success ? 10 : 0) + h.success - h.failure * 8 - h.startup / 10000 : 0 }
+      return [...ids].sort((a,b) => score(b) - score(a))
+    },
+    preferred(ids: string[]) {
+      const best = this.order(ids)[0], h = values.get(best)
+      return h && h.success > h.failure ? best : 'auto'
+    },
+  }
+}
+export function validSegment(segment: PlaybackSource['intro'], duration: number, time: number) {
+  return !!segment && Number.isFinite(duration) && Number.isFinite(segment.start) && Number.isFinite(segment.end)
+    && segment.start >= 0 && segment.end > segment.start && segment.end <= duration && time >= segment.start && time < segment.end
+}
+export function createNextPreparation() {
+  let pending: { key: string; controller: AbortController; promise: Promise<PlaybackReply | undefined>; expires: number } | undefined
+  const clear = () => { pending?.controller.abort(); pending = undefined }
+  return {
+    clear,
+    prepare(key: string) {
+      if (pending?.key === key && pending.expires > Date.now()) return
+      clear()
+      const controller = new AbortController()
+      const promise = fetch(key, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), cache: 'no-store' })
+        .then(async response => response.ok ? await response.json() as PlaybackReply : undefined)
+        .then(data => data?.sources?.length ? data : undefined).catch(() => undefined)
+      pending = { key, controller, promise, expires: Date.now() + 45000 }
+    },
+    async take(key: string, signal: AbortSignal) {
+      if (!pending || pending.key !== key || pending.expires <= Date.now()) { clear(); return }
+      const candidate = pending
+      pending = undefined
+      const abort = () => candidate.controller.abort()
+      signal.addEventListener('abort', abort, { once: true })
+      if (signal.aborted) abort()
+      try { return await candidate.promise } finally { signal.removeEventListener('abort', abort) }
+    },
+  }
+}
