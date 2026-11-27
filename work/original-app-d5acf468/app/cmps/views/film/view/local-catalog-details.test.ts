@@ -113,3 +113,29 @@ it('restores the omitted second Avatar film when the old API has no record', asy
   expect(result.related[1].title).toBe('Аватар: Путь воды')
   expect(result.franchiseIds).toEqual(expect.arrayContaining([19995, 76600, 83533]))
 })
+
+
+it('connects VisionQuest to both the WandaVision trilogy and the mixed-media MCU without film-franchise awards', async () => {
+  const films = [
+    { id:1726, title:'Iron Man', tmdb_type:'movie', release_year:2008 },
+    { id:-1041748, title:'WandaVision', tmdb_type:'tv', imdb_id:'tt9140560', release_year:2021 },
+    { id:-1058948, title:'Agatha All Along', tmdb_type:'tv', imdb_id:'tt15571732', release_year:2024 },
+    { id:-1064950, title:'VisionQuest', tmdb_type:'tv', imdb_id:'tt23112594', release_year:2026 },
+    { id:-98123, title:'Loki', tmdb_type:'tv', imdb_id:'tt9140554', release_year:2021 },
+  ]
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes('/item?')) return new Response(JSON.stringify({ film:{...films[3],cast:''},related:[] }))
+    if (url.endsWith('/import-match')) {
+      const queries = JSON.parse(String(init?.body)) as {imdb:string}[]
+      return new Response(JSON.stringify(queries.map(query => films.filter(film=>film.imdb_id === query.imdb))))
+    }
+    const ids = new URL(url,'https://example.test').searchParams.get('ids')?.split(',').map(Number) ?? []
+    return new Response(JSON.stringify(films.filter(film=>ids.includes(film.id))))
+  }))
+  const result = await loadCatalogDetails(-1064950)
+  expect(result.cinematicUniverse?.title).toBe('Кинематографическая вселенная Marvel')
+  expect(result.cinematicUniverse?.items.map(item=>item.id)).toEqual(expect.arrayContaining([1726,-1041748,-1058948,-98123]))
+  expect(result.connectedStories?.items.map(item=>item.id)).toEqual([-1041748,-1058948])
+  expect(result.related).toEqual([])
+  expect(result.franchiseIds).toBeUndefined()
+})
