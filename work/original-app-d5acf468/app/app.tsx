@@ -3,11 +3,9 @@ import { ThemeProvider } from './cmps/layout/theme'
 import { selectIsSelectMode, useShallowState } from './store'
 import { accountConfigured, accountStorageKey, hasStoredAccount, useAccount } from './store/account-state'
 import { filmIdFromHash, useWorkspace, workspaceLocation } from './store/workspace'
-import type { HiveMode } from './cmps/workspace/hive-discovery'
 import { posterUrl } from './utils/film-presentation'
 import './cmps/workspace/workspace.css'
 
-const HiveDiscovery = lazy(() => import('./cmps/workspace/hive-discovery').then(module => ({ default: module.HiveDiscovery })))
 const Workspace = lazy(() => import('./cmps/workspace/workspace').then(module => ({ default: module.Workspace })))
 const Navbar = lazy(() => import('./cmps/layout/navbar').then(module => ({ default: module.Navbar })))
 const AccountSession = lazy(() => import('./cmps/workspace/account-session'))
@@ -41,9 +39,6 @@ function MovieHive() {
   const filmPageId = useWorkspace(state => state.filmPageId)
   const selectedFilm = useWorkspace(state => state.selectedFilm)
   const showHive = page === 'hive'
-  const [hiveMode, setHiveMode] = useState<HiveMode>('original')
-  const [hiveDecade, setHiveDecade] = useState('2000')
-  const showEngine = showHive && hiveMode === 'original'
   const { engine, mediaReady, hiveFilmOpen } = useShallowState(state => ({
     engine: state.voroforce, mediaReady: state.voroforceMediaPreloaded, hiveFilmOpen: selectIsSelectMode(state),
   }))
@@ -103,11 +98,11 @@ function MovieHive() {
   useLayoutEffect(() => {
     document.documentElement.dataset.workspacePage = page
     const field = document.getElementById('voroforce')
-    if (field) field.inert = !showEngine
-  }, [page, showEngine])
+    if (field) field.inert = !showHive
+  }, [page, showHive])
 
   useEffect(() => {
-    if (!engine || !mediaReady || showEngine || graphicsLost) return
+    if (!engine || !mediaReady || showHive || graphicsLost) return
     const wasRunning = engine.ticker.running
     engine.ticker.freeze()
     let pendingFrame: number | undefined
@@ -115,7 +110,7 @@ function MovieHive() {
       if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
       pendingFrame = requestAnimationFrame(() => {
         pendingFrame = undefined
-        if (useWorkspace.getState().page !== 'hive' || hiveMode !== 'original') engine.ticker.freeze()
+        if (useWorkspace.getState().page !== 'hive') engine.ticker.freeze()
       })
     }
     document.addEventListener('visibilitychange', keepPaused)
@@ -124,28 +119,26 @@ function MovieHive() {
       if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
       engine.ticker.unfreeze(wasRunning && document.visibilityState !== 'hidden')
     }
-  }, [engine, mediaReady, showEngine, graphicsLost, hiveMode])
+  }, [engine, mediaReady, showHive, graphicsLost])
 
   const showFilm = filmPageId !== undefined || !!selectedFilm || showHive && hiveFilmOpen
   return <ThemeProvider>
     <Suspense fallback={null}><ProfileTicketNotice /></Suspense>
     {accountVisited.current && <Suspense fallback={null}><AccountSession /></Suspense>}
-    {showEngine && graphicsLost && <section className='workspace-hive-recovery' role='alert'>
+    {showHive && graphicsLost && <section className='workspace-hive-recovery' role='alert'>
       <h2>Графический движок остановлен</h2>
       <p>Не удалось запустить или загрузить графику Улья. Каталог по-прежнему доступен.</p>
       <button type='button' onClick={() => window.location.reload()}>Перезапустить улей</button>
       <button type='button' onClick={() => useWorkspace.getState().navigate('catalog')}>Открыть каталог</button>
     </section>}
-    {showHive && !showFilm && <div className='hive-mode-switch' data-voroforce-input-ignore><label>Улей <select aria-label='Режим Улья' value={hiveMode} onChange={event => setHiveMode(event.target.value as HiveMode)}>{([['original','Оригинальный'],['favorites','Любимое'],['unwatched','Не смотрел'],['horror','Ужасы'],['decade','Десятилетие'],['franchise','Франшиза'],['friends','Друзья']] as const).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>{hiveMode === 'decade' && <select aria-label='Десятилетие' value={hiveDecade} onChange={event=>setHiveDecade(event.target.value)}>{['1950','1960','1970','1980','1990','2000','2010','2020'].map(year=><option key={year} value={year}>{year}-е</option>)}</select>}</div>}
-    {showHive && hiveMode !== 'original' && <Suspense fallback={null}><Navbar/><HiveDiscovery key={hiveMode + hiveDecade} mode={hiveMode} decade={hiveDecade}/></Suspense>}
-    {showEngine && !graphicsLost && <Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем Улей…</p>}>
+    {showHive && !graphicsLost && <Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем Улей…</p>}>
       <Navbar />
       <PrimaryViews />
       <Intro />
       <Voroforce onFailure={onGraphicsFailure} />
     </Suspense>}
     {workspaceVisited.current && <Suspense fallback={filmPageId === undefined ? <p className='workspace-route-notice' role='status'>Открываем раздел…</p> : null}><Workspace /></Suspense>}
-    {showFilm && !(showEngine && graphicsLost) && (accountVisited.current && !ready ? <FilmOpening />
+    {showFilm && !(showHive && graphicsLost) && (accountVisited.current && !ready ? <FilmOpening />
       : <Suspense fallback={<FilmOpening />}><FilmCardDialog /></Suspense>)}
   </ThemeProvider>
 }
