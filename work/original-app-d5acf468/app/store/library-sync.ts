@@ -1,4 +1,4 @@
-import { mergeWatchDays } from './watch-history'
+import { mergeWatchDays, mergeWatchSessions } from './watch-history'
 import { create } from 'zustand'
 import { accountClient } from './account'
 import { createLibraryTransport, libraryRetryDelay } from './library-sync-transport'
@@ -42,6 +42,7 @@ function mergeFilm(remote: FilmEntry, local: FilmEntry, baseline?: FilmEntry): F
   }
   const result = baseline ? mergeFields(remote, local, baseline) : { ...local, ...remote }
   if (Object.keys(playback).length) result.playback = playback
+  if (remote.watchSessions || local.watchSessions) result.watchSessions = mergeWatchSessions(remote.watchSessions, local.watchSessions)
   if (remote.watchDays || local.watchDays) result.watchDays = mergeWatchDays(remote.watchDays, local.watchDays)
   if (remote.franchiseAwards || local.franchiseAwards) result.franchiseAwards = { ...local.franchiseAwards, ...remote.franchiseAwards }
   return result
