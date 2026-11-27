@@ -419,6 +419,10 @@ export function FilmCardDialog() {
               <h3 id='film-card-world-title'>Киновселенная</h3><p>{universe.title}</p>
               <ul>{universe.items.map(item => { const image = posterUrl(new Film(item)); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{item.release_year || '—'}</small></button></li> })}</ul>
             </section>}
+            {!!currentDetails?.connectedStories?.items.length && <section className='film-card-universe film-card-world-shelf' aria-labelledby='film-card-connected-title'>
+              <h3 id='film-card-connected-title'>Связанные произведения и спин-оффы</h3><p>{currentDetails.connectedStories.title} · порядок выхода</p>
+              <ul>{currentDetails.connectedStories.items.map(item => { const other = new Film(item), image = posterUrl(other); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{item.relation} · {item.release_year || '—'}</small></button></li> })}</ul>
+            </section>}
             {<section className='film-card-universe film-card-similar-shelf' aria-labelledby='film-card-similar-title'>
               <h3 id='film-card-similar-title'>Похожие фильмы</h3>
               {similar?.id === film.tmdbId ? similar.items.length ? <ul>
