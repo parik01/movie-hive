@@ -339,3 +339,5 @@
 @media(max-width:600px){.film-card-page .film-card-scroll{--film-card-gutter:14px}.film-card-page .film-card-personal,.film-card-world-shelf{padding:12px}.film-card-page .film-card-personal .film-card-stars{max-width:100%}}
 
 .film-card-franchise-award{margin:8px 0 14px;padding:9px 12px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);color:var(--cinema-muted);font-size:12px}.film-card-franchise-award[data-earned]{color:var(--cinema-accent);border-color:var(--cinema-accent)}
+
+.hive-player-surface[data-theater]:not(:fullscreen):not([data-expanded]){position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;max-width:none;display:flex;flex-direction:column;justify-content:center;background:#08090b;padding:clamp(8px,2vw,30px);border:0;border-radius:0}.hive-player-surface[data-theater]:not(:fullscreen):not([data-expanded]) .hive-player-video{flex:1;min-height:0;width:100%;max-height:100%;aspect-ratio:auto}.hive-player-surface[data-theater] .hive-player-video video{object-fit:contain;width:100%;height:100%}.hive-player-controls-row button[aria-pressed=true]{color:var(--cinema-accent,#d6b17a)}
