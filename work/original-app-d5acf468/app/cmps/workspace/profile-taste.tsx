@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { viewingInsights } from '@/store/viewing-insights'
 import { ProfileCalendar } from './profile-calendar'
 import { useLibrary } from '@/store/library'
 import { Film } from '@/vf/utils/films'
@@ -11,6 +12,9 @@ const monthLabel = new Intl.DateTimeFormat('ru-RU', { month: 'short', year: 'num
 
 export function ProfileTaste() {
   const films = useLibrary(state => state.films)
+  const [year, setYear] = useState(new Date().getFullYear())
+  const insights = useMemo(() => viewingInsights(films, year), [films, year])
+  const duration = (seconds: number) => Math.floor(seconds / 3600) + ' ч ' + Math.floor(seconds % 3600 / 60) + ' мин'
   const stats = useMemo(() => {
     const ratings = Array<number>(10).fill(0)
     const genres = new Map<string, number>(), directors = new Map<string, number>(), decades = new Map<string, number>()
@@ -58,6 +62,18 @@ export function ProfileTaste() {
     <h2 id='profile-taste-title'>Статистика вкуса</h2>
     <p>Отмечено просмотренным: <strong>{stats.watched}</strong> · Учтённый прогресс: <strong>{Math.floor(stats.recordedSeconds / 3600)} ч {Math.floor(stats.recordedSeconds % 3600 / 60)} мин</strong></p>
     <p className='workspace-results-label'>Время рассчитано по сохранённым позициям и завершённым эпизодам, не включает повторные просмотры.</p>
+    <div className='profile-taste-grid profile-insight-grid'>
+      <section><h3>Фактическое время просмотра</h3><strong>{duration(insights.seconds)}</strong><p>С момента включения нового учёта, включая повторы.</p></section>
+      <section><h3>Завершено франшиз</h3><strong>{insights.franchises}</strong></section>
+      <section><h3>Любимый день недели</h3><strong>{insights.weekday || '—'}</strong></section>
+      <section><h3>Повторные просмотры</h3><strong>{insights.repeats}</strong><p>Повторные дни просмотра фильмов</p></section>
+    </div>
+    <section className='profile-year-review'><div className='profile-franchise-filters'><h3>Мой киногод · {year}</h3><button type='button' onClick={() => setYear(value => value - 1)}>←</button><button type='button' disabled={year >= new Date().getFullYear()} onClick={() => setYear(value => value + 1)}>→</button></div>
+      <p>{insights.yearTitleCount} тайтлов · {duration(insights.yearSeconds)} · {insights.yearDays} активных дней</p>
+      {insights.topActor && <p>Актёр года · {insights.topActor}</p>}{insights.topGenre && <p>Жанр года · {genreNames[insights.topGenre] || insights.topGenre}</p>}
+      {!!insights.yearTitles.length && <ol>{insights.yearTitles.map(item => <li key={item.id}>{item.title}{item.rating ? ' · ★ ' + item.rating : ''}</li>)}</ol>}
+      {!insights.yearTitleCount && <p>Итоги появятся после реальных просмотров.</p>}
+    </section>
     <div className='profile-taste-grid'>
       <section><h3>Мои оценки</h3>{stats.ratings.some(Boolean) ? <ol className='profile-taste-chart'>
         {stats.ratings.map((count, index) => <li key={index}>
