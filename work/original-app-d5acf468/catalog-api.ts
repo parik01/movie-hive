@@ -1,4 +1,4 @@
-import { compareByRating, compareCurrentPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
+import { compareByRating, compareCurrentPopularity } from './app/cmps/views/film/view/catalog-ranking'
 import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
@@ -36,13 +36,6 @@ function adultTitle(film: CatalogFilm) {
   return /^(true|1)$/i.test(String(film.adult ?? '')) || String(film.genres ?? '').split(', ').includes('Adult')
 }
 
-const discoveryTypes = ['movie', 'tv', 'anime', 'movie', 'movie', 'tv', 'cartoon', 'movie', 'anime', 'movie', 'tv', 'movie'] as const
-type DiscoveryType = typeof discoveryTypes[number]
-
-function discoveryType(film: CatalogFilm): DiscoveryType {
-  return film.kind === 'tv' || film.kind === 'anime' || film.kind === 'cartoon' ? film.kind : 'movie'
-}
-
 function catalogYear(film: CatalogFilm) {
   const year = Number(film.release_year)
   return Number.isInteger(year) && year >= 1880 && year < 2100 ? year : 0
@@ -57,27 +50,6 @@ function compareNewest(first: CatalogFilm, second: CatalogFilm) {
   return catalogYear(second) - catalogYear(first) ||
     (second.release_date ?? '').localeCompare(first.release_date ?? '') ||
     catalogPopularity(second) - catalogPopularity(first) || first.id - second.id
-}
-
-function rankDiscovery(films: CatalogFilm[]) {
-  const groups: Record<DiscoveryType, CatalogFilm[]> = { movie: [], tv: [], anime: [], cartoon: [] }
-  for (const film of new Map(films.map(film => [film.id, film])).values()) groups[discoveryType(film)].push(film)
-
-  for (const type of Object.keys(groups) as DiscoveryType[]) groups[type] = rankDiscoveryGroup(groups[type])
-
-  // Interleave the full filtered result so pagination never restarts a group.
-  const offsets: Record<DiscoveryType, number> = { movie: 0, tv: 0, anime: 0, cartoon: 0 }
-  const remaining = Object.values(groups).reduce((count, group) => count + group.length, 0)
-  const ranked: CatalogFilm[] = []
-  while (ranked.length < remaining) {
-    for (const type of discoveryTypes) {
-      const film = groups[type][offsets[type]]
-      if (!film) continue
-      ranked.push(film)
-      offsets[type]++
-    }
-  }
-  return ranked
 }
 
 function shuffleKey(id: number, seed: number) {
@@ -301,11 +273,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const actor = param('actor')
           const director = param('director')
           const requestedSort = param('sort') || 'default'
-          const sort = requestedSort === 'new' ? 'newest' : ['default','popular','rating','newest','oldest','shuffle'].includes(requestedSort) ? requestedSort : 'default'
+          const sort = ['popular','rating','oldest','shuffle'].includes(requestedSort) ? requestedSort : 'newest'
           const seed = Number(param('seed')) >>> 0
           const cacheKey = request.method === 'GET'
             ? JSON.stringify([query, kind, genre, actor, director, moreGenres, decade, minRating, beforeYear, maxRuntime, includeAdult, sort, seed,
-              sort === 'default' && !query.trim() ? new Date().toISOString().slice(0, 10) : ''])
+              sort === 'popular' ? new Date().toISOString().slice(0, 10) : ''])
             : undefined
           const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
           const find = (text: string) => searchCatalog(text, kind, genre, actor, director, moreGenres)
@@ -328,8 +300,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             alternative = !results.length && query ? alternateCatalogQuery(query) : ''
             if (alternative) results = find(alternative)
             if (sort === 'rating') results.sort(compareByRating)
-            if (sort === 'default' && !query.trim()) results = rankDiscovery(results)
-            if (sort === 'newest' || sort === 'default' && query.trim()) results.sort(compareNewest)
+            if (sort === 'newest') results.sort(compareNewest)
             if (sort === 'oldest') results.sort((a, b) => (Number(a.release_year) || Infinity) - (Number(b.release_year) || Infinity))
             if (sort === 'popular') {
               const now = new Date()

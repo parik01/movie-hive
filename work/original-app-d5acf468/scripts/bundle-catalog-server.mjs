@@ -20,13 +20,19 @@ const server = createServer((req,res) => api(req,res,()=>{res.writeHead(404);res
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
 try {
   const base = 'http://127.0.0.1:'+server.address().port
+  const defaults = new Map()
   for (const kind of ['all','movie','tv']) for (const sort of ['default','popular','rating','newest']) {
     const res = await fetch(base+'/api/catalog?kind='+kind+'&page=1&sort='+sort)
     assert.equal(res.status,200)
     const json = await res.json()
     assert.ok(json.items.length>0,kind+' '+sort+' returned no cards')
-    if (sort === 'newest') assert.ok(json.items.every((item,i,items)=>i===0 || Number(items[i-1].release_year)>=Number(item.release_year)), 'newest order')
-    if (kind !== 'all' && (sort === 'default' || sort === 'popular')) {
+    if (sort === 'default' || sort === 'newest') {
+      const key = item => String(item.release_year || 0).padStart(4,'0') + ':' + (item.release_date || '')
+      assert.ok(json.items.every((item,i,items)=>i===0 || key(items[i-1])>=key(item)), 'newest order')
+      if (sort === 'default') defaults.set(kind,json.items.map(item=>item.id))
+      else assert.deepEqual(json.items.map(item=>item.id),defaults.get(kind),'default must equal newest')
+    }
+    if (kind !== 'all' && sort === 'popular') {
       const recent = json.items.filter(item=>Number(item.release_year)>=new Date().getUTCFullYear()-2).length
       assert.ok(recent>=16,kind+' '+sort+' has too few current titles: '+recent)
     }

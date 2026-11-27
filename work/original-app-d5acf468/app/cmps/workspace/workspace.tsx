@@ -730,15 +730,14 @@ export function Workspace() {
                     })}>{genreNames[item] || item}</button>)}
                 </div>
               </details>
-              <Select value={sort || 'default'} onValueChange={value => setCatalogFilters({
+              <Select value={!sort || sort === 'newest' || sort === 'new' ? 'default' : sort} onValueChange={value => setCatalogFilters({
                 sort: value, seed: value === 'shuffle' ? String(crypto.getRandomValues(new Uint32Array(1))[0]) : '',
               })}>
                 <SelectTrigger aria-label='Сортировка' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
                 <SelectContent className='workspace-genre-menu cinema-catalog-menu'>
-                  <SelectItem value='default'>Новое и популярное</SelectItem>
+                  <SelectItem value='default'>Новое</SelectItem>
                   <SelectItem value='popular'>По популярности</SelectItem>
                   <SelectItem value='rating'>По рейтингу</SelectItem>
-                  <SelectItem value='newest'>Сначала новые</SelectItem>
                   <SelectItem value='oldest'>Сначала старые</SelectItem>
                   <SelectItem value='shuffle'>Вперемешку</SelectItem>
                 </SelectContent>
@@ -776,7 +775,7 @@ export function Workspace() {
               </details>
             </div>
             <div className='workspace-quick-filters' aria-label='Быстрые фильтры'>
-              <button type='button' className='workspace-actor-filter' aria-pressed={sort === 'newest'} onClick={() => setCatalogFilters({ sort: sort === 'newest' ? 'default' : 'newest', seed: '' })}>Новинки</button>
+              <button type='button' className='workspace-actor-filter' aria-pressed={!sort || sort === 'default' || sort === 'newest' || sort === 'new'} onClick={() => setCatalogFilters({ sort: 'default', seed: '' })}>Новинки</button>
               <button type='button' className='workspace-actor-filter' aria-pressed={!!hideWatched} onClick={() => setCatalogFilters({ hideWatched: !hideWatched })}>Не смотрел</button>
               {!query && recentSearches.length > 0 && <><span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button></>}
             </div>
