@@ -134,7 +134,8 @@ async function excludedCatalogIds(request: IncomingMessage) {
 
 export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Record<string, number>, hiveOnly: CatalogFilm[] = []) {
   const preservedParts = collectionPartIds(collectionByFilm)
-  const publicCatalog = catalog.filter(film => publicMovieVisible(film, preservedParts) || !!knownFilmSeriesFor(film.id))
+  const visible = (film: CatalogFilm) => publicMovieVisible(film, preservedParts) || !!knownFilmSeriesFor(film.id)
+  const publicCatalog = catalog.every(visible) ? catalog : catalog.filter(visible)
   const decades = [...new Set(publicCatalog.map(film => Math.floor(Number(film.release_year) / 10) * 10)
     .filter(year => Number.isInteger(year) && year >= 1880))].sort((a, b) => b - a)
   const episodeCache = new Map<number, { expires: number; request: Promise<CatalogEpisode[]> }>()
