@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadCatalogPage, type CatalogFilters, type CatalogPage } from './local-catalog'
 
 const filters: CatalogFilters = { query: '', kind: 'all', genre: '', actor: '', director: '', pageNumber: 1 }
-const page: CatalogPage = { items: [], total: 0, allTotal: 0, page: 1, genres: [] }
+const page: CatalogPage = { eraPolicy: '1950-classics-v1', items: [], total: 0, allTotal: 0, page: 1, genres: [] }
 
 function transport() {
   const jobs: Array<(value: Response) => void> = []
