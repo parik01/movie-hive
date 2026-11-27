@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareByPopularity, compareByRating, ratingOrderScore } from './catalog-ranking'
+import { compareByPopularity, compareByRating, ratingOrderScore, rankDiscoveryGroup } from './catalog-ranking'
 import { historicalSeriesAdditions } from './catalog-additions'
 import { cinemaUniverseFor } from './cinema-universes'
 import { storyGroupFor } from './connected-stories'
@@ -29,4 +29,14 @@ describe('historical catalog recovery', () => {
     expect(cinemaUniverseFor(1000085271,undefined,'tv')?.key).toBe('mcu')
     expect(storyGroupFor({id:1000085271})?.key).toBe('wandavision-trilogy')
   })
+})
+
+it('keeps established films and series above low-audience releases on the default catalog',()=>{
+  const entries=[
+    {id:1,title:'Classic movie',vote_count:18000,vote_average:8.6,release_date:'1999-01-01',popularity:40},
+    {id:2,title:'Classic show',vote_count:12000,vote_average:8.8,release_date:'2008-01-01',popularity:35},
+    {id:3,title:'New show',vote_count:22,vote_average:9,release_date:'2026-09-01',popularity:100},
+    {id:4,title:'Classic movie 2',vote_count:9000,vote_average:8.1,release_date:'2000-01-01',popularity:20},
+  ]
+  expect(rankDiscoveryGroup(entries,new Date('2026-11-27')).map(f=>f.id)).toEqual([1,2,4,3])
 })

@@ -1,4 +1,4 @@
-import { compareByRating, compareByPopularity, isSeries } from './app/cmps/views/film/view/catalog-ranking'
+import { compareByRating, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
 import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
@@ -63,29 +63,7 @@ function rankDiscovery(films: CatalogFilm[]) {
   const groups: Record<DiscoveryType, CatalogFilm[]> = { movie: [], tv: [], anime: [], cartoon: [] }
   for (const film of new Map(films.map(film => [film.id, film])).values()) groups[discoveryType(film)].push(film)
 
-  for (const group of Object.values(groups)) {
-    if (group.length && group.every(isSeries)) { group.sort(compareByPopularity); continue }
-    const newestYear = group.reduce((latest, film) => Math.max(latest, catalogYear(film)), 0)
-    const maxPopularity = Math.log1p(group.reduce((highest, film) => Math.max(highest, catalogPopularity(film)), 0))
-    const scores = new Map(group.map(film => {
-      const year = catalogYear(film)
-      const age = year ? newestYear - year : 15
-      const rating = Math.min(10, Math.max(0, Number(film.vote_average) || 0)) / 10
-      const popularity = maxPopularity ? Math.log1p(catalogPopularity(film)) / maxPopularity : 0
-      return [film.id, (0.35 + rating * 0.65 + popularity * 1.6) * 0.82 ** age]
-    }))
-    const recent = new Date()
-    recent.setUTCFullYear(recent.getUTCFullYear() - 1)
-    const cutoff = recent.toISOString().slice(0, 10)
-    const releasedRecently = (film: CatalogFilm) => film.release_date !== undefined && film.release_date >= cutoff
-    group.sort((first, second) => {
-      const firstRecent = releasedRecently(first)
-      const secondRecent = releasedRecently(second)
-      if (firstRecent !== secondRecent) return Number(secondRecent) - Number(firstRecent)
-      if (firstRecent) return catalogPopularity(second) - catalogPopularity(first) || compareNewest(first, second)
-      return scores.get(second.id)! - scores.get(first.id)! || compareNewest(first, second)
-    })
-  }
+  for (const type of Object.keys(groups) as DiscoveryType[]) groups[type] = rankDiscoveryGroup(groups[type])
 
   // Interleave the full filtered result so pagination never restarts a group.
   const offsets: Record<DiscoveryType, number> = { movie: 0, tv: 0, anime: 0, cartoon: 0 }

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
 import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 
@@ -135,7 +136,7 @@ export function loadCatalogData(workRoot: URL) {
       for (const [key, value] of Object.entries(item)) if (key !== 'id' && !existing[key] && value !== '') existing[key] = value
     }
   }
-  const importedCatalog = ['recent-movies', 'recent-series', 'historical-series', 'historical-series-tvmaze'].flatMap(name => {
+  const importedCatalog = ['recent-movies', 'recent-series', 'historical-movies', 'historical-series', 'historical-series-tvmaze'].flatMap(name => {
     const path = new URL(`catalog-data/${name}.json`, workRoot)
     return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) as CatalogFilm[] : []
   })
@@ -186,6 +187,7 @@ export function loadCatalogData(workRoot: URL) {
       keys.forEach(key => existingTitles.add(key))
     }
   }
+  const recognition = restoreRecognizedMovies(localCatalog, originalMetadata, russianLabels, wikiData, new Set([423204]))
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   for (const film of localCatalog) {
     const localized = localizedDetails[film.id]
@@ -198,5 +200,5 @@ export function loadCatalogData(workRoot: URL) {
     return [{ ...source, ...localizedDetails[id], id, kind: 'movie', tmdb_type: 'movie', tmdb_id: id,
       cast: 'Gerard Butler|Morgan Freeman|Danny Huston|Jada Pinkett Smith', director: 'Ric Roman Waugh' } as CatalogFilm]
   })
-  return { localCatalog, collectionByFilm, hiveOnly, russianLabels, localizedDetails, catalogById }
+  return { localCatalog, collectionByFilm, hiveOnly, russianLabels, localizedDetails, catalogById, recognition }
 }

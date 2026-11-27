@@ -101,7 +101,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     const wanted = [...new Set([...(ids ?? []), ...(world?.ids ?? []), ...(world?.seriesIds ?? [])])].filter(part => part !== id && !candidates.has(part))
     try {
       const pages = await Promise.all(Array.from({ length: Math.ceil(wanted.length / CATALOG_PAGE_SIZE) }, (_, index) =>
-        lookupCatalog(wanted.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]))))
+        lookupCatalog(wanted.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]), false)))
       for (const item of pages.flat()) if (wanted.includes(item.id)) candidates.set(item.id, item)
     } catch { transportSignal.throwIfAborted() }
     const imdbIds = (world?.imdbIds ?? []).filter(imdb => imdb !== details.film?.imdb_id && ![...candidates.values()].some(item => item.imdb_id === imdb))
@@ -114,13 +114,23 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
         }
       } catch { transportSignal.throwIfAborted() }
     }
+    // Prefer records returned by the catalog over client-side gap fillers.
+    for (const item of catalogAdditions) {
+      if (!wanted.includes(item.id) || sameCatalogIdentity(item, details.film) || [...candidates.values()].some(found => sameCatalogIdentity(found, item))) continue
+      candidates.set(item.id, item)
+    }
     const legacyUniverse = details.universe
     const related = isTv ? [] : orderedFilmParts([...candidates.values()].filter(item => item.id !== id && item.tmdb_type !== 'tv' && item.kind !== 'tv' && (group || legacyUniverse
       ? !!ids?.includes(item.id)
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
     const universeItems = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (
       !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
-    const connected = await resolveStoryGroup(details.film, lookupCatalog, AbortSignal.any([transportSignal, AbortSignal.timeout(6000)])).catch(() => undefined)
+    const connected = await resolveStoryGroup(details.film, async (ids, signal) => {
+      const real = await lookupCatalog(ids, signal, false)
+      const wanted = new Set(ids.split(',').map(Number))
+      const resolved = [...real, ...[...candidates.values()].filter(item => wanted.has(item.id) && !real.some(found => sameCatalogIdentity(found, item)))]
+      return resolved
+    }, AbortSignal.any([transportSignal, AbortSignal.timeout(6000)])).catch(() => undefined)
     transportSignal.throwIfAborted()
     const sameWorld = !!connected && connected.key === world?.key
     const relationById = new Map(sameWorld ? connected!.items.map(item => [item.id, item.relation] as const) : [])
@@ -133,10 +143,14 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
 
   }, signal)
 }
-export async function lookupCatalog(ids: string, signal: AbortSignal) {
+function sameCatalogIdentity(a: CatalogSummary, b: CatalogSummary) {
+  return a.id === b.id || (!!a.imdb_id && a.imdb_id === b.imdb_id) || (!!a.tmdb_id && a.tmdb_id === b.tmdb_id && !!a.tmdb_type && a.tmdb_type === b.tmdb_type)
+}
+export async function lookupCatalog(ids: string, signal: AbortSignal, includeFallback = true) {
   const items = await catalogRequest<CatalogSummary[]>('/lookup', { ids }, signal)
+  if (!includeFallback) return items
   const wanted = new Set(ids.split(',').map(Number))
-  return [...items, ...catalogAdditions.filter(item => wanted.has(item.id) && !items.some(found => found.id === item.id))]
+  return [...items, ...catalogAdditions.filter(item => wanted.has(item.id) && !items.some(found => sameCatalogIdentity(found, item)))]
 }
 export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   const existing = await catalogRequest<CatalogSeries[]>('/series', { ids: ids.join(',') }, signal)

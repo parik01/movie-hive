@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom'
 
+// Browser-only mocks; integration tests may use the Node environment.
+if (typeof document !== 'undefined') {
 // Mock WebGL context for tests
 const mockWebGLContext = {
   canvas: document.createElement('canvas'),
@@ -103,6 +105,8 @@ Object.defineProperty(navigator, 'getUserMedia', {
 
 // Mock performance API
 Object.defineProperty(window, 'performance', {
+  writable: true,
+  configurable: true,
   value: {
     now: vi.fn(() => Date.now()),
     mark: vi.fn(),
@@ -121,3 +125,5 @@ beforeEach(() => {
   localStorageMock.removeItem.mockClear()
   localStorageMock.clear.mockClear()
 })
+
+}
