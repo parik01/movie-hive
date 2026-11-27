@@ -11,7 +11,8 @@ export function ratingOrderScore(film: CatalogSummary) {
   // Legacy TVmaze entries have no count. Treat their rating as a lower-confidence
   // observation rather than inventing a count. TMDB and TVmaze have different vote scales.
   const tvmaze = film.rating_source === 'tvmaze' || (film.id <= -1000000 && film.id > -2000000)
-  const confidence = count ? count / (count + (tvmaze ? 75 : 500)) : (tvmaze ? .55 : .35)
+  const weight = Math.min(100,positive(film.tvmaze_weight))
+  const confidence = count ? count / (count + (tvmaze ? 75 : 500)) : (tvmaze ? .35 + .5 * weight / 100 : .35)
   return prior + (rating - prior) * confidence
 }
 export function popularityOrderScore(film: CatalogSummary) {
@@ -19,7 +20,7 @@ export function popularityOrderScore(film: CatalogSummary) {
   const tvmaze = film.rating_source === 'tvmaze' || (film.id <= -1000000 && film.id > -2000000)
   // Mix long-term audience participation and current popularity; do not penalize
   // an entire era or treat recent releases as automatically more popular.
-  return 1.65 * Math.log1p(votes / (tvmaze ? 5 : 40)) + Math.log1p(positive(film.popularity))
+  return 1.65 * Math.log1p(votes / (tvmaze ? 5 : 40)) + Math.log1p(positive(film.popularity)) + 8 * Math.min(100,positive(film.tvmaze_weight)) / 100
 }
 export function compareByRating(a: CatalogSummary,b: CatalogSummary) {
   return ratingOrderScore(b)-ratingOrderScore(a) || positive(b.vote_count)-positive(a.vote_count) || popularityOrderScore(b)-popularityOrderScore(a) || a.id-b.id
