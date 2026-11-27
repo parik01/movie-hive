@@ -66,6 +66,14 @@ export function DisplaySettings() {
         </select>
       </label>
       <label className='workspace-settings-option'>
+        <span>Автоматически менять источник при ошибке</span>
+        <input type='checkbox' checked={preferences.autoFallback !== false} onChange={event => setPreferences(updatePersistentSetting('autoFallback', event.target.checked))} />
+      </label>
+      <label className='workspace-settings-option'>
+        <span>Скрывать спойлеры непросмотренных серий</span>
+        <input type='checkbox' checked={preferences.hideEpisodeSpoilers !== false} onChange={event => setPreferences(updatePersistentSetting('hideEpisodeSpoilers', event.target.checked))} />
+      </label>
+      <label className='workspace-settings-option'>
         <span>Автопереход к следующей серии</span>
         <input type='checkbox' checked={preferences.autoplayNextEpisode ?? false} onChange={event =>
           setPreferences(updatePersistentSetting('autoplayNextEpisode', event.target.checked))} />
