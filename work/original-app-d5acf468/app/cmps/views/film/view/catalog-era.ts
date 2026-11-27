@@ -1,0 +1,22 @@
+// Public discovery policy. Never delete archived entries or personal library data.
+export const EARLIEST_MOVIE_YEAR = 1950
+export const ERA_POLICY = '1950-classics-v1'
+// Editorial exceptions, verified against the current catalog.
+export const classicMovieIds = new Set([775,234,10098,653,962,643,961,19,780,26317,143,832,901,3035,138,136,244,10787,229,3082,630,770,914,223,15,963,289,996,1585,5156,1092])
+// Existing live catalog records excluded by this policy (legacy VPS compatibility).
+// Do not use these as a permanent substitute for the server-side year policy.
+export const legacyArchivedMovieIds = [5698,618,992,631,28978,626,779,3063,3078,260,37719,777,900,940,10907,3083,995,776,596,981,3085,20334,11462,16305,198,31997,21734,212,1939,22584,13321,4174,851,28580,303,910,887,648,3767,11881,678,3766,16391,1580,3090,19542,11016,11898,15794] as const
+type MovieRecord = { id: number; kind?: string | number; release_year?: string | number }
+export function publicMovieVisible(film: MovieRecord, collectionParts: ReadonlySet<number>) {
+  const year = Number(film.release_year)
+  return film.kind !== 'movie' || !Number.isFinite(year) || year <= 0 || year >= EARLIEST_MOVIE_YEAR || classicMovieIds.has(film.id) || collectionParts.has(film.id)
+}
+export function collectionPartIds(collectionByFilm: Record<string, number>) {
+  const groups = new Map<number, number[]>()
+  for (const [id, group] of Object.entries(collectionByFilm)) {
+    if (!Number.isSafeInteger(group) || group <= 0 || !Number.isSafeInteger(Number(id))) continue
+    const ids = groups.get(group) ?? []
+    ids.push(Number(id)); groups.set(group, ids)
+  }
+  return new Set([...groups.values()].filter(ids => ids.length > 1).flat())
+}
