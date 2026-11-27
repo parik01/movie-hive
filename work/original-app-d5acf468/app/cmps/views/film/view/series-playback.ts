@@ -9,14 +9,19 @@ export function playbackQuery(id: number, provider: string, target?: EpisodeProg
   return '/api/playback?' + query
 }
 type Health = { success: number; failure: number; startup: number }
-export function createSourceHealth() {
+export function createSourceHealth(storageKey?: string) {
   const values = new Map<string, Health>()
+  if (storageKey) try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]') as [string, Health][]
+    for (const [id, value] of saved.slice(0, 12)) if (typeof id === 'string' && value && [value.success,value.failure,value.startup].every(n=>Number.isFinite(n) && n>=0)) values.set(id,value)
+  } catch {}
   return {
     record(id: string, success: boolean, startup = 0) {
       if (!id || id === 'auto') return
       const old = values.get(id) ?? { success: 0, failure: 0, startup: 0 }
       values.set(id, { success: old.success + Number(success), failure: old.failure + Number(!success),
         startup: success ? (old.success ? old.startup * .7 + startup * .3 : startup) : old.startup })
+      if (storageKey) try { sessionStorage.setItem(storageKey, JSON.stringify([...values].slice(0,12))) } catch {}
     },
     order(ids: string[]) {
       const score = (id: string) => { const h = values.get(id); return h ? (h.success ? 10 : 0) + h.success - h.failure * 8 - h.startup / 10000 : 0 }
