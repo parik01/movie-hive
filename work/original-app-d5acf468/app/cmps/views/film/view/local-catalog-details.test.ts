@@ -99,7 +99,7 @@ it('resolves Toy Story installments separately from the cinematic universe', asy
   expect(result.cinematicUniverse?.items.map(item => item.id)).toContain(718789)
   expect(result.related.map(item => item.id)).not.toContain(718789)
   expect(result.related.map(item => item.id)).not.toContain(1084242)
-  expect(mock).toHaveBeenCalledTimes(2)
+  expect(mock).toHaveBeenCalledTimes(3)
 })
 
 it('restores the omitted second Avatar film when the old API has no record', async () => {
@@ -138,4 +138,47 @@ it('connects VisionQuest to both the WandaVision trilogy and the mixed-media MCU
   expect(result.connectedStories?.items.map(item=>item.id)).toEqual([-1041748,-1058948])
   expect(result.related).toEqual([])
   expect(result.franchiseIds).toBeUndefined()
+})
+
+
+it('resolves Alien and Alien: Earth in both directions without counting the series as a film installment', async () => {
+  const films = [
+    {id:348,title:'Alien',tmdb_type:'movie',release_year:1979},
+    {id:679,title:'Aliens',tmdb_type:'movie',release_year:1986},
+    {id:-70001,title:'Alien: Earth',tmdb_type:'tv',imdb_id:'tt13623632',release_year:2025},
+    {id:-70002,title:'Unrelated title',tmdb_type:'tv',imdb_id:'tt9999999',release_year:2025},
+  ]
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/import-match')) {
+      const queries = JSON.parse(String(init?.body)) as {imdb:string}[]
+      return new Response(JSON.stringify(queries.map(query=>films.filter(item=>item.imdb_id===query.imdb))))
+    }
+    const params = new URL(url,'https://example.test').searchParams
+    if (url.includes('/item?')) return new Response(JSON.stringify({film:{...films.find(item=>item.id===Number(params.get('id'))),cast:''},related:[]}))
+    const ids = params.get('ids')?.split(',').map(Number) ?? []
+    return new Response(JSON.stringify(films.filter(item=>ids.includes(item.id))))
+  }))
+  const movie = await loadCatalogDetails(348)
+  const series = await loadCatalogDetails(-70001)
+  expect(movie.cinematicUniverse?.key).toBe('alien')
+  expect(movie.cinematicUniverse?.items.map(item=>item.id)).toContain(-70001)
+  expect(movie.related.map(item=>item.id)).not.toContain(-70001)
+  expect(series.cinematicUniverse?.items.map(item=>item.id)).toEqual(expect.arrayContaining([348,679]))
+  expect(series.related).toEqual([])
+  expect(series.franchiseIds).toBeUndefined()
+})
+
+it('keeps animation spin-offs in the correct universe, not another Disney franchise', async () => {
+  const { cinemaUniverseFor } = await import('./cinema-universes')
+  expect(cinemaUniverseFor(-80001,'tt13622956','tv')?.key).toBe('zootopia')
+  expect(cinemaUniverseFor(-80002,'tt13622958','tv')?.key).toBe('big-hero-six')
+  expect(cinemaUniverseFor(-80003,'tt11981568','tv')?.key).toBe('cars')
+  expect(cinemaUniverseFor(-80004,'tt13159924','tv')?.key).toBe('the-boys')
+  expect(cinemaUniverseFor(-80005,'tt33043892','tv')?.key).toBe('dexter')
+  expect(cinemaUniverseFor(-80006,'tt15435876','tv')?.key).toBe('batman-reeves')
+  expect(cinemaUniverseFor(-80007,'tt26545355','tv')?.key).toBe('dcu')
+  expect(cinemaUniverseFor(414906,undefined,'movie')?.key).toBe('batman-reeves')
+  expect(cinemaUniverseFor(268,undefined,'movie')).toBeUndefined()
+  expect(cinemaUniverseFor(-80008,'tt9999999','tv')).toBeUndefined()
+  expect(cinemaUniverseFor(348,undefined,'tv')).toBeUndefined()
 })
