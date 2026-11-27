@@ -34,6 +34,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const [delay, setDelay] = useState(0)
   const subtitleChoice = useRef('')
   const cueTimes = useRef(new WeakMap<TextTrackCue, { start: number; end: number }>())
+  const lastTouchAt = useRef(0)
   const lastTap = useRef<{ time: number; side: number } | undefined>(undefined)
   const reveal = () => {
     clearTimeout(hideTimer.current)
@@ -109,7 +110,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       for (const cue of Array.from(track.cues ?? [])) {
         const old = cueTimes.current.get(cue) ?? { start: cue.startTime, end: cue.endTime }
         cueTimes.current.set(cue, old)
-        try { cue.startTime = Math.max(0, old.start + delay); cue.endTime = Math.max(cue.startTime + .01, old.end + delay) } catch {}
+        const start = Math.max(0, old.start + delay), end = Math.max(start + .01, old.end + delay)
+        if (cue.startTime === start && cue.endTime === end) continue
+        try { if (start > cue.endTime) cue.endTime = end; cue.startTime = start; cue.endTime = end } catch {}
       }
     }
     adjust()
@@ -172,9 +175,10 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       if (event.key.toLowerCase() === 't') { event.preventDefault(); setTheater(value => !value) }
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); void toggleFullscreen() }
     }}>
-    <div className='hive-player-video' tabIndex={0} aria-label='Видео' onDoubleClick={event => { if (available && !(event.target as HTMLElement).closest('button,select,input')) void toggleFullscreen() }}
+    <div className='hive-player-video' tabIndex={0} aria-label='Видео' onDoubleClick={event => { if (available && Date.now() - lastTouchAt.current > 500 && !(event.target as HTMLElement).closest('button,select,input')) void toggleFullscreen() }}
       onPointerUp={event => {
         if (event.pointerType !== 'touch' || !available || (event.target as HTMLElement).closest('button,select,input')) return
+        lastTouchAt.current = Date.now()
         const rect = event.currentTarget.getBoundingClientRect(), x = (event.clientX - rect.left) / rect.width
         const side = x < .35 ? -1 : x > .65 ? 1 : 0, now = Date.now(), last = lastTap.current
         if (side && last?.side === side && now - last.time < 350) { seek((videoRef.current?.currentTime ?? state.time) + side * 10); lastTap.current = undefined }
