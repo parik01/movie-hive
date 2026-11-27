@@ -11,8 +11,10 @@ export function playbackQuery(id: number, provider: string, target?: EpisodeProg
 type Health = { success: number; failure: number; startup: number }
 export function createSourceHealth(storageKey?: string) {
   const values = new Map<string, Health>()
+  const healthStorage = 'movie-hive-source-health-v1'
   if (storageKey) try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]') as [string, Health][]
+    const all = JSON.parse(localStorage.getItem(healthStorage) ?? '{}') as Record<string, [string, Health][]>
+    const saved = all[storageKey] ?? []
     for (const [id, value] of saved.slice(0, 12)) if (typeof id === 'string' && value && [value.success,value.failure,value.startup].every(n=>Number.isFinite(n) && n>=0)) values.set(id,value)
   } catch {}
   return {
@@ -21,7 +23,12 @@ export function createSourceHealth(storageKey?: string) {
       const old = values.get(id) ?? { success: 0, failure: 0, startup: 0 }
       values.set(id, { success: old.success + Number(success), failure: old.failure + Number(!success),
         startup: success ? (old.success ? old.startup * .7 + startup * .3 : startup) : old.startup })
-      if (storageKey) try { sessionStorage.setItem(storageKey, JSON.stringify([...values].slice(0,12))) } catch {}
+      if (storageKey) try {
+        const all = JSON.parse(localStorage.getItem(healthStorage) ?? '{}') as Record<string, [string, Health][]>
+        delete all[storageKey]
+        all[storageKey] = [...values].slice(0,12)
+        localStorage.setItem(healthStorage, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-100))))
+      } catch {}
     },
     order(ids: string[]) {
       const score = (id: string) => { const h = values.get(id); return h ? (h.success ? 10 : 0) + h.success - h.failure * 8 - h.startup / 10000 : 0 }
