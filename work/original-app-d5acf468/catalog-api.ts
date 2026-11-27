@@ -1,3 +1,4 @@
+import { compareByRating, compareByPopularity, isSeries } from './app/cmps/views/film/view/catalog-ranking'
 import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
@@ -13,8 +14,8 @@ const universes = [
 ]
 
 function summarize(film: CatalogFilm): CatalogSummary {
-  const { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, tmdb_type, tmdb_id, genres } = film
-  return { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, tmdb_type, tmdb_id, genres }
+  const { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres } = film
+  return { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres }
 }
 
 const matchTitle = (title: string) => title.normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -63,6 +64,7 @@ function rankDiscovery(films: CatalogFilm[]) {
   for (const film of new Map(films.map(film => [film.id, film])).values()) groups[discoveryType(film)].push(film)
 
   for (const group of Object.values(groups)) {
+    if (group.length && group.every(isSeries)) { group.sort(compareByPopularity); continue }
     const newestYear = group.reduce((latest, film) => Math.max(latest, catalogYear(film)), 0)
     const maxPopularity = Math.log1p(group.reduce((highest, film) => Math.max(highest, catalogPopularity(film)), 0))
     const scores = new Map(group.map(film => {
@@ -346,11 +348,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             results = find(query)
             alternative = !results.length && query ? alternateCatalogQuery(query) : ''
             if (alternative) results = find(alternative)
-            if (sort === 'rating') results.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0))
+            if (sort === 'rating') results.sort(compareByRating)
             if (sort === 'default' && !query.trim()) results = rankDiscovery(results)
             if (sort === 'newest' || sort === 'default' && query.trim()) results.sort(compareNewest)
             if (sort === 'oldest') results.sort((a, b) => (Number(a.release_year) || Infinity) - (Number(b.release_year) || Infinity))
-            if (sort === 'popular') results.sort((a, b) => (Number(b.popularity) || 0) - (Number(a.popularity) || 0))
+            if (sort === 'popular') results.sort(compareByPopularity)
             if (sort === 'shuffle') {
               results.sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed) || a.id - b.id)
             }
