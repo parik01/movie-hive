@@ -389,11 +389,11 @@ export function FilmCardDialog() {
               <h3 id='film-card-player-title' tabIndex={-1} ref={playerHeadingRef}>Плеер</h3>
               <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined} autoResume={shouldResume} />
             </section>}
-            {currentDetails && (!!currentDetails.related.length || partSlots.length > 1) && <section className='film-card-universe film-card-franchise' aria-labelledby='film-card-universe-title'>
+            {currentDetails && (!!currentDetails.related.length || awardIds.length > 1) && <section className='film-card-universe film-card-franchise' aria-labelledby='film-card-universe-title'>
               <div className='film-card-franchise-header'>
                 <div><h3 id='film-card-universe-title'>{currentDetails.universe ? 'В этой вселенной' : 'Другие части серии'}</h3>
                   <p>{currentDetails.universe || currentDetails.collectionName || 'Порядок выхода фильмов'}</p></div>
-                <ProgressPill label='Просмотрено частей' count={watchedParts} total={currentDetails.universe ? related.length + 1 : partSlots.length} tone='franchise' />
+                <ProgressPill label='Просмотрено частей' count={currentDetails.universe ? watchedParts : awardCount} total={currentDetails.universe ? related.length + 1 : awardIds.length} tone='franchise' />
               </div>
               {awardKey && <p className='film-card-franchise-award' data-earned={awardEarned || undefined}>Достижение: {awardTitle} · {awardEarned ? 'Получено' : awardCount + ' / ' + awardIds.length + ' частей'}</p>}
               <ul>
