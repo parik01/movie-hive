@@ -182,3 +182,24 @@ it('keeps animation spin-offs in the correct universe, not another Disney franch
   expect(cinemaUniverseFor(-80008,'tt9999999','tv')).toBeUndefined()
   expect(cinemaUniverseFor(348,undefined,'tv')).toBeUndefined()
 })
+
+
+it('recognizes the real VisionQuest catalog URL even when IMDb metadata is missing', async () => {
+  const films = [
+    { id:1726, title:'Iron Man', tmdb_type:'movie', release_year:2008 },
+    { id:1000085271, title:'WandaVision', tmdb_type:'tv', release_year:2021 },
+    { id:1000138501, title:'Agatha All Along', tmdb_type:'tv', release_year:2024 },
+    { id:1000213375, title:'VisionQuest', tmdb_type:'tv', release_year:2026 },
+  ]
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('/item?')) return new Response(JSON.stringify({film:{...films[3],cast:''},related:[]}))
+    if (url.endsWith('/import-match')) return new Response('[]', {status:404})
+    const ids = new URL(url,'https://example.test').searchParams.get('ids')?.split(',').map(Number) ?? []
+    return new Response(JSON.stringify(films.filter(item=>ids.includes(item.id))))
+  }))
+  const result = await loadCatalogDetails(1000213375)
+  expect(result.cinematicUniverse?.key).toBe('mcu')
+  expect(result.cinematicUniverse?.items.map(item=>item.id)).toEqual(expect.arrayContaining([1726,1000085271,1000138501]))
+  expect(result.connectedStories?.items.map(item=>item.id)).toEqual([1000085271,1000138501])
+  expect(result.franchiseIds).toBeUndefined()
+})
