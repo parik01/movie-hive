@@ -53,6 +53,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     return saved && Object.hasOwn(providerNames, saved) ? saved : 'auto'
   })
   const [activeProvider, setActiveProvider] = useState('')
+  const attemptedProviders = useRef(new Set<string>())
+  const [fallbackNote, setFallbackNote] = useState('')
   const [hlsLevels, setHlsLevels] = useState<{ index: number; label: string }[]>([])
   const [hlsLevel, setHlsLevel] = useState(-1)
   const [audioOptions, setAudioOptions] = useState<AudioOption[]>([])
@@ -268,7 +270,14 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     }
   }, [sessionId, source?.url])
 
-  async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined) {
+  async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined, fallback = false) {
+    if (!fallback) { attemptedProviders.current.clear(); setFallbackNote('') }
+    attemptedProviders.current.add(selectedProvider)
+    const previousVideo = player.current
+    const sameTarget = positionKey(target) === positionKey(playbackTarget)
+    const previousPosition = sameTarget && previousVideo && Number.isFinite(previousVideo.duration) && previousVideo.currentTime > 0
+      ? { time: previousVideo.currentTime, play: fallback ? resume.current.play : !previousVideo.paused }
+      : undefined
     setUpNext(undefined)
     request.current?.abort()
     if (player.current) savePosition(player.current, playbackTarget)
@@ -301,7 +310,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       setSessionId(id => id + 1)
       const savedEntry = library.films[film.tmdbId]
       if (savedEntry?.resumeHidden) library.updateFilm(film.tmdbId, { resumeHidden: false })
-      resume.current = { time: savedEntry?.playback?.[positionKey(target)]?.time ?? 0, play: true }
+      resume.current = previousPosition ?? { time: savedEntry?.playback?.[positionKey(target)]?.time ?? 0, play: true }
       lastSaved.current = Date.now()
       const quality = rememberedQuality() ?? currentSettings.playbackQuality ?? 'auto'
       const automatic = sources.findIndex(item => /^(авто|auto)$/i.test(item.label))
@@ -309,7 +318,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       const preferred = quality === 'auto' ? automatic : closestQuality(heights, Number(quality))
       const fallback = quality === 'auto' ? closestQuality(heights, 720) : automatic
       setQuality(Math.max(0, preferred >= 0 ? preferred : fallback))
-      setActiveProvider(data.provider ?? '')
+      if (data.provider) attemptedProviders.current.add(data.provider)
+      setActiveProvider(data.provider ?? selectedProvider)
       setSources(sources)
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof DOMException && cause.name === 'TimeoutError'
@@ -323,6 +333,16 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     }
   }
 
+  useEffect(() => {
+    if (!error || loading || provider !== 'auto' || getPersistentSettings().autoFallback === false) return
+    const alternative = Object.keys(providerNames).find(id => !attemptedProviders.current.has(id))
+    if (!alternative) return
+    const timer = window.setTimeout(() => {
+      setFallbackNote('Пробуем другой источник: ' + providerNames[alternative])
+      void start(alternative, source ? playbackTarget : undefined, true)
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [error, loading, provider, source?.url, playbackTarget])
   function selectQuality(index: number, play = player.current && player.current.readyState > 0 ? !player.current.paused : resume.current.play) {
     if (index === quality) return
     const video = player.current
@@ -382,6 +402,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   })
 
   return <section className='film-card-playback' aria-label='Плеер'>
+    {fallbackNote && <p className='film-card-hint' role='status'>{fallbackNote}</p>}
     {!source && <div className='film-card-playback-quality'>
       <span>Источник</span>
       <Select value={provider} onValueChange={value => {
