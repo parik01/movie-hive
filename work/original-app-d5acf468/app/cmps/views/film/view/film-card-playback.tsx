@@ -393,7 +393,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   }
 
   useEffect(() => {
-    if (!error || loading || provider !== 'auto' || getPersistentSettings().autoFallback === false) return
+    if (!error || loading || provider !== 'auto' || getPersistentSettings().autoFallback === false || !navigator.onLine) return
     const alternative = sourceHealth.order(Object.keys(providerNames)).find(id => !attemptedProviders.current.has(id))
     if (!alternative) return
     const timer = window.setTimeout(() => {
@@ -513,7 +513,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
             useLibrary.getState().recordWatchDay(film.tmdbId, key, day, snapshotFilm(film))
           if (Date.now() - lastActivitySave.current >= 30_000) flushWatchTime()
         }
-        const video = event.currentTarget
         if (episodic && playbackTarget && !video.paused && !video.seeking && navigator.onLine && document.visibilityState === 'visible' && video.duration - video.currentTime <= 30 && video.duration - video.currentTime > 0 && video.readyState >= 3) {
           const index = orderedEpisodes.findIndex(item => item.season === playbackTarget.season && item.episode === playbackTarget.episode)
           const next = index >= 0 ? orderedEpisodes[index + 1] : undefined
@@ -558,6 +557,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     </PlayerChrome>
     {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, targetRef.current) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, targetRef.current) } }}>Другой источник</button>}</p>}
     {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
-      entry={entry} fallback={posterUrl(film)} disabled={false} onSelect={target => { void start(provider, target) }} />}
+      entry={entry} fallback={posterUrl(film)} disabled={loading} onSelect={target => { void start(provider, target); document.querySelector('.hive-player-surface')?.scrollIntoView({ block: 'center' }) }} />}
   </section>
 }
