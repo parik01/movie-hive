@@ -9,6 +9,8 @@ export const genreNames: Record<string, string> = {
   Thriller: 'Триллер', War: 'Военный', Western: 'Вестерн',
   'Anime': 'Аниме', 'Science-Fiction': 'Фантастика', 'Supernatural': 'Сверхъестественное',
   Foreign: 'Зарубежное', Medical: 'Медицина', Legal: 'Юридическое', Espionage: 'Шпионское',
+  'Action & Adventure': 'Боевик и приключения', 'Sci-Fi & Fantasy': 'Фантастика и фэнтези',
+  'War & Politics': 'Война и политика', Kids: 'Детское', Soap: 'Мыльная опера', Reality: 'Реалити-шоу', Talk: 'Ток-шоу',
   Children: 'Детское', Sports: 'Спорт', Food: 'Кулинария', Travel: 'Путешествия', Adult: 'Для взрослых',
 }
 export const kindNames = { movie: 'Фильм', tv: 'Сериал', cartoon: 'Мультфильм', anime: 'Аниме' }
