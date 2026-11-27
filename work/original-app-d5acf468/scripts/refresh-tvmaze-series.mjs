@@ -15,7 +15,7 @@ const aliasLimit=Math.min(1000,Math.max(0,Number(process.env.MOVIE_HIVE_TV_ALIAS
 const cyr=/[А-Яа-яЁё]/
 const validImdb=id=>typeof id==='string'&&/^tt\d{5,12}$/.test(id)
 const yearOf=s=>Number(String(s.premiered||'').slice(0,4))
-const allowed=s=>Number.isSafeInteger(s?.id)&&s.id>0&&s.id<1000000&&s.type==='Scripted'&&validImdb(s.externals?.imdb)&&/^\d{4}-\d{2}-\d{2}$/.test(s.premiered||'')&&yearOf(s)>=1950&&s.premiered<=new Date().toISOString().slice(0,10)&&s.image?.medium?.startsWith('https://static.tvmaze.com/')&&typeof s.name==='string'&&s.name.trim()&&!s.genres?.includes('Adult')
+const allowed=s=>Number.isSafeInteger(s?.id)&&s.id>0&&s.id<1000000&&['Scripted','Animation'].includes(s.type)&&validImdb(s.externals?.imdb)&&/^\d{4}-\d{2}-\d{2}$/.test(s.premiered||'')&&yearOf(s)>=1950&&s.premiered<=new Date().toISOString().slice(0,10)&&s.image?.medium?.startsWith('https://static.tvmaze.com/')&&typeof s.name==='string'&&s.name.trim()&&!s.genres?.includes('Adult')
 const positive=n=>Number.isFinite(Number(n))?Math.max(0,Number(n)):0
 const score=s=>positive(s.weight)*.85+positive(s.rating?.average)*1.5
 const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
@@ -48,7 +48,7 @@ function chooseBalanced(shows){
 }
 function row(s,local){
   const imdb=s.externals.imdb, original=s.name.trim()
-  const result={id:-1000000-s.id,tmdb_type:'tv',kind:s.genres?.includes('Anime')?'anime':s.type==='Animation'?'cartoon':'tv',title:local.title,original_title:original,imdb_id:imdb,tvmaze_id:s.id,release_year:yearOf(s),release_date:s.premiered,poster_url:s.image.medium,vote_average:positive(s.rating?.average)||'',rating_source:'tvmaze',tvmaze_weight:positive(s.weight),genres:(s.genres??[]).join(', '),cast:'',source_tvmaze:source(s),source_metadata_license:'CC BY-SA 4.0',...(local.wikidata&&{source_wikidata:local.wikidata}),...(local.description&&{metadata_description:local.description}),...(s.averageRuntime&&{runtime:s.averageRuntime})}
+  const result={id:-1000000-s.id,tmdb_type:'tv',kind:s.genres?.includes('Anime')||(s.type==='Animation'&&s.language==='Japanese')?'anime':s.type==='Animation'?'cartoon':'tv',title:local.title,original_title:original,imdb_id:imdb,tvmaze_id:s.id,release_year:yearOf(s),release_date:s.premiered,poster_url:s.image.medium,vote_average:positive(s.rating?.average)||'',rating_source:'tvmaze',tvmaze_weight:positive(s.weight),genres:(s.genres??[]).join(', '),cast:'',source_tvmaze:source(s),source_metadata_license:'CC BY-SA 4.0',...(local.wikidata&&{source_wikidata:local.wikidata}),...(local.description&&{metadata_description:local.description}),...(s.averageRuntime&&{runtime:s.averageRuntime})}
   // Keep untranslated descriptions out of the Russian synopsis. Full plot/season details remain on-demand.
   if(cyr.test(original)&&cyr.test(strip(s.summary)))result.overview=strip(s.summary)
   return result
