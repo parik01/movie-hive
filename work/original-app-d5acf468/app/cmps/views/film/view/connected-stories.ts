@@ -31,7 +31,7 @@ export async function resolveStoryGroup(film: CatalogSummary, lookup: (ids: stri
       .then(async response => response.ok ? await response.json() as CatalogSummary[][] : []).catch(() => []) : Promise.resolve([]),
   ])
   signal.throwIfAborted()
-  const entries = group.members.flatMap(member => {
+  const entries = group.members.flatMap<CatalogSummary & { relation: string }>(member => {
     const item = member.id === film.id || (member.imdb && member.imdb === film.imdb_id) ? film : member.id !== undefined
       ? byId.find(item => item.id === member.id)
       : byImdb.flat().find(item=>item.imdb_id === member.imdb)
