@@ -1,3 +1,4 @@
+import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
@@ -132,7 +133,9 @@ async function excludedCatalogIds(request: IncomingMessage) {
 }
 
 export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Record<string, number>, hiveOnly: CatalogFilm[] = []) {
-  const decades = [...new Set(catalog.map(film => Math.floor(Number(film.release_year) / 10) * 10)
+  const preservedParts = collectionPartIds(collectionByFilm)
+  const publicCatalog = catalog.filter(film => publicMovieVisible(film, preservedParts) || !!knownFilmSeriesFor(film.id))
+  const decades = [...new Set(publicCatalog.map(film => Math.floor(Number(film.release_year) / 10) * 10)
     .filter(year => Number.isInteger(year) && year >= 1880))].sort((a, b) => b - a)
   const episodeCache = new Map<number, { expires: number; request: Promise<CatalogEpisode[]> }>()
   function loadEpisodes(film: CatalogFilm): Promise<CatalogEpisode[]> {
@@ -213,14 +216,14 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     }
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
-  const searchCatalog = createCatalogFilter(catalog)
+  const searchCatalog = createCatalogFilter(publicCatalog)
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
   const selectionCache = new Map<string, { results: CatalogFilm[]; correctedQuery: string; expires: number }>()
   const selectionCacheLimit = 24
   const selectionCacheTtl = 60_000
-  const genres = [...new Set(catalog.flatMap(film => String(film.genres || '').split(', ').filter(Boolean)))]
-  const movies = catalog.filter(film => film.tmdb_type === 'movie' || film.kind === 'movie')
+  const genres = [...new Set(publicCatalog.flatMap(film => String(film.genres || '').split(', ').filter(Boolean)))]
+  const movies = publicCatalog.filter(film => film.tmdb_type === 'movie' || film.kind === 'movie')
   const movieGenres = [...new Set(movies.flatMap(film => String(film.genres || '').split(', ').filter(Boolean)))]
   const collectionMembers = new Map<number, CatalogFilm[]>()
   for (const film of catalog) {
@@ -361,7 +364,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const start = (page - 1) * CATALOG_PAGE_SIZE
           return send({
             items: results.slice(start, start + CATALOG_PAGE_SIZE).map(film => summaries.get(film.id)),
-            total: results.length, allTotal: catalog.length, page, genres: includeAdult ? genres : genres.filter(value => value !== 'Adult'), decades,
+            total: results.length, allTotal: publicCatalog.length, eraPolicy: ERA_POLICY, page, genres: includeAdult ? genres : genres.filter(value => value !== 'Adult'), decades,
             ...(alternative && results.length && { correctedQuery: alternative }),
           })
         }
@@ -432,7 +435,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const source = byId.get(id)
         const sourceGenres = String(source?.genres || param('genres', 320)).split(', ').filter(Boolean)
         const excluded = new Set(param('excluded', 1200).split(',').slice(0, 64).map(Number))
-        return send(similarFilm({ tmdbId: id, kind, genres: sourceGenres }, catalog, excluded) ?? null)
+        return send(similarFilm({ tmdbId: id, kind, genres: sourceGenres }, publicCatalog, excluded) ?? null)
       }
       default:
         return send({ error: 'Unknown route' }, 404)
