@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { mergeWatchDays, type WatchDays } from './watch-history'
+import { mergeWatchDays, mergeWatchSessions, type WatchDays, type WatchSessions } from './watch-history'
 import type { FilmData } from '@/vf/utils/films'
 import type { GameResult } from '../../choice-games'
 import { achievementProgress, achievementTickets, ticketIds, type AchievementTicketId } from './achievement-tickets'
@@ -50,6 +50,7 @@ export interface FilmEntry {
   playback?: Record<string, PlaybackProgress>
   playbackPreference?: FilmPlaybackPreference
   watchDays?: WatchDays
+  watchSessions?: WatchSessions
   franchiseAwards?: Record<string, FranchiseAward>
 }
 export const collectionColors = ['amber', 'plum', 'teal', 'ink'] as const
@@ -83,6 +84,7 @@ interface LibraryState extends LibraryData {
   recordGame: (result: GameResult, ownerId: string | null) => void
   updateFilm: (id: number, patch: FilmEntry) => void
   claimFranchise: (key: string, title: string, ids: readonly number[]) => boolean
+  recordWatchTime: (id: number, day: string, session: string, key: string, seconds: number, nightSeconds: number, details: FilmData) => void
   recordWatchDay: (id: number, key: string, day: string, details: FilmData) => void
   recordPlayback: (id: number, key: string, progress: Omit<PlaybackProgress, 'updatedAt'>, details: FilmData) => void
   createCollection: (name: string, filmId?: number) => string | undefined
@@ -193,6 +195,14 @@ export const useLibrary = create<LibraryState>((set, get) => {
       const entry = films[anchor]
       return save({ ...data(), films: { ...films, [anchor]: { ...entry, franchiseAwards: { ...entry.franchiseAwards, [key]: { title, earnedAt: Date.now(), total: parts.length } } } } })
     },
+    recordWatchTime(id, day, session, key, seconds, nightSeconds, details) {
+      if (seconds < 1) return
+      const existing = get().films[id]
+      const old = existing?.watchSessions?.[day]?.[session]
+      if (old && old.seconds >= seconds && old.nightSeconds >= nightSeconds) return
+      const watchSessions = mergeWatchSessions(existing?.watchSessions, { [day]: { [session]: { key, seconds, nightSeconds } } })
+      if (watchSessions[day]?.[session]) get().updateFilm(id, { details, watchSessions })
+    },
     recordWatchDay(id, key, day, details) {
       const existing = get().films[id]
       if (existing?.watchDays?.[day]?.[key]) return
@@ -252,7 +262,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     importBackup(backup) {
       const current = data()
       const films = { ...current.films }
-      for (const [id, entry] of Object.entries(backup.films)) films[id] = { ...entry, ...films[id], watchDays: mergeWatchDays(entry.watchDays, films[id]?.watchDays), franchiseAwards: { ...entry.franchiseAwards, ...films[id]?.franchiseAwards } }
+      for (const [id, entry] of Object.entries(backup.films)) films[id] = { ...entry, ...films[id], watchDays: mergeWatchDays(entry.watchDays, films[id]?.watchDays), watchSessions: mergeWatchSessions(entry.watchSessions, films[id]?.watchSessions), franchiseAwards: { ...entry.franchiseAwards, ...films[id]?.franchiseAwards } }
       const collections = new Map(current.collections.map(item => [item.id, item]))
       for (const item of backup.collections) {
         if (current.deletedCollections?.includes(item.id)) continue
