@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createNextPreparation, createSourceHealth, playbackQuery, validSegment } from './series-playback'
+import { resolveStoryGroup, storyGroupFor } from './connected-stories'
+
+afterEach(() => vi.unstubAllGlobals())
+describe('episode preparation', () => {
+  it('matches the exact film, season, episode and provider', async () => {
+    const key = playbackQuery(42, 'a', { season: 2, episode: 3 })
+    expect(key).toBe('/api/playback?id=42&provider=a&season=2&episode=3')
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ sources: [{ label: '720p', url: '/fixture.mp4' }] })))
+    vi.stubGlobal('fetch', fetchMock)
+    const next = createNextPreparation()
+    next.prepare(key); next.prepare(key)
+    const data = await next.take(key, new AbortController().signal)
+    expect(data?.sources?.length).toBe(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(await next.take(key, new AbortController().signal)).toBeUndefined()
+  })
+  it('never reuses a preparation for another episode', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ sources: [{ label: '720p', url: '/fixture.mp4' }] }))))
+    const next = createNextPreparation()
+    next.prepare('/episode-one')
+    expect(await next.take('/episode-two', new AbortController().signal)).toBeUndefined()
+  })
+  it('falls back to the server default until a source has succeeded', () => {
+    const health = createSourceHealth()
+    expect(health.preferred(['a','b'])).toBe('auto')
+    health.record('b',true,1000)
+    expect(health.preferred(['a','b'])).toBe('b')
+    health.record('b',false); health.record('b',false)
+    expect(health.preferred(['a','b'])).toBe('auto')
+  })
+  it('rejects missing, invalid and out of range chapter metadata', () => {
+    expect(validSegment(undefined, 100, 20)).toBe(false)
+    expect(validSegment({start:10,end:20},100,15)).toBe(true)
+    expect(validSegment({start:10,end:200},100,15)).toBe(false)
+    expect(validSegment({start:20,end:10},100,15)).toBe(false)
+  })
+})
+describe('connected stories', () => {
+  it('finds a cross-media group by exact IMDb id, never by similar name', async () => {
+    expect(storyGroupFor({id:-10,imdb_id:'tt0903747'})?.key).toBe('breaking-bad')
+    expect(storyGroupFor({id:-10,imdb_id:'tt9999999'})).toBeUndefined()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify([
+      [{id:-20,title:'Better Call Saul',imdb_id:'tt3032476',release_year:2015,tmdb_type:'tv'}],
+      [{id:559969,title:'El Camino',imdb_id:'tt9243946',release_year:2019,tmdb_type:'movie'}],
+    ]))))
+    const result = await resolveStoryGroup({id:-10,title:'Breaking Bad',imdb_id:'tt0903747'},async()=>[],new AbortController().signal)
+    expect(result?.items.map(item=>item.id)).toEqual([-20,559969])
+    expect(result?.items[1].relation).toBe('Фильм-продолжение')
+  })
+})
