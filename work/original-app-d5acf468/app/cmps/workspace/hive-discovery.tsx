@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
+import { accountClient } from '@/store/account'
+import { loadFriends } from './friends'
 import { Film } from '@/vf/utils/films'
 import { useLibrary } from '@/store/library'
 import { useWorkspace } from '@/store/workspace'
 import { posterUrl } from '@/utils/film-presentation'
 import { loadCatalogPage, loadCatalogSeries, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
 import { loadFranchiseRegistry } from '../views/film/view/franchise-order'
-export type HiveMode = 'original' | 'favorites' | 'unwatched' | 'horror' | 'decade' | 'franchise'
+export type HiveMode = 'original' | 'favorites' | 'unwatched' | 'horror' | 'decade' | 'franchise' | 'friends'
 export function HiveDiscovery({ mode, decade }: { mode: Exclude<HiveMode, 'original'>; decade: string }) {
   const entries = useLibrary(state => state.films)
   const owner = useLibrary(state => state.ownerId)
@@ -22,6 +24,16 @@ export function HiveDiscovery({ mode, decade }: { mode: Exclude<HiveMode, 'origi
     const signal = controller.signal
     setStatus('loading'); setGroupTitle('')
     async function load() {
+      if (mode === 'friends') {
+        if (!owner || !accountClient) return {items:[],total:0}
+        const state = await loadFriends(undefined,signal)
+        const profiles = await Promise.all(state.friends.slice(0,30).map(async friend => {
+          const { data, error } = await accountClient!.rpc('read_movie_hive_friend_profile',{friend_code:friend.code}).abortSignal(signal)
+          return error || !data ? [] : ((data as {favorites?:number[]}).favorites ?? [])
+        }))
+        const ids = [...new Set(profiles.flat())]
+        return {items:ids.length ? await lookupCatalog(ids.slice((page-1)*48,page*48).join(','),signal) : [],total:ids.length}
+      }
       if (mode === 'favorites') {
         const ids = favoritesKey.split(',').filter(Boolean).map(Number)
         const result = ids.length ? await lookupCatalog(ids.slice((page-1)*48,page*48).join(','),signal) : []
@@ -46,7 +58,7 @@ export function HiveDiscovery({ mode, decade }: { mode: Exclude<HiveMode, 'origi
     {groupTitle && <h2>{groupTitle}</h2>}
     {status === 'loading' && <p role='status'>Собираем соты…</p>}
     {status === 'error' && <p role='status'>Не удалось загрузить подборку. <button onClick={() => setPage(p=>p+1)}>Повторить</button></p>}
-    {status === 'ready' && !items.length && <p>В этой подборке пока нет фильмов.</p>}
+    {status === 'ready' && !items.length && <p>{mode === 'friends' && !owner ? 'Войдите в аккаунт, чтобы увидеть разрешённые любимые фильмы друзей.' : 'В этой подборке пока нет фильмов.'}</p>}
     <div className='hive-discovery-cells'>{items.map(item => {
       const film = new Film(item), image = posterUrl(film)
       return <button type='button' key={item.id} data-watched={entries[item.id]?.watched || undefined} title={film.title} aria-label={'Открыть: '+film.title} onClick={() => useWorkspace.getState().openFilm(film)}>
