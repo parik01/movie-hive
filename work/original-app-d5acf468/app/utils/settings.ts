@@ -21,6 +21,8 @@ export type PersistentSettings = {
   audioPreference?: AudioPreference
   lastAudio?: { label: string; language: string }
   autoplayNextEpisode?: boolean
+  autoFallback?: boolean
+  hideEpisodeSpoilers?: boolean
   hiveGraphics?: HiveGraphics
   reduceMotion?: boolean
   userConfig: UserConfig
