@@ -92,3 +92,29 @@ describe('catalog performance regression', () => {
     }
   })
 })
+
+it('archives pre-1950 movies before pagination while preserving classics, collection members and all other media', async () => {
+  const catalog = [
+    fixture(775, { release_year: 1902 }),
+    fixture(5698, { release_year: 1903 }),
+    fixture(400001, { release_year: 1947 }),
+    fixture(400002, { release_year: 1951 }),
+    fixture(400003, { release_year: 1950 }),
+    fixture(400004, { release_year: 1949, kind: 'cartoon' }),
+    fixture(400005, { release_year: 0 }),
+  ]
+  const api = createCatalogApi(catalog, { '400001': 100, '400002': 100 })
+  const page = await requestPage(api, 'kind=all&sort=oldest')
+  expect(page.eraPolicy).toBe('1950-classics-v1')
+  expect(page.total).toBe(6)
+  expect(page.allTotal).toBe(6)
+  expect(page.items.map(f => f.id)).toEqual(expect.arrayContaining([775, 400001, 400002, 400003, 400004, 400005]))
+  expect(page.items.some(f => f.id === 5698)).toBe(false)
+  expect((await requestPage(api, 'kind=movie&beforeYear=1950')).items.map(f => f.id)).toEqual(expect.arrayContaining([775, 400001]))
+  const lookup = await new Promise<{ id: number }[]>((resolve, reject) => {
+    const request = Object.assign(Readable.from([]), { method: 'GET', url: '/api/catalog/lookup?ids=5698' }) as unknown as IncomingMessage
+    const response = { destroyed: false, writeHead(status: number) { expect(status).toBe(200) }, end(body: string) { resolve(JSON.parse(body)) } } as unknown as ServerResponse
+    api(request, response, () => reject(new Error('Lookup unavailable')))
+  })
+  expect(lookup[0]?.id).toBe(5698)
+})
