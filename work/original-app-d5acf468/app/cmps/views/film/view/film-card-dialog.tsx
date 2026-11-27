@@ -415,9 +415,10 @@ export function FilmCardDialog() {
                 })}
               </ul>
             </section>}
-            {universe && universe.items.length > 0 && <section className='film-card-universe film-card-world-shelf' aria-labelledby='film-card-world-title'>
-              <h3 id='film-card-world-title'>Киновселенная</h3><p>{universe.title}</p>
-              <ul>{universe.items.map(item => { const image = posterUrl(new Film(item)); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{item.release_year || '—'}</small></button></li> })}</ul>
+            {universe && <section className='film-card-universe film-card-world-shelf' aria-labelledby='film-card-world-title'>
+              <h3 id='film-card-world-title'>Киновселенная</h3><p>{universe.title} · порядок выхода</p>
+              {!universe.items.length && <p>Другие произведения этой вселенной пока не найдены в каталоге.</p>}
+              <ul>{universe.items.map(item => { const other = new Film(item), image = posterUrl(other); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{other.mediaType === 'tv' ? (other.kind === 'cartoon' || other.kind === 'anime' ? 'Мультсериал' : 'Сериал') : (other.kind === 'cartoon' || other.kind === 'anime' ? 'Мультфильм' : 'Фильм')} · {item.release_year || '—'}</small></button></li> })}</ul>
             </section>}
             {!!currentDetails?.connectedStories?.items.length && <section className='film-card-universe film-card-world-shelf' aria-labelledby='film-card-connected-title'>
               <h3 id='film-card-connected-title'>Связанные произведения и спин-оффы</h3><p>{currentDetails.connectedStories.title} · порядок выхода</p>
