@@ -1,3 +1,5 @@
+import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
+import { validSegment, type PlaybackSource } from './series-playback'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ChevronLeft, ChevronRight, Maximize, Minimize, PictureInPicture2, Monitor, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react'
 
@@ -10,9 +12,10 @@ function formatTime(seconds: number) {
   const minutes = Math.floor(total / 60) % 60
   return (hours ? hours + ':' + String(minutes).padStart(2, '0') : String(minutes)) + ':' + String(total % 60).padStart(2, '0')
 }
-export function PlayerChrome({ children, videoRef, session, available, loading, previous, next, settings, error }: {
+export function PlayerChrome({ children, videoRef, session, available, loading, previous, next, settings, error, segments, upNext }: {
   children: ReactNode; videoRef: RefObject<HTMLVideoElement | null>; session: string; available: boolean; loading: boolean;
-  previous?: PartNavigation; next?: PartNavigation; settings: Setting[]; error?: string
+  previous?: PartNavigation; next?: PartNavigation; settings: Setting[]; error?: string; segments?: Pick<PlaybackSource, 'intro' | 'credits'>;
+  upNext?: { label: string; seconds?: number; open: () => void; cancel: () => void }
 }) {
   const surface = useRef<HTMLDivElement>(null)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -25,6 +28,13 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const [theater, setTheater] = useState(false)
   const [pip, setPip] = useState(false)
   const [rate, setRate] = useState(1)
+  const [fill, setFill] = useState(() => !!getPersistentSettings().playbackFill)
+  const [tracks, setTracks] = useState<TextTrack[]>([])
+  const [subtitle, setSubtitle] = useState(-1)
+  const [delay, setDelay] = useState(0)
+  const subtitleChoice = useRef('')
+  const cueTimes = useRef(new WeakMap<TextTrackCue, { start: number; end: number }>())
+  const lastTap = useRef<{ time: number; side: number } | undefined>(undefined)
   const reveal = () => {
     clearTimeout(hideTimer.current)
     setVisible(true)
@@ -36,6 +46,21 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   useEffect(() => {
     const video = videoRef.current
     if (!video) { setState(old => ({ ...old, time: 0, duration: 0, paused: true })); setVisible(true); return }
+    const saved = getPersistentSettings()
+    if (typeof saved.playbackVolume === 'number' && Number.isFinite(saved.playbackVolume)) video.volume = Math.min(1, Math.max(0, saved.playbackVolume))
+    if (typeof saved.playbackMuted === 'boolean') video.muted = saved.playbackMuted
+    if ([.5,.75,1,1.25,1.5,1.75,2].includes(saved.playbackRate ?? 0)) video.playbackRate = saved.playbackRate!
+    const rememberVolume = () => { updatePersistentSetting('playbackVolume', video.volume); updatePersistentSetting('playbackMuted', video.muted) }
+    video.addEventListener('volumechange', rememberVolume)
+    const list = video.textTracks
+    const refreshTracks = () => {
+      const items = Array.from(list).filter(track => track.kind === 'subtitles' || track.kind === 'captions')
+      const index = subtitleChoice.current ? items.findIndex(track => (track.language + ':' + track.label) === subtitleChoice.current) : items.findIndex(track => track.mode === 'showing')
+      if (index >= 0) items[index].mode = 'showing'
+      setTracks(items); setSubtitle(index)
+    }
+    list.addEventListener?.('addtrack', refreshTracks); list.addEventListener?.('removetrack', refreshTracks)
+    refreshTracks()
     const sync = () => setState({ time: video.currentTime || 0, duration: Number.isFinite(video.duration) ? video.duration : 0,
       volume: video.volume, muted: video.muted, paused: video.paused })
     const play = () => { sync(); reveal() }
@@ -49,11 +74,13 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     video.addEventListener('ended', pause)
     video.addEventListener('webkitendfullscreen', nativeEnd)
     const syncPip = () => setPip(document.pictureInPictureElement === video)
-    const syncRate = () => setRate(video.playbackRate)
+    const syncRate = () => { setRate(video.playbackRate); updatePersistentSetting('playbackRate', video.playbackRate) }
     video.addEventListener('enterpictureinpicture', syncPip); video.addEventListener('leavepictureinpicture', syncPip)
     video.addEventListener('ratechange', syncRate)
     sync(); syncPip(); syncRate(); reveal()
     return () => {
+      video.removeEventListener('volumechange', rememberVolume)
+      list.removeEventListener?.('addtrack', refreshTracks); list.removeEventListener?.('removetrack', refreshTracks)
       video.removeEventListener('enterpictureinpicture', syncPip); video.removeEventListener('leavepictureinpicture', syncPip); video.removeEventListener('ratechange', syncRate)
       for (const event of events) video.removeEventListener(event, sync)
       video.removeEventListener('playing', play)
@@ -75,6 +102,21 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     document.addEventListener('keydown', escape, true)
     return () => document.removeEventListener('keydown', escape, true)
   }, [expanded, theater])
+  useEffect(() => {
+    const track = tracks[subtitle]
+    if (!track) return
+    const adjust = () => {
+      for (const cue of Array.from(track.cues ?? [])) {
+        const old = cueTimes.current.get(cue) ?? { start: cue.startTime, end: cue.endTime }
+        cueTimes.current.set(cue, old)
+        try { cue.startTime = Math.max(0, old.start + delay); cue.endTime = Math.max(cue.startTime + .01, old.end + delay) } catch {}
+      }
+    }
+    adjust()
+    track.addEventListener('cuechange', adjust)
+    const timer = window.setInterval(adjust, 1000)
+    return () => { window.clearInterval(timer); track.removeEventListener('cuechange', adjust) }
+  }, [tracks, subtitle, delay])
   const toggle = () => {
     const video = videoRef.current
     if (!video) return
@@ -116,8 +158,8 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     // Some browsers block the fullscreen API. Still enlarge the actual video to the viewport.
     setExpanded(true)
   }
-  return <div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined}
-    data-controls={visible || state.paused || loading || !available || !!error ? 'visible' : 'hidden'}
+  return <div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined} data-fill={fill || undefined}
+    data-controls={visible || state.paused || loading || !available || !!error || !!upNext ? 'visible' : 'hidden'}
     onPointerMove={reveal} onPointerDown={reveal} onFocusCapture={reveal}
     onKeyDown={event => {
       reveal()
@@ -130,8 +172,20 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       if (event.key.toLowerCase() === 't') { event.preventDefault(); setTheater(value => !value) }
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); void toggleFullscreen() }
     }}>
-    <div className='hive-player-video' tabIndex={0} aria-label='Видео' onDoubleClick={() => { if (available) void toggleFullscreen() }}>
+    <div className='hive-player-video' tabIndex={0} aria-label='Видео' onDoubleClick={event => { if (available && !(event.target as HTMLElement).closest('button,select,input')) void toggleFullscreen() }}
+      onPointerUp={event => {
+        if (event.pointerType !== 'touch' || !available || (event.target as HTMLElement).closest('button,select,input')) return
+        const rect = event.currentTarget.getBoundingClientRect(), x = (event.clientX - rect.left) / rect.width
+        const side = x < .35 ? -1 : x > .65 ? 1 : 0, now = Date.now(), last = lastTap.current
+        if (side && last?.side === side && now - last.time < 350) { seek((videoRef.current?.currentTime ?? state.time) + side * 10); lastTap.current = undefined }
+        else lastTap.current = { time: now, side }
+      }}>
       {children}
+      {available && !native && <div className='hive-player-episode-actions'>
+        {validSegment(segments?.intro, state.duration, state.time) && <button type='button' onClick={() => seek(segments!.intro!.end)}>Пропустить заставку</button>}
+        {validSegment(segments?.credits, state.duration, state.time) && <button type='button' onClick={() => next ? next.open() : seek(segments!.credits!.end)}>Пропустить титры</button>}
+        {upNext && <section aria-label='Следующая серия'><strong>{upNext.label}</strong>{upNext.seconds !== undefined && <span>Через {upNext.seconds} с</span>}<button type='button' onClick={upNext.open}>Смотреть сейчас</button><button type='button' onClick={upNext.cancel}>Отмена</button></section>}
+      </div>}
       {available && !native && <div className='hive-player-side-navigation' data-visible={visible || state.paused || undefined}>
         {previous && <button type='button' className='hive-player-side-prev' title={previous.title} aria-label={previous.title} disabled={loading} onClick={previous.open}><ChevronLeft size={30}/></button>}
         {next && <button type='button' className='hive-player-side-next' title={next.title} aria-label={next.title} disabled={loading} onClick={next.open}><ChevronRight size={30}/></button>}
@@ -153,6 +207,12 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         {settings.map(setting => <label key={setting.label} className='hive-player-setting'><span>{setting.label}</span><select aria-label={setting.label} value={setting.value} onChange={event => { setting.change(event.target.value); reveal() }}>
           {setting.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select></label>)}
+        {!!tracks.length && <label className='hive-player-setting'><span>Субтитры</span><select aria-label='Субтитры' value={subtitle} onChange={event => {
+          const index = Number(event.target.value); subtitleChoice.current = index < 0 ? '' : tracks[index].language + ':' + tracks[index].label
+          tracks.forEach((track,i) => { track.mode = i === index ? 'showing' : 'disabled' }); setSubtitle(index)
+        }}><option value={-1}>Выкл.</option>{tracks.map((track,i) => <option key={i} value={i}>{track.label || track.language || 'Дорожка ' + (i+1)}</option>)}</select></label>}
+        {subtitle >= 0 && <label className='hive-player-setting'><span>Задержка субтитров</span><select aria-label='Задержка субтитров' value={delay} onChange={event => setDelay(Number(event.target.value))}>{[-3,-2,-1,-.5,0,.5,1,2,3].map(value => <option key={value} value={value}>{value} с</option>)}</select></label>}
+        <button type='button' aria-label='Заполнить экран' aria-pressed={fill} disabled={!available} onClick={() => { setFill(!fill); updatePersistentSetting('playbackFill', !fill) }}>▣</button>
         <label className='hive-player-setting'><span>Скорость</span><select aria-label='Скорость' value={String(rate)} onChange={event => { if (videoRef.current) videoRef.current.playbackRate = Number(event.target.value) }}>
           {[.5,.75,1,1.25,1.5,1.75,2].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
         {document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
