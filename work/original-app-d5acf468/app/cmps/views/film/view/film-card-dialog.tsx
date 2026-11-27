@@ -369,6 +369,7 @@ export function FilmCardDialog() {
             </div>
             {<div className='film-card-source-links'>
               {film.imdbId && /^tt\d+$/.test(film.imdbId) && <a href={`https://www.imdb.com/title/${film.imdbId}/`} target='_blank' rel='noreferrer'>IMDb</a>}
+              {/^https:\/\/www\.tvmaze\.com\/shows\/\d+$/.test(String(currentDetails?.film?.source_tvmaze ?? '')) && <><a href={String(currentDetails?.film?.source_tvmaze)} target='_blank' rel='noreferrer'>Данные: TVmaze</a><a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noreferrer'>CC BY-SA</a></>}
               {!!film.providerTmdbId && film.providerTmdbId > 0 && <a href={`https://www.themoviedb.org/${film.mediaType}/${film.providerTmdbId}`} target='_blank' rel='noreferrer'>TMDB</a>}
               <a href={verifiedTrailer || `https://www.youtube.com/results?search_query=${encodeURIComponent([film.originalTitle || film.title, film.year || '', 'official trailer'].join(' '))}`}
                 target='_blank' rel='noreferrer'>{verifiedTrailer ? 'Трейлер' : 'Найти трейлер'}</a>
