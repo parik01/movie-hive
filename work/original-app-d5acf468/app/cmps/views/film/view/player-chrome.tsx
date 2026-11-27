@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ChevronLeft, ChevronRight, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Maximize, Minimize, PictureInPicture2, Monitor, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react'
 
 export type PartNavigation = { title: string; open: () => void }
 type Option = { value: string; label: string }
@@ -22,6 +22,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const [expanded, setExpanded] = useState(false)
   const [notice, setNotice] = useState('')
   const [native, setNative] = useState(false)
+  const [theater, setTheater] = useState(false)
+  const [pip, setPip] = useState(false)
+  const [rate, setRate] = useState(1)
   const reveal = () => {
     clearTimeout(hideTimer.current)
     setVisible(true)
@@ -41,8 +44,13 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     video.addEventListener('pause', pause)
     video.addEventListener('ended', pause)
     video.addEventListener('webkitendfullscreen', nativeEnd)
-    sync()
+    const syncPip = () => setPip(document.pictureInPictureElement === video)
+    const syncRate = () => setRate(video.playbackRate)
+    video.addEventListener('enterpictureinpicture', syncPip); video.addEventListener('leavepictureinpicture', syncPip)
+    video.addEventListener('ratechange', syncRate)
+    sync(); syncPip(); syncRate()
     return () => {
+      video.removeEventListener('enterpictureinpicture', syncPip); video.removeEventListener('leavepictureinpicture', syncPip); video.removeEventListener('ratechange', syncRate)
       for (const event of events) video.removeEventListener(event, sync)
       video.removeEventListener('play', play); video.removeEventListener('pause', pause)
       video.removeEventListener('ended', pause); video.removeEventListener('webkitendfullscreen', nativeEnd)
@@ -55,13 +63,13 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     return () => { document.removeEventListener('fullscreenchange', change); clearTimeout(hideTimer.current) }
   }, [])
   useEffect(() => {
-    if (!expanded) return
+    if (!expanded && !theater) return
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setExpanded(false) }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setExpanded(false); setTheater(false) }
     }
     document.addEventListener('keydown', escape, true)
     return () => document.removeEventListener('keydown', escape, true)
-  }, [expanded])
+  }, [expanded, theater])
   const toggle = () => {
     const video = videoRef.current
     if (!video) return
@@ -74,6 +82,18 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
     video.currentTime = Math.min(video.duration, Math.max(0, time))
     reveal()
+  }
+  const togglePip = async () => {
+    const video = videoRef.current
+    if (!video || !document.pictureInPictureEnabled || !video.requestPictureInPicture) return
+    try {
+      if (document.pictureInPictureElement === video) await document.exitPictureInPicture()
+      else await video.requestPictureInPicture()
+    } catch { setNotice('Картинка в картинке недоступна для этого видео.') }
+  }
+  const volumeBy = (delta: number) => {
+    const video = videoRef.current
+    if (video) { video.muted = false; video.volume = Math.max(0, Math.min(1, video.volume + delta)); reveal() }
   }
   const toggleFullscreen = async () => {
     const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
@@ -91,7 +111,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     // Some browsers block the fullscreen API. Still enlarge the actual video to the viewport.
     setExpanded(true)
   }
-  return <div ref={surface} className='hive-player-surface' data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined}
+  return <div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined}
     data-controls={visible || state.paused || loading || !available || !!error ? 'visible' : 'hidden'}
     onPointerMove={reveal} onPointerDown={reveal} onFocusCapture={reveal}
     onKeyDown={event => {
@@ -99,6 +119,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       if (event.key === ' ') { event.preventDefault(); toggle() }
       if (event.key === 'ArrowLeft') { event.preventDefault(); seek(state.time - 10) }
       if (event.key === 'ArrowRight') { event.preventDefault(); seek(state.time + 10) }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); volumeBy(event.key === 'ArrowUp' ? .1 : -.1) }
+      if (event.key.toLowerCase() === 'm' && videoRef.current) { event.preventDefault(); videoRef.current.muted = !videoRef.current.muted }
+      if (event.key.toLowerCase() === 't') { event.preventDefault(); setTheater(value => !value) }
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); void toggleFullscreen() }
     }}>
     <div className='hive-player-video' tabIndex={0} aria-label='Видео' onDoubleClick={() => { if (available) void toggleFullscreen() }}>
@@ -124,6 +147,10 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         {settings.map(setting => <label key={setting.label} className='hive-player-setting'><span>{setting.label}</span><select aria-label={setting.label} value={setting.value} onChange={event => { setting.change(event.target.value); reveal() }}>
           {setting.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select></label>)}
+        <label className='hive-player-setting'><span>Скорость</span><select aria-label='Скорость' value={String(rate)} onChange={event => { if (videoRef.current) videoRef.current.playbackRate = Number(event.target.value) }}>
+          {[.5,.75,1,1.25,1.5,1.75,2].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
+        {document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
+        <button type='button' aria-pressed={theater} aria-label='Кинотеатральный режим' disabled={!available} onClick={() => setTheater(value => !value)}><Monitor size={19}/></button>
         <button type='button' aria-label={fullscreen || expanded ? 'Выйти из полноэкранного режима' : 'Полноэкранный режим'} disabled={!available && !fullscreen && !expanded} onClick={() => void toggleFullscreen()}>{fullscreen || expanded ? <Minimize size={20}/> : <Maximize size={20}/>}</button>
       </div>
       {notice && <p role='status'>{notice}</p>}
