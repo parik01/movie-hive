@@ -1,3 +1,4 @@
+import { ERA_POLICY, legacyArchivedMovieIds } from './catalog-era'
 import { catalogAdditions } from './catalog-additions'
 import { cinemaUniverseFor } from './cinema-universes'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
@@ -20,6 +21,7 @@ export interface CatalogPage {
   page: number
   genres: string[]
   decades?: number[]
+  eraPolicy?: string
   correctedQuery?: string
 }
 export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { title: string; items: CatalogSummary[] } }
@@ -31,6 +33,7 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
   return await response.json() as T
 }
 const sharedPages = createSharedCatalogRequest<string, CatalogPage>()
+let serverEraPolicy: boolean | undefined
 export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = []) {
   const params = new URLSearchParams({
     q: filters.query, kind: filters.kind, genre: filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
@@ -45,11 +48,22 @@ export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSig
   const body = excluded.length ? JSON.stringify(excluded) : undefined
   // Include the full POST body so distinct personal filters never share a response.
   return sharedPages(JSON.stringify([url, body]), async transportSignal => {
-    const response = await fetch(url, body !== undefined ? {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: transportSignal,
-    } : { signal: transportSignal })
-    if (!response.ok) throw new Error('Catalog unavailable')
-    return await response.json() as CatalogPage
+    const request = async (ids: number[]) => {
+      const response = await fetch(url, ids.length ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids), signal: transportSignal,
+      } : { signal: transportSignal })
+      if (!response.ok) throw new Error('Catalog unavailable')
+      return await response.json() as CatalogPage
+    }
+    const needsLegacyExclusion = filters.kind === 'all' || filters.kind === 'movie' || !filters.kind
+    const legacyIds = [...new Set([...excluded, ...legacyArchivedMovieIds])]
+    const usedLegacy = needsLegacyExclusion && serverEraPolicy === false
+    let result = await request(usedLegacy ? legacyIds : excluded)
+    serverEraPolicy = result.eraPolicy === ERA_POLICY
+    if (!serverEraPolicy && needsLegacyExclusion && !usedLegacy) result = await request(legacyIds)
+    // Legacy server applies POST exclusions before pagination, preserving page sizes and filtered counts.
+    if (result.eraPolicy !== ERA_POLICY) return { ...result, allTotal: Math.max(0, result.allTotal - legacyArchivedMovieIds.length) }
+    return result
   }, signal)
 }
 const detailsCache = new Map<number, { value: CatalogDetails; expires: number }>()
@@ -150,7 +164,7 @@ export async function loadCatalogEpisodes(id: number, imdbId: string | undefined
 }
 export function drawCatalogFilm(genre: string, references: number[], excluded: number[], signal: AbortSignal) {
   return catalogRequest<CatalogSummary | null>('/random', {
-    genre, references: references.join(','), excluded: excluded.slice(-64).join(','),
+    genre, references: references.join(','), excluded: [...new Set([...legacyArchivedMovieIds, ...excluded.slice(-64)])].join(','),
   }, signal)
 }
 export function loadRandomFilmGenres(signal: AbortSignal) {
@@ -159,7 +173,7 @@ export function loadRandomFilmGenres(signal: AbortSignal) {
 export function loadSimilarFilm(film: Film, excluded: Set<number>, signal: AbortSignal) {
   return catalogRequest<CatalogFilm | null>('/similar', {
     id: String(film.tmdbId), kind: film.kind, genres: film.genres?.join(', ') ?? '',
-    excluded: [...excluded].slice(-64).join(','),
+    excluded: [...new Set([...legacyArchivedMovieIds, ...[...excluded].slice(-15)])].join(','),
   }, signal)
 }
 
