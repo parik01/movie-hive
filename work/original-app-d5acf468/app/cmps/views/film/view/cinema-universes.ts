@@ -10,7 +10,7 @@ export const mcuSeriesImdbIds = [
   // Defenders Saga, included in Marvel's official MCU timeline.
   'tt3322312', 'tt2357547', 'tt3322314', 'tt3322310', 'tt4230076', 'tt5675620',
 ] as const
-export const wandaVisionCatalogIds = [-1041748, -1058948, -1064950] as const
+export const wandaVisionCatalogIds = [1000085271, 1000138501, 1000213375, -1041748, -1058948, -1064950] as const
 interface Universe { key: string; title: string; ids: readonly number[]; seriesIds?: readonly number[]; imdbIds?: readonly string[] }
 
 const explicitUniverses: readonly Universe[] = [
