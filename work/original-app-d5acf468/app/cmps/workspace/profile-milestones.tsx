@@ -5,7 +5,8 @@ import { achievementLeaders, achievementProgress } from '@/store/achievement-tic
 import { useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
 import { posterUrl } from '@/utils/film-presentation'
-import { CATALOG_PAGE_SIZE, loadCatalogEpisodes, loadCatalogSeries, type CatalogSeries } from '../views/film/view/local-catalog'
+import { CATALOG_PAGE_SIZE, loadCatalogEpisodes, loadCatalogSeries, lookupCatalog, type CatalogSeries } from '../views/film/view/local-catalog'
+import { franchiseAchievementKey, loadFranchiseRegistry, orderedFilmParts, type FranchiseDefinition } from '../views/film/view/franchise-order'
 import { AchievementAlbum } from './first-session-ticket'
 import { EpisodeCount, ProgressPill } from '../views/film/view/episode-count'
 import './profile-milestones.css'
@@ -28,41 +29,88 @@ function FranchiseAchievements() {
   const films = useLibrary(state => state.films)
   const owner = useLibrary(state => state.ownerId)
   const idsKey = Object.entries(films).filter(([, entry]) => entry.watched || entry.playback?.movie?.completed).map(([id]) => id).sort().join(',')
+  const [registry, setRegistry] = useState<FranchiseDefinition[]>([])
   const [groups, setGroups] = useState<CatalogSeries[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [filter, setFilter] = useState<'all' | 'active' | 'earned' | 'locked'>('all')
+  const [page, setPage] = useState(1)
+  const perPage = 24
+  useEffect(() => {
+    let active = true
+    loadFranchiseRegistry().then(result => { if (active) { setRegistry(result); setStatus('ready') } })
+      .catch(() => { if (active) setStatus('error') })
+    return () => { active = false }
+  }, [])
   useEffect(() => {
     const controller = new AbortController()
     const ids = idsKey ? idsKey.split(',').map(Number) : []
     const batches = Array.from({ length: Math.ceil(ids.length / CATALOG_PAGE_SIZE) }, (_, index) => ids.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE))
-    setStatus('loading')
     Promise.all(batches.map(batch => loadCatalogSeries(batch, controller.signal))).then(values => {
       if (controller.signal.aborted || useLibrary.getState().ownerId !== owner) return
-      setGroups([...new Map(values.flat().filter(group => !group.key.startsWith('universe:')).map(group => [group.key, group])).values()])
-      setStatus('ready')
-    }).catch(() => { if (!controller.signal.aborted) setStatus('error') })
+      setGroups(values.flat().filter(group => !group.key.startsWith('universe:')))
+    }).catch(() => {}) // The complete local index remains available when the server is unavailable.
     return () => controller.abort()
   }, [idsKey, owner])
-  const earned = new Map(Object.values(films).flatMap(entry => Object.entries(entry.franchiseAwards ?? {})))
-  const rows = groups.flatMap(group => {
-    const ids = [...new Set(group.expectedIds ?? group.members.map(item => item.id))]
-    if (ids.length < 2) return []
-    const key = 'franchise:' + Math.min(...ids)
-    const count = ids.filter(id => films[id]?.watched || films[id]?.playback?.movie?.completed).length
-    return [{ key, ids, count, title: group.title }]
-  })
+  const earned = useMemo(() => new Map(Object.values(films).flatMap(entry => Object.entries(entry.franchiseAwards ?? {}))), [films])
+  const rows = useMemo(() => {
+    const definitions = new Map(registry.map(group => [group.key, group]))
+    for (const group of groups) {
+      const ids = [...new Set(group.expectedIds ?? group.members.map(item => item.id))]
+      if (ids.length < 2) continue
+      const key = franchiseAchievementKey(ids)
+      const old = definitions.get(key)
+      definitions.set(key, { key, ids: [...new Set([...(old?.ids ?? []), ...ids])], title: old?.title || group.title })
+    }
+    return [...definitions.values()].map(group => ({
+      ...group,
+      count: group.ids.filter(id => films[id]?.watched || films[id]?.playback?.movie?.completed).length,
+      earned: earned.has(group.key),
+    }))
+  }, [registry, groups, films, earned])
+  const complete = rows.filter(row => row.count === row.ids.length && !row.earned)
   useEffect(() => {
     if (useLibrary.getState().ownerId !== owner) return
-    for (const row of rows) if (row.count === row.ids.length && !earned.has(row.key)) useLibrary.getState().claimFranchise(row.key, row.title, row.ids)
-  }, [rows, earned, owner])
-  const visible = new Map(rows.map(row => [row.key, { title: row.title, count: row.count, total: row.ids.length, earned: earned.has(row.key) }]))
-  for (const [key, award] of earned) visible.set(key, { title: award.title, count: award.total, total: award.total, earned: true })
+    for (const row of complete) useLibrary.getState().claimFranchise(row.key, row.title || names[row.key] || 'Киносерия №' + Math.min(...row.ids), row.ids)
+  }, [complete, names, owner])
+  const visible = useMemo(() => {
+    const items = rows.map(row => ({ key: row.key, ids: row.ids, title: row.title || names[row.key] || earned.get(row.key)?.title || 'Киносерия №' + Math.min(...row.ids), count: row.count, total: row.ids.length, earned: row.earned }))
+    for (const [key, award] of earned) if (!items.some(item => item.key === key)) items.push({ key, ids: [], title: award.title, count: award.total, total: award.total, earned: true })
+    return items.sort((a, b) => Number(b.earned) - Number(a.earned) || Number(b.count > 0) - Number(a.count > 0) || a.key.localeCompare(b.key, undefined, { numeric: true }))
+  }, [rows, names, earned])
+  const filtered = visible.filter(item => filter === 'all' || (filter === 'earned' ? item.earned : filter === 'active' ? !item.earned && item.count > 0 : !item.earned && item.count === 0))
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage))
+  const currentPage = Math.min(page, pages)
+  const shown = filtered.slice((currentPage - 1) * perPage, currentPage * perPage)
+  const nameIds = shown.filter(item => item.title.startsWith('Киносерия №') && item.ids.length).map(item => item.key).join(',')
+  useEffect(() => {
+    if (!nameIds) return
+    const controller = new AbortController()
+    const selected = rows.filter(row => nameIds.split(',').includes(row.key))
+    const ids = [...new Set(selected.flatMap(row => row.ids))]
+    const batches = Array.from({length: Math.ceil(ids.length / CATALOG_PAGE_SIZE)}, (_, index) => ids.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE))
+    void Promise.all(batches.map(batch => lookupCatalog(batch.join(','), AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])))).then(values => {
+      if (controller.signal.aborted) return
+      const byId = new Map(values.flat().map(item => [item.id, item]))
+      const resolved = Object.fromEntries(selected.flatMap(row => {
+        const first = orderedFilmParts(row.ids.flatMap(id => byId.get(id) ?? []))[0]
+        return first ? [[row.key, first.title]] : []
+      }))
+      setNames(old => ({...old, ...resolved}))
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [nameIds]) 
   return <section className='profile-franchise-achievements' aria-label='Достижения франшиз'>
-    <h3>Достижения франшиз</h3>
+    <h3>Достижения франшиз · {visible.length}</h3>
     <p>Посмотри или отметь просмотренными все части серии, чтобы получить её достижение.</p>
-    {status === 'loading' && <p role='status'>Загружаем серии…</p>}
-    {status === 'error' && <p role='status'>Не удалось обновить прогресс франшиз.</p>}
-    {!!visible.size && <ul>{[...visible].map(([key, item]) => <li key={key} data-earned={item.earned || undefined}><strong>{item.title}</strong><span>{item.earned ? 'Получено' : item.count + ' / ' + item.total + ' частей'}</span></li>)}</ul>}
-    {status === 'ready' && !visible.size && <p>Начатые кинофраншизы появятся здесь после просмотра или отметки первой части.</p>}
+    <div className='profile-franchise-filters' role='group' aria-label='Фильтр достижений'>
+      {([['all','Все'],['active','В процессе'],['earned','Получено'],['locked','Не начато']] as const).map(([key, label]) => <button type='button' key={key} aria-pressed={filter === key} onClick={() => { setFilter(key); setPage(1) }}>{label}</button>)}
+    </div>
+    {status === 'loading' && <p role='status'>Загружаем полный индекс франшиз…</p>}
+    {status === 'error' && <p role='status'>Не удалось загрузить полный индекс франшиз.</p>}
+    {!!shown.length && <ul>{shown.map(item => <li key={item.key} data-earned={item.earned || undefined}><strong>{item.title}</strong><span>{item.earned ? 'Получено' : item.count + ' / ' + item.total + ' частей'}</span></li>)}</ul>}
+    {status === 'ready' && !shown.length && <p>В этой категории пока нет достижений.</p>}
+    {pages > 1 && <div className='profile-franchise-filters'><button type='button' disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Назад</button><span>{currentPage} / {pages}</span><button type='button' disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Далее</button></div>}
   </section>
 }
 
