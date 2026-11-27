@@ -1,0 +1,57 @@
+name: Expand historical TV catalog (ChatGPT)
+on:
+  push:
+    branches: [dev/chatgpt]
+    paths:
+      - '.github/workflows/chatgpt-historical-series.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: movie-hive-historical-series-dev-chatgpt
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/dev/chatgpt'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: dev/chatgpt
+          persist-credentials: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Validate importer
+        run: node work/original-app-d5acf468/scripts/refresh-tvmaze-series.mjs --self-test
+      - name: Fetch and validate localized metadata
+        env:
+          MOVIE_HIVE_TV_TARGET: '9000'
+          MOVIE_HIVE_TV_MIN_NEW: '300'
+          MOVIE_HIVE_TV_ALIAS_LIMIT: '400'
+          MOVIE_HIVE_TV_MAX_PAGES: '550'
+        run: node work/original-app-d5acf468/scripts/refresh-tvmaze-series.mjs --accept
+      - name: Preserve candidate and report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: historical-series-import-report
+          path: |
+            work/catalog-data/historical-series-tvmaze.json
+            work/catalog-data/historical-series-tvmaze.json.candidate
+            work/catalog-data/historical-series-tvmaze-report.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Save validated metadata to development branch only
+        run: |
+          set -euo pipefail
+          git config user.name "movie-hive-catalog[bot]"
+          git config user.email "movie-hive-catalog[bot]@users.noreply.github.com"
+          git add work/catalog-data/historical-series-tvmaze.json work/catalog-data/historical-series-tvmaze-report.json
+          if git diff --cached --quiet; then
+            echo "No metadata changes"
+            exit 0
+          fi
+          git commit -m "data: import validated Russian-localized historical series"
+          git push origin HEAD:refs/heads/dev/chatgpt
