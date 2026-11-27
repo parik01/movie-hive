@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
     const query = url.searchParams.get('q') ?? ''
     const item = fixtures[kind] ?? fixtures.movie
     const items = !query || item.title.toLowerCase().includes(query.toLowerCase()) ? [item] : []
-    return route.fulfill({ json: { items, total: items.length, allTotal: 4, page: 1, genres: ['Drama', 'Animation'], decades: [2020] } })
+    return route.fulfill({ json: { items, total: items.length, allTotal: 4, eraPolicy: '1950-classics-v1', page: 1, genres: ['Drama', 'Animation'], decades: [2020] } })
   })
   await page.route('**/api/catalog/item?*', route => route.fulfill({ json: {
     film: { ...fixtures.movie, cast: '', overview: 'Тестовое описание' }, related: [],
@@ -76,7 +76,7 @@ test('navigates to Together and back without losing catalog state', async ({ pag
 test('reveals decoded posters and preserves their layout', async ({ page }) => {
   await page.route('**/api/catalog?*', route => route.fulfill({ json: {
     items: [{ ...fixtures.movie, poster_url: 'https://poster.test/fixture.svg' }],
-    total: 1, allTotal: 1, page: 1, genres: ['Drama'],
+    total: 1, allTotal: 1, eraPolicy: '1950-classics-v1', page: 1, genres: ['Drama'],
   } }))
   await page.route('https://poster.test/fixture.svg', route => route.fulfill({
     contentType: 'image/svg+xml',
