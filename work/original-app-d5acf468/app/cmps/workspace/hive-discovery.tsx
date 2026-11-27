@@ -15,6 +15,7 @@ export function HiveDiscovery({ mode, decade }: { mode: Exclude<HiveMode, 'origi
   const watched = useMemo(() => Object.entries(entries).filter(([,entry]) => entry.watched).map(([id]) => Number(id)), [entries])
   const favoritesKey = favorites.join(','), watchedKey = watched.join(',')
   const [page, setPage] = useState(1)
+  const [retry, setRetry] = useState(0)
   const [items, setItems] = useState<CatalogSummary[]>([])
   const [status, setStatus] = useState('loading')
   const [total, setTotal] = useState(0)
@@ -53,11 +54,11 @@ export function HiveDiscovery({ mode, decade }: { mode: Exclude<HiveMode, 'origi
     }
     load().then(result => { if (!signal.aborted) { setItems(result.items); setTotal(result.total); setStatus('ready') } }).catch(() => { if (!signal.aborted) setStatus('error') })
     return () => controller.abort()
-  }, [mode, decade, page, favoritesKey, watchedKey, owner])
+  }, [mode, decade, page, favoritesKey, watchedKey, owner, retry])
   return <section className='hive-discovery' aria-label='Тематический Улей' data-voroforce-input-ignore>
     {groupTitle && <h2>{groupTitle}</h2>}
     {status === 'loading' && <p role='status'>Собираем соты…</p>}
-    {status === 'error' && <p role='status'>Не удалось загрузить подборку. <button onClick={() => setPage(p=>p+1)}>Повторить</button></p>}
+    {status === 'error' && <p role='status'>Не удалось загрузить подборку. <button onClick={() => setRetry(p=>p+1)}>Повторить</button></p>}
     {status === 'ready' && !items.length && <p>{mode === 'friends' && !owner ? 'Войдите в аккаунт, чтобы увидеть разрешённые любимые фильмы друзей.' : 'В этой подборке пока нет фильмов.'}</p>}
     <div className='hive-discovery-cells'>{items.map(item => {
       const film = new Film(item), image = posterUrl(film)
