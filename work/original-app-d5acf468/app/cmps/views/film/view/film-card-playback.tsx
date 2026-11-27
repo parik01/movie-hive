@@ -55,7 +55,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     return saved && Object.hasOwn(providerNames, saved) ? saved : 'auto'
   })
   const [activeProvider, setActiveProvider] = useState('')
-  const [sourceHealth] = useState(createSourceHealth)
+  const [sourceHealth] = useState(() => createSourceHealth('movie-hive-source-health:' + (libraryOwner || 'guest') + ':' + film.tmdbId))
   const [nextPreparation] = useState(createNextPreparation)
   const targetRef = useRef<EpisodeProgress | undefined>(undefined)
   const consecutiveEpisodes = useRef(0)
@@ -497,7 +497,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     </form>}
     <PlayerChrome videoRef={player} session={sessionId + ':' + (source?.url ?? '')} available={!!source} loading={loading} error={error}
       previous={episodic ? episodeNavigation(-1) : previousPart && { title: 'Предыдущая часть · ' + previousPart.title, open: previousPart.open }}
-      next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings} segments={source} upNext={upNext && { label: 'Сезон ' + upNext.target.season + ' · Серия ' + upNext.target.episode, seconds: upNext.seconds, open: () => { consecutiveEpisodes.current = 0; void start(provider, upNext.target) }, cancel: () => setUpNext(undefined) }}>
+      next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings} segments={source} upNext={upNext && { label: (settings.playbackCheckIn && consecutiveEpisodes.current >= 3 ? 'Вы ещё смотрите? · ' : '') + 'Сезон ' + upNext.target.season + ' · Серия ' + upNext.target.episode, seconds: upNext.seconds, open: () => { consecutiveEpisodes.current = 0; void start(provider, upNext.target) }, cancel: () => setUpNext(undefined) }}>
     {source && <video key={sessionId + ':' + source.url} ref={player} playsInline preload='metadata'
       onPause={event => { flushWatchTime(); watchTracker.reset(); if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
       onSeeking={() => watchTracker.reset()}
