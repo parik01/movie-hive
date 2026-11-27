@@ -46,7 +46,7 @@ const explicitUniverses: readonly Universe[] = [
   { key:'ncis', title:'Вселенная Морской полиции', ids:[], imdbIds:['tt0364845','tt1378167','tt3560084','tt14218674','tt18258908','tt30387052'] },
   { key:'csi', title:'Вселенная CSI', ids:[], imdbIds:['tt0247082','tt0313043','tt0395843','tt3560060','tt12887536'] },
   { key:'criminal-minds', title:'Вселенная Мыслить как преступник', ids:[], imdbIds:['tt0452046','tt1703874','tt4364202'] },
-  { key:'twd-expanded', title:'Вселенная Ходячих мертвецов', ids:[], imdbIds:['tt1520211','tt3743822','tt18546730','tt13062500','tt9859436','tt14894250','tt11396652'] },
+  { key:'walking-dead', title:'Вселенная Ходячих мертвецов', ids:[], imdbIds:['tt1520211','tt3743822','tt18546730','tt13062500','tt9859436','tt14894250','tt11396652'] },
   { key:'zootopia', title:'Вселенная Зверополиса', ids:[269149,1084242], imdbIds:['tt13622958'] },
   { key:'cars', title:'Вселенная Тачек', ids:[920,49013,260514,151960,218836], imdbIds:['tt1384816','tt13622956'] },
   { key:'monsters-inc', title:'Вселенная Корпорации монстров', ids:[585,62211], imdbIds:['tt8610050'] },
@@ -69,6 +69,10 @@ export const cinemaUniverses: readonly Universe[] = [
     imdbIds: group.members.flatMap(member => member.imdb ? [member.imdb] : []),
   })),
 ]
-export const cinemaUniverseFor = (id: number, imdbId?: unknown, mediaType?: unknown) => cinemaUniverses.find(group =>
-  (mediaType !== 'tv' && group.ids.includes(id)) || group.seriesIds?.includes(id) || (typeof imdbId === 'string' && group.imdbIds?.includes(imdbId)))
+// Prefer exact external identity when available; otherwise match known catalog IDs.
+// Never match by title fragments, actors, studio or genre.
+export const cinemaUniverseFor = (id: number, imdbId?: unknown, mediaType?: unknown) => {
+  const exact = typeof imdbId === 'string' ? cinemaUniverses.find(group => group.imdbIds?.includes(imdbId)) : undefined
+  return exact ?? cinemaUniverses.find(group => (mediaType !== 'tv' && group.ids.includes(id)) || group.seriesIds?.includes(id))
+}
 
