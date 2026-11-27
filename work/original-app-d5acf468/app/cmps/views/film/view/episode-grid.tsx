@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getPersistentSettings } from '@/utils/settings'
 import { Check, Film as FilmIcon } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
@@ -16,7 +16,9 @@ function EpisodeArt({ image, fallback }: { image?: string; fallback: string }) {
   </span>
 }
 
-export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onSelect }: {
+export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onSelect, filmId, title }: {
+  filmId: number
+  title: string
   episodes: CatalogEpisode[]
   selected: EpisodeProgress
   entry?: FilmEntry
@@ -24,7 +26,25 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   disabled: boolean
   onSelect: (episode: EpisodeProgress) => void
 }) {
-  const [season, setSeason] = useState(selected.season)
+  const readSeason = () => location.pathname === '/film/' + filmId ? Number(new URLSearchParams(location.search).get('season')) || undefined : undefined
+  const [opened, setOpened] = useState<number | undefined>(readSeason)
+  const [season, setSeason] = useState(opened ?? selected.season)
+  const section = useRef<HTMLElement>(null)
+  const openSeason = (value?: number) => {
+    setOpened(value); setSeason(value ?? selected.season); setPage(undefined)
+    if (location.pathname === '/film/' + filmId) {
+      const url = new URL(location.href)
+      if (value) url.searchParams.set('season', String(value)); else url.searchParams.delete('season')
+      history.pushState(history.state, '', url.pathname + url.search + url.hash)
+    }
+  }
+  useEffect(() => {
+    const restore = () => { const value = readSeason(); setOpened(value); setSeason(value ?? selected.season); setPage(undefined) }
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [filmId, selected.season])
+  useEffect(() => { if (opened) section.current?.scrollIntoView({ block: 'start' }) }, [opened])
+  useEffect(() => { if (!opened) { setSeason(selected.season); setPage(undefined) } }, [selected.season, selected.episode, opened])
   const [hideSpoilers, setHideSpoilers] = useState(() => getPersistentSettings().hideEpisodeSpoilers !== false)
   const [page, setPage] = useState<number>()
   const seasons = [...new Set(episodes.map(item => item.season))]
@@ -32,11 +52,17 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   const selectedIndex = season === selected.season ? seasonEpisodes.findIndex(item => item.episode === selected.episode) : 0
   const currentPage = page ?? Math.floor(Math.max(0, selectedIndex) / PAGE_SIZE)
   const count = episodes.filter(item => isEpisodeComplete(entry, item)).length
-  return <section className='film-episode-grid' aria-label='Серии'>
+  const completed = seasonEpisodes.filter(item => isEpisodeComplete(entry, item)).length
+  const seasonInfo = seasonEpisodes.find(item => item.seasonPoster || item.seasonPremiere || item.airdate)
+  const ratings = seasonEpisodes.map(item => item.rating).filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
+  const year = (seasonInfo?.seasonPremiere || seasonInfo?.airdate)?.slice(0,4)
+  const next = seasonEpisodes.find(item => !isEpisodeComplete(entry, item)) ?? seasonEpisodes[0]
+  return <section ref={section} className='film-episode-grid' data-season-page={!!opened || undefined} aria-label={opened ? 'Страница сезона' : 'Серии'}>
+    {opened ? <div className='film-season-hero'><button type='button' onClick={() => openSeason()}>← Все сезоны</button><div className='film-season-heading'>{(seasonInfo?.seasonPoster || fallback) && <img src={seasonInfo?.seasonPoster || fallback} alt={seasonInfo?.seasonPoster ? 'Постер сезона' : 'Постер сериала'} loading='lazy'/>}<div><small>{title}</small><h3>Сезон {season}</h3><p>{year && year + ' · '}{seasonEpisodes.length} серий{ratings.length > 0 && ' · Средняя оценка серий ' + (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)}</p><progress value={completed} max={seasonEpisodes.length || 1}/><p>{completed} из {seasonEpisodes.length} просмотрено</p>{next && <button type='button' className='film-card-jump' disabled={disabled} onClick={() => onSelect(next)}>{completed === seasonEpisodes.length ? 'Пересмотреть сезон' : 'Продолжить сезон'}</button>}</div></div></div> : <div className='film-season-list' aria-label='Сезоны'>{seasons.map(number => { const items = episodes.filter(item => item.season === number); const done = items.filter(item => isEpisodeComplete(entry,item)).length; const image = items.find(item=>item.seasonPoster)?.seasonPoster || fallback; return <button type='button' key={number} onClick={()=>openSeason(number)}>{image && <img src={image} alt='' loading='lazy'/>}<strong>Сезон {number}</strong><small>{done} / {items.length} серий</small><progress value={done} max={items.length}/></button> })}</div>}
     <div className='film-episode-grid-heading'>
       <h4>Серии <small>{count} из {episodes.length} просмотрено</small></h4>
       <label className='film-spoiler-toggle'><input type='checkbox' checked={hideSpoilers} onChange={event => setHideSpoilers(event.target.checked)} /> Без спойлеров</label>
-      {seasons.length > 1 && <Select value={String(season)} onValueChange={value => { setSeason(Number(value)); setPage(undefined) }}>
+      {seasons.length > 1 && <Select value={String(season)} onValueChange={value => { if (opened) openSeason(Number(value)); else { setSeason(Number(value)); setPage(undefined) } }}>
         <SelectTrigger className='film-card-quality-trigger' aria-label='Сезон'><SelectValue /></SelectTrigger>
         <SelectContent className='workspace-genre-menu film-card-quality-menu'>
           {seasons.map(number => <SelectItem key={number} value={String(number)}>Сезон {number}</SelectItem>)}
@@ -44,7 +70,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
       </Select>}
     </div>
     <div className='film-episode-tiles'>
-      {seasonEpisodes.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(item => {
+      {(opened ? seasonEpisodes : seasonEpisodes.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)).map(item => {
         const key = episodeKey(item.season, item.episode)
         const position = entry?.playback?.[key]
         const complete = isEpisodeComplete(entry, item)
@@ -61,7 +87,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
         </button>
       })}
     </div>
-    {seasonEpisodes.length > PAGE_SIZE && <div className='film-episode-pages'>
+    {!opened && seasonEpisodes.length > PAGE_SIZE && <div className='film-episode-pages'>
       <button type='button' disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>← Назад</button>
       <span>{currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, seasonEpisodes.length)} из {seasonEpisodes.length}</span>
       <button type='button' disabled={(currentPage + 1) * PAGE_SIZE >= seasonEpisodes.length} onClick={() => setPage(currentPage + 1)}>Далее →</button>
