@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Film as FilmIcon } from 'lucide-react'
+import { viewingInsights, thematicAchievements } from '@/store/viewing-insights'
+import { Film as FilmIcon, Trophy } from 'lucide-react'
 import { isEpisodeComplete, latestPlayback, useLibrary, type FilmEntry } from '@/store/library'
 import { achievementLeaders, achievementProgress } from '@/store/achievement-tickets'
 import { useWorkspace } from '@/store/workspace'
@@ -21,10 +22,22 @@ export function Achievements() {
   return <section className='profile-milestones' aria-labelledby='profile-achievements-title'>
     <h2 id='profile-achievements-title'>Достижения</h2>
     <AchievementAlbum key={owner ?? 'guest'} progress={progress} leaders={leaders} />
+    <ThematicAchievements films={films} />
     <FranchiseAchievements key={owner ?? 'guest'} />
   </section>
 }
 
+function ThematicAchievements({ films }: { films: Record<string, FilmEntry> }) {
+  const awards = useMemo(() => thematicAchievements(viewingInsights(films)), [films])
+  return <section className='profile-franchise-achievements' aria-label='Тематические достижения'>
+    <h3>Тематические достижения</h3>
+    <ul>{awards.map(award => <li key={award.key} data-earned={award.count >= award.target || undefined}>
+      <div><strong><Trophy size={15} aria-hidden='true'/> {award.title}</strong><p>{award.condition}</p></div>
+      <span>{award.count >= award.target ? 'Получено' : award.count + ' / ' + award.target}</span>
+      <progress aria-label={award.title} value={Math.min(award.count, award.target)} max={award.target}/>
+    </li>)}</ul>
+  </section>
+}
 function FranchiseAchievements() {
   const films = useLibrary(state => state.films)
   const owner = useLibrary(state => state.ownerId)
