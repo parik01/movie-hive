@@ -1,6 +1,7 @@
 // Prepare reviewable catalog additions from official TMDB discover metadata.
 // Requires existing server token; does not deploy, overwrite live data or publish automatically.
 import { readFile, writeFile, rename } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 const token=process.env.MOVIE_HIVE_TMDB_TOKEN
 if(!token)throw new Error('Set MOVIE_HIVE_TMDB_TOKEN outside git.')
@@ -45,6 +46,6 @@ for(const type of ['movie','tv']){
     if(page>=Number(data.total_pages)||!data.results?.length)break
     await sleep(300)
   }
-  const output=file.pathname+'.candidate';await writeFile(output+'.tmp',JSON.stringify([...known.values()],null,2)+'\n');await rename(output+'.tmp',output)
+  const output=fileURLToPath(file)+'.candidate';await writeFile(output+'.tmp',JSON.stringify([...known.values()],null,2)+'\n');await rename(output+'.tmp',output)
   console.log(type+': '+added+' additions prepared; review '+output)
 }
