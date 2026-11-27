@@ -132,13 +132,14 @@ export function loadCatalogData(workRoot: URL) {
     return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) as CatalogFilm[] : []
   })
   const existingIds = new Set(localCatalog.map(film => film.id))
-  const tmdbKey = (film: CatalogFilm) => `${film.tmdb_type}:${film.tmdb_id}`
-  const imdbKey = (film: CatalogFilm) => `${film.tmdb_type}:${film.imdb_id}`
-  const existingTmdb = new Map(localCatalog.filter(film => film.tmdb_id && film.tmdb_type).map(film => [tmdbKey(film), film]))
+  const mediaType = (film: CatalogFilm) => film.tmdb_type || (film.kind === 'tv' || film.kind === 'anime' ? 'tv' : 'movie')
+  const tmdbKey = (film: CatalogFilm) => `${mediaType(film)}:${film.tmdb_id}`
+  const imdbKey = (film: CatalogFilm) => `${mediaType(film)}:${film.imdb_id}`
+  const existingTmdb = new Map(localCatalog.filter(film => film.tmdb_id).map(film => [tmdbKey(film), film]))
   const existingImdb = new Map(localCatalog.filter(film => /^tt\d+$/.test(String(film.imdb_id))).map(film => [imdbKey(film), film]))
   const titleKeys = (film: CatalogFilm) => [film.title, film.original_title]
     .map(value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]/gu, ''))
-    .filter(Boolean).map(title => `${film.tmdb_type}:${film.release_year}:${title}`)
+    .filter(Boolean).map(title => `${mediaType(film)}:${film.release_year}:${title}`)
   const existingTitles = new Set(localCatalog.flatMap(titleKeys))
   for (const item of importedCatalog) {
     const existing = existingTmdb.get(tmdbKey(item)) || (item.imdb_id && existingImdb.get(imdbKey(item)))
@@ -148,7 +149,7 @@ export function loadCatalogData(workRoot: URL) {
     if (existing) {
       Object.assign(existing, {
         ...(knownYear === releaseYear && item.release_date && { release_date: item.release_date }),
-        ...(item.tmdb_id && { tmdb_id: item.tmdb_id }), ...(item.imdb_id && { imdb_id: item.imdb_id }),
+        ...(item.tmdb_id && { tmdb_id: item.tmdb_id }), ...(item.tmdb_type && { tmdb_type: item.tmdb_type }), ...(item.imdb_id && { imdb_id: item.imdb_id }),
         ...(item.vote_average && { vote_average: item.vote_average }), ...(item.vote_count && { vote_count: item.vote_count }),
         ...(item.popularity && { popularity: item.popularity }), ...(item.rating_source && { rating_source: item.rating_source }),
         ...(item.tmdb_seasons && { tmdb_seasons: item.tmdb_seasons }),
