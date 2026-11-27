@@ -7,6 +7,18 @@ const isMovie = (f: CatalogFilm) => f.tmdb_type === 'movie' || (f.tmdb_type !== 
 const keys = (f: CatalogFilm) => [f.title,f.original_title].map(normalize).filter(Boolean).map(t=>Number(f.release_year)+':'+t)
 const positive = (x: unknown) => Number.isFinite(Number(x)) ? Math.max(0,Number(x)) : 0
 
+// A Japanese co-producer alone is not evidence of anime. Prefer original language,
+// then explicit anime metadata or a Japan-only production for historical snapshots.
+export function recognizedMovieKind(item: Metadata): 'movie' | 'cartoon' | 'anime' {
+  if (!String(item.genres ?? '').split(/,\s*/).includes('Animation')) return 'movie'
+  if (Number(item.id) === 502356 || item.imdb_id === 'tt6718170') return 'cartoon'
+  const language = String(item.original_language ?? '').toLowerCase()
+  if (language) return language === 'ja' ? 'anime' : 'cartoon'
+  const countries = String(item.production_countries ?? '').split(/,\s*/).filter(Boolean)
+  const keywords = String(item.keywords ?? '').toLowerCase().split(/,\s*/)
+  return countries.includes('Japan') && (countries.length === 1 || keywords.includes('anime')) ? 'anime' : 'cartoon'
+}
+
 // Reuse the existing TMDB snapshot. Never reinterpret a TV ID as a movie,
 // replace a library ID, or fabricate audience counts/localized titles.
 export function restoreRecognizedMovies(catalog: CatalogFilm[], reference: Metadata[], labels: Record<string,Label>, wiki: Record<string,Label>, excluded: ReadonlySet<number> = new Set()) {
@@ -35,9 +47,7 @@ export function restoreRecognizedMovies(catalog: CatalogFilm[], reference: Metad
     // A substantial audience, valid poster and a sourced Russian name are required.
     const year=Number(item.release_year), title=wiki[id]?.title||labels[id]?.title
     if(allIds.has(id)||year<1950||year>new Date().getUTCFullYear()||positive(item.vote_count)<500||!title||!/[А-Яа-яЁё]/.test(title)||!/^\/[a-zA-Z0-9_.-]+$/.test(String(item.poster_path??''))||/^(true|1)$/i.test(String(item.adult??''))||String(item.genres??'').split(', ').includes('Adult'))continue
-    const animated=String(item.genres??'').split(', ').includes('Animation')
-    const japanese=String(item.production_countries??'').split(', ').includes('Japan')
-    const row:CatalogFilm={...item,id,tmdb_id:id,tmdb_type:'movie',kind:animated?(japanese?'anime':'cartoon'):'movie',title,original_title:String(item.title??''),cast:'',rating_source:'tmdb',overview:wiki[id]?.overview||'',...(wiki[id]?.overview&&wiki[id]?.wikipedia?{source_wikipedia:wiki[id].wikipedia!}:{})}
+    const row:CatalogFilm={...item,id,tmdb_id:id,tmdb_type:'movie',kind:recognizedMovieKind(item),title,original_title:String(item.title??''),cast:'',rating_source:'tmdb',overview:wiki[id]?.overview||'',...(wiki[id]?.overview&&wiki[id]?.wikipedia?{source_wikipedia:wiki[id].wikipedia!}:{})}
     if(keys(row).some(k=>names.has(k)))continue
     catalog.push(row);added++;allIds.add(id);byTmdb.set(id,row);byImdb.set(imdb,row);keys(row).forEach(k=>names.add(k))
   }

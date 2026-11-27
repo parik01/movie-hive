@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { restoreRecognizedMovies } from './catalog-recognition'
+import { restoreRecognizedMovies, recognizedMovieKind } from './catalog-recognition'
 import type { CatalogFilm } from './local-catalog'
 it('restores missing localized hit and enriches existing movie without changing library ID or mixing TV identity',()=>{
   const films:CatalogFilm[]=[{id:-123,tmdb_id:155,tmdb_type:'movie',title:'Тёмный рыцарь',cast:'',release_year:2008,imdb_id:'tt0468569'},{id:496243,tmdb_type:'tv',title:'Сериал',cast:''}]
@@ -16,4 +16,13 @@ it('restores missing localized hit and enriches existing movie without changing 
   expect(films[1].title).toBe('Сериал')
   expect(films[2].title).toBe('Джон Уик 3')
   expect(restoreRecognizedMovies(films,metadata,labels,{})).toEqual({added:0,enriched:0})
+})
+
+
+it('does not classify western animated co-productions as anime just because Japan participates',()=>{
+  expect(recognizedMovieKind({id:502356,genres:'Animation, Family',production_countries:'Japan, United States of America'})).toBe('cartoon')
+  expect(recognizedMovieKind({id:1,genres:'Animation',production_countries:'Japan, United States of America',original_language:'en'})).toBe('cartoon')
+  expect(recognizedMovieKind({id:2,genres:'Animation',production_countries:'Japan'})).toBe('anime')
+  expect(recognizedMovieKind({id:3,genres:'Animation',production_countries:'Japan, France',original_language:'ja'})).toBe('anime')
+  expect(recognizedMovieKind({id:4,genres:'Animation',production_countries:'Japan, United States of America'})).toBe('cartoon')
 })

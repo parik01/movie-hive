@@ -34,3 +34,11 @@ it('audits the recognized television snapshot against the final catalog',()=>{
   expect(top.length).toBe(250)
   expect(covered.length).toBeGreaterThanOrEqual(225)
 })
+
+
+it('places the Super Mario Bros Movie in cartoons, not anime, in the actual catalog',()=>{
+  const {localCatalog}=loadCatalogData(new URL('../',import.meta.url))
+  const mario=localCatalog.filter(f=>f.imdb_id==='tt6718170'||f.id===502356)
+  expect(mario.length).toBeGreaterThan(0)
+  expect(mario.every(f=>f.kind==='cartoon')).toBe(true)
+})

@@ -190,6 +190,8 @@ export function loadCatalogData(workRoot: URL) {
   const recognition = restoreRecognizedMovies(localCatalog, originalMetadata, russianLabels, wikiData, new Set([423204]))
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   for (const film of localCatalog) {
+    // Confirmed Western animation; preserve the existing catalog ID and personal history.
+    if (film.imdb_id === 'tt6718170' || (film.tmdb_type === 'movie' && Number(film.tmdb_id || film.id) === 502356)) film.kind = 'cartoon'
     const localized = localizedDetails[film.id]
     if (localized) Object.assign(film, localized)
     if (film.id === 43629) film.poster_url = 'https://m.media-amazon.com/images/M/MV5BNGYyMmIwNzYtMzU5Ni00NjkzLWI2ZTYtNzAzZTViNTUxMDI0XkEyXkFqcGc%40._V1_.jpg'
