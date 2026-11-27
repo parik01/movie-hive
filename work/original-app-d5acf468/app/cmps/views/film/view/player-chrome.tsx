@@ -28,7 +28,10 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const reveal = () => {
     clearTimeout(hideTimer.current)
     setVisible(true)
-    if (!videoRef.current?.paused) hideTimer.current = setTimeout(() => setVisible(false), 2800)
+    const video = videoRef.current
+    if (video && !video.paused && !video.ended) hideTimer.current = setTimeout(() => {
+      if (videoRef.current === video && !video.paused && !video.ended) setVisible(false)
+    }, 2800)
   }
   useEffect(() => {
     const video = videoRef.current
@@ -41,6 +44,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     const events = ['timeupdate', 'durationchange', 'loadedmetadata', 'volumechange', 'seeking'] as const
     for (const event of events) video.addEventListener(event, sync)
     video.addEventListener('play', play)
+    video.addEventListener('playing', play)
     video.addEventListener('pause', pause)
     video.addEventListener('ended', pause)
     video.addEventListener('webkitendfullscreen', nativeEnd)
@@ -48,10 +52,11 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     const syncRate = () => setRate(video.playbackRate)
     video.addEventListener('enterpictureinpicture', syncPip); video.addEventListener('leavepictureinpicture', syncPip)
     video.addEventListener('ratechange', syncRate)
-    sync(); syncPip(); syncRate()
+    sync(); syncPip(); syncRate(); reveal()
     return () => {
       video.removeEventListener('enterpictureinpicture', syncPip); video.removeEventListener('leavepictureinpicture', syncPip); video.removeEventListener('ratechange', syncRate)
       for (const event of events) video.removeEventListener(event, sync)
+      video.removeEventListener('playing', play)
       video.removeEventListener('play', play); video.removeEventListener('pause', pause)
       video.removeEventListener('ended', pause); video.removeEventListener('webkitendfullscreen', nativeEnd)
       clearTimeout(hideTimer.current)
@@ -115,6 +120,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     data-controls={visible || state.paused || loading || !available || !!error ? 'visible' : 'hidden'}
     onPointerMove={reveal} onPointerDown={reveal} onFocusCapture={reveal}
     onKeyDown={event => {
+      reveal()
       if ((event.target as HTMLElement).closest('button,input,select,textarea,a')) return
       if (event.key === ' ') { event.preventDefault(); toggle() }
       if (event.key === 'ArrowLeft') { event.preventDefault(); seek(state.time - 10) }
