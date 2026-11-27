@@ -40,5 +40,5 @@ export async function resolveStoryGroup(film: CatalogSummary, lookup: (ids: stri
       : byImdb.flat().find(item=>item.imdb_id === member.imdb)
     return item && item.id !== film.id ? [{ ...item, relation: member.role }] : []
   })
-  return { title: group.title, items: [...new Map(entries.map(item=>[item.id,item])).values()].sort((a,b)=>(Number(a.release_year)||9999)-(Number(b.release_year)||9999)||a.id-b.id) }
+  return { key: group.key, title: group.title, items: [...new Map(entries.map(item=>[item.id,item])).values()].sort((a,b)=>(Number(a.release_year)||9999)-(Number(b.release_year)||9999)||a.id-b.id) }
 }
