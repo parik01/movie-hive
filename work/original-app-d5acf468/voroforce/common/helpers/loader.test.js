@@ -20,7 +20,7 @@ describe('media layer loader', () => {
     loader.addEventListener('idle', idle)
     await loader.loadMediaLayer(0, 0)
     await loader.loadMediaLayer(0, 0)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(3)
     expect(loader.loadingMediaLayers).toBe(0)
     expect(data[0]).toBe(0)
     expect(failed).toHaveBeenCalledTimes(1)
@@ -53,4 +53,23 @@ describe('media layer loader', () => {
     expect(loader.loadingMediaLayers).toBe(0)
     expect(error).not.toHaveBeenCalled()
   })
+})
+
+
+it('recovers a transient atlas failure and loads its texture once', async () => {
+  const { loader, data } = fixture()
+  const dds = new ArrayBuffer(136)
+  const header = new Int32Array(dds, 0, 31)
+  header[0] = 0x20534444; header[3] = 4; header[4] = 4; header[20] = 4; header[21] = 0x31545844
+  const fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValueOnce({ ok: true, arrayBuffer: async () => dds })
+  vi.stubGlobal('fetch', fetch)
+  const loaded = vi.fn(), failed = vi.fn()
+  loader.addEventListener('mediaLayerLoaded', loaded)
+  loader.addEventListener('mediaLayerError', failed)
+  await loader.loadMediaLayer(0, 0)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(data[0]).toBe(2)
+  expect(loaded).toHaveBeenCalledTimes(1)
+  expect(failed).not.toHaveBeenCalled()
+  expect(loader.failedLayers.size).toBe(0)
 })

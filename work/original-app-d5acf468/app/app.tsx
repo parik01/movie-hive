@@ -84,7 +84,10 @@ function MovieHive() {
     if (!gl) return
     const canvas = gl.canvas
     const onLost = () => setGraphicsLost(true)
-    const onLayerError = () => { if (!mediaReady) { engine.ticker.freeze(); onGraphicsFailure() } }
+    const onLayerError = () => {
+      // A failed high-resolution layer must not stop the base atlas from rendering.
+      if (!mediaReady && engine.loader.failedLayers.has('0:0')) { engine.ticker.freeze(); onGraphicsFailure() }
+    }
     engine.loader.addEventListener('mediaLayerError', onLayerError)
     if (!mediaReady && engine.loader.failedLayers.size > 0) onLayerError()
     canvas.addEventListener('webglcontextlost', onLost)

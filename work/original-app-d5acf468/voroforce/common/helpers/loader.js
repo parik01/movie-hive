@@ -64,11 +64,32 @@ export class Loader extends CustomEventTarget {
     if (this.failedLayers.has(key)) return
     data[layerIndex] = 1
     this.loadingMediaLayers++
-    const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(30_000)])
-    const fetchLayer = async src => {
-      const response = await fetch(src, { signal })
-      if (!response.ok) throw new Error(`Media layer HTTP ${response.status}`)
-      return response
+    const signal = this.controller.signal
+    const fetchLayer = async (src, read) => {
+      // A stalled or transiently unavailable atlas must not permanently blank the Hive.
+      // Retry both the request and body read, with an independent timeout per attempt.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        signal.throwIfAborted()
+        try {
+          const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+          const response = await fetch(src, { signal: requestSignal, cache: attempt ? 'reload' : 'default' })
+          if (!response.ok) {
+            const error = new Error(`Media layer HTTP ${response.status}`)
+            error.permanent = response.status < 500 && ![408, 425, 429].includes(response.status)
+            throw error
+          }
+          return await read(response)
+        } catch (error) {
+          if (signal.aborted || error.permanent || attempt === 2) throw error
+          // Short bounded backoff; disposal aborts both fetch and retry delay.
+          await new Promise((resolve, reject) => {
+            const abort = () => { clearTimeout(timer); signal.removeEventListener('abort', abort); reject(signal.reason) }
+            const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve() }, 250 * 2 ** attempt)
+            signal.addEventListener('abort', abort, { once: true })
+            if (signal.aborted) abort()
+          })
+        }
+      }
     }
     try {
 
@@ -104,8 +125,8 @@ export class Loader extends CustomEventTarget {
       // DXT compression formats
       const FOURCC_DXT1 = 0x31545844
 
-      const response = await fetchLayer(src)
-      const arrayBuffer = await response.arrayBuffer()
+      const arrayBuffer = await fetchLayer(src, response => response.arrayBuffer())
+      if (arrayBuffer.byteLength < 128) throw new Error('Truncated DDS header')
       const header = new Int32Array(arrayBuffer, 0, 31)
 
       // Verify magic number
@@ -135,10 +156,10 @@ export class Loader extends CustomEventTarget {
       const size =
         (((Math.max(4, width) / 4) * Math.max(4, height)) / 4) * blockSize
 
+      if (arrayBuffer.byteLength < 128 + size) throw new Error('Truncated DDS texture')
       bytes = new Uint8Array(arrayBuffer, 128, size) // 128 is size of DDS header
     } else if (isKtx) {
-      const response = await fetchLayer(src)
-      const arrayBuffer = await response.arrayBuffer()
+      const arrayBuffer = await fetchLayer(src, response => response.arrayBuffer())
 
       const idCheck = [
         0xab, 0x4b, 0x54, 0x58, 0x20, 0x31, 0x31, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -170,7 +191,7 @@ export class Loader extends CustomEventTarget {
       offset += 4 // levelSize field
       bytes = new Uint8Array(arrayBuffer, offset, levelSize)
     } else {
-      const blob = await (await fetchLayer(src)).blob()
+      const blob = await fetchLayer(src, response => response.blob())
       const objectUrl = URL.createObjectURL(blob)
       try {
         bytes = await new Promise((resolve, reject) => {
