@@ -1,0 +1,41 @@
+// Cross-media relationships are separate from the sequential collection/achievement index.
+import type { CatalogSummary } from './local-catalog'
+type Story = { id?: number; imdb?: string; role: string }
+type Group = { key: string; title: string; members: Story[] }
+const movie = (id: number, role = 'Фильм'): Story => ({ id, role })
+const show = (imdb: string, role = 'Сериал'): Story => ({ imdb, role })
+export const connectedStories: Group[] = [
+  {key:'breaking-bad',title:'Во все тяжкие',members:[show('tt0903747','Основной сериал'),show('tt3032476','Приквел / спин-офф'),show('tt9243946','Фильм-продолжение')]},
+  {key:'westeros',title:'Мир Вестероса',members:[show('tt0944947','Основной сериал'),show('tt11198330','Приквел'),show('tt27497448','Приквел')]},
+  {key:'yellowstone',title:'Вселенная Йеллоустоуна',members:[show('tt4236770','Основной сериал'),show('tt13991232','Приквел'),show('tt18335752','Приквел')]},
+  {key:'star-wars',title:'Звёздные войны',members:[...([11,1891,1892,1893,1894,1895,140607,181808,181812].map(id=>movie(id))),movie(330459,'Спин-офф'),movie(348350,'Спин-офф'),show('tt8111088','Сериал'),show('tt9253284','Сериал'),show('tt13622776','Сериал'),show('tt8466564','Сериал'),show('tt0458290','Мультсериал'),show('tt2930604','Мультсериал')]},
+  {key:'kung-fu-panda',title:'Кунг-фу Панда',members:[movie(9502),movie(49444),movie(140300),movie(1011985),show('tt1545214','Мультсериал'),show('tt18783984','Мультсериал')]},
+  {key:'shrek',title:'Мир Шрека',members:[movie(808),movie(809),movie(810),movie(10192),movie(417859,'Спин-офф'),movie(315162,'Продолжение спин-оффа')]},
+  {key:'madagascar',title:'Мадагаскар',members:[movie(953),movie(10527),movie(80321),movie(270946,'Спин-офф')]},
+  {key:'dragons',title:'Как приручить дракона',members:[movie(10191),movie(82702),movie(166428)]},
+  {key:'despicable-me',title:'Гадкий я и Миньоны',members:[movie(20352),movie(93456),movie(324852),movie(519182),movie(211672,'Спин-офф'),movie(438148,'Спин-офф')]},
+  {key:'rocky',title:'Рокки и Крид',members:[movie(1366),movie(1367),movie(1371),movie(1374),movie(1369),movie(1246),movie(312221,'Спин-офф'),movie(480530,'Продолжение спин-оффа'),movie(677179,'Продолжение спин-оффа')]},
+  {key:'john-wick',title:'Джон Уик',members:[movie(245891),movie(324552),movie(458156),movie(603692),movie(541671,'Спин-офф'),show('tt6486762','Приквел-сериал')]},
+]
+export function storyGroupFor(film: Pick<CatalogSummary,'id'> & { imdb_id?: unknown }) {
+  return connectedStories.find(group => group.members.some(member => member.id === film.id || (!!member.imdb && member.imdb === film.imdb_id)))
+}
+export async function resolveStoryGroup(film: CatalogSummary, lookup: (ids: string, signal: AbortSignal) => Promise<CatalogSummary[]>, signal: AbortSignal) {
+  const group = storyGroupFor(film)
+  if (!group) return
+  const ids = group.members.flatMap(member => member.id === undefined || member.id === film.id ? [] : [member.id])
+  const imdbs = group.members.filter(member => member.imdb && member.imdb !== film.imdb_id)
+  const [byId, byImdb] = await Promise.all([
+    ids.length ? lookup(ids.join(','), signal).catch(() => []) : Promise.resolve([]),
+    imdbs.length ? fetch('/api/catalog/import-match', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(imdbs.map(member=>({imdb:member.imdb}))),signal })
+      .then(async response => response.ok ? await response.json() as CatalogSummary[][] : []).catch(() => []) : Promise.resolve([]),
+  ])
+  signal.throwIfAborted()
+  const entries = group.members.flatMap(member => {
+    const item = member.id === film.id || (member.imdb && member.imdb === film.imdb_id) ? film : member.id !== undefined
+      ? byId.find(item => item.id === member.id)
+      : byImdb.flat().find(item=>item.imdb_id === member.imdb)
+    return item && item.id !== film.id ? [{ ...item, relation: member.role }] : []
+  })
+  return { title: group.title, items: [...new Map(entries.map(item=>[item.id,item])).values()].sort((a,b)=>(Number(a.release_year)||9999)-(Number(b.release_year)||9999)||a.id-b.id) }
+}
