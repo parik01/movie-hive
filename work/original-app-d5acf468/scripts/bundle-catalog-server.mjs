@@ -20,11 +20,16 @@ const server = createServer((req,res) => api(req,res,()=>{res.writeHead(404);res
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
 try {
   const base = 'http://127.0.0.1:'+server.address().port
-  for (const kind of ['all','movie','tv']) for (const sort of ['default','popular','rating']) {
+  for (const kind of ['all','movie','tv']) for (const sort of ['default','popular','rating','newest']) {
     const res = await fetch(base+'/api/catalog?kind='+kind+'&page=1&sort='+sort)
     assert.equal(res.status,200)
     const json = await res.json()
     assert.ok(json.items.length>0,kind+' '+sort+' returned no cards')
-    console.log('Catalog smoke:',kind,sort,json.total,json.items.length)
+    if (sort === 'newest') assert.ok(json.items.every((item,i,items)=>i===0 || Number(items[i-1].release_year)>=Number(item.release_year)), 'newest order')
+    if (kind !== 'all' && (sort === 'default' || sort === 'popular')) {
+      const recent = json.items.filter(item=>Number(item.release_year)>=new Date().getUTCFullYear()-2).length
+      assert.ok(recent>=16,kind+' '+sort+' has too few current titles: '+recent)
+    }
+    console.log('Catalog smoke:',kind,sort,json.total,json.items.length,json.items.slice(0,5).map(item=>item.title+' ('+item.release_year+')').join(', '))
   }
 } finally { await new Promise(resolve=>server.close(resolve)) }

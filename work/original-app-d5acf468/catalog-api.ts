@@ -1,4 +1,4 @@
-import { compareByRating, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
+import { compareByRating, compareCurrentPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
 import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
@@ -300,7 +300,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const genre = param('genre')
           const actor = param('actor')
           const director = param('director')
-          const sort = param('sort') || 'default'
+          const requestedSort = param('sort') || 'default'
+          const sort = requestedSort === 'new' ? 'newest' : ['default','popular','rating','newest','oldest','shuffle'].includes(requestedSort) ? requestedSort : 'default'
           const seed = Number(param('seed')) >>> 0
           const cacheKey = request.method === 'GET'
             ? JSON.stringify([query, kind, genre, actor, director, moreGenres, decade, minRating, beforeYear, maxRuntime, includeAdult, sort, seed,
@@ -330,7 +331,10 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             if (sort === 'default' && !query.trim()) results = rankDiscovery(results)
             if (sort === 'newest' || sort === 'default' && query.trim()) results.sort(compareNewest)
             if (sort === 'oldest') results.sort((a, b) => (Number(a.release_year) || Infinity) - (Number(b.release_year) || Infinity))
-            if (sort === 'popular') results.sort(compareByPopularity)
+            if (sort === 'popular') {
+              const now = new Date()
+              results.sort((a,b)=>compareCurrentPopularity(a,b,now))
+            }
             if (sort === 'shuffle') {
               results.sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed) || a.id - b.id)
             }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareByPopularity, compareByRating, ratingOrderScore, rankDiscoveryGroup } from './catalog-ranking'
+import { compareByPopularity, compareByRating, ratingOrderScore, rankDiscoveryGroup, compareCurrentPopularity } from './catalog-ranking'
 import { historicalSeriesAdditions } from './catalog-additions'
 import { cinemaUniverseFor } from './cinema-universes'
 import { storyGroupFor } from './connected-stories'
@@ -31,12 +31,21 @@ describe('historical catalog recovery', () => {
   })
 })
 
-it('keeps established films and series above low-audience releases on the default catalog',()=>{
+it('mixes current releases and established films on the default catalog',()=>{
   const entries=[
     {id:1,title:'Classic movie',vote_count:18000,vote_average:8.6,release_date:'1999-01-01',popularity:40},
     {id:2,title:'Classic show',vote_count:12000,vote_average:8.8,release_date:'2008-01-01',popularity:35},
     {id:3,title:'New show',vote_count:22,vote_average:9,release_date:'2026-09-01',popularity:100},
     {id:4,title:'Classic movie 2',vote_count:9000,vote_average:8.1,release_date:'2000-01-01',popularity:20},
   ]
-  expect(rankDiscoveryGroup(entries,new Date('2026-11-27')).map(f=>f.id)).toEqual([1,2,4,3])
+  expect(rankDiscoveryGroup(entries,new Date('2026-11-27')).map(f=>f.id)).toEqual([3,1,2,4])
+})
+
+it('prioritizes current audience interest over lifetime votes in popular sort',()=>{
+  const now=new Date('2026-11-27')
+  const classic={id:1,title:'Classic',release_year:1999,vote_count:30000,popularity:40}
+  const current={id:2,title:'Current hit',release_year:2026,release_date:'2026-10-01',vote_count:500,popularity:80}
+  const unknown={id:3,title:'Unknown',release_year:2026,release_date:'2026-11-26',vote_count:0,popularity:0}
+  expect([classic,unknown,current].sort((a,b)=>compareCurrentPopularity(a,b,now)).map(f=>f.id)).toEqual([2,1,3])
+  expect([current,classic].sort(compareByPopularity)[0].id).toBe(1)
 })
