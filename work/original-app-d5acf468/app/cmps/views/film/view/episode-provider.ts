@@ -2,6 +2,11 @@ import type { EpisodeProgress } from '../../../../store/library'
 export interface CatalogEpisode extends EpisodeProgress {
   name?: string
   image?: string
+  airdate?: string
+  runtime?: number
+  rating?: number
+  seasonPoster?: string
+  seasonPremiere?: string
 }
 
 // The curated catalog assigned local IDs before the TVmaze import.
@@ -29,13 +34,19 @@ export async function fetchProviderEpisodes(id: number, imdbId: string | undefin
     tvmazeId = show?.id
   }
   if (!tvmazeId) return []
-  const episodes = await providerJson<{ season: number; number: number | null; name?: string; image?: { medium?: string } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/episodes`, signal)
+  const [episodes, seasonDetails] = await Promise.all([
+    providerJson<{ season: number; number: number | null; name?: string; image?: { medium?: string }; airdate?: string; runtime?: number; rating?: { average?: number } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/episodes`, signal),
+    providerJson<{ number: number; premiereDate?: string; image?: { medium?: string; original?: string } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/seasons`, signal).catch(() => undefined),
+  ])
+  signal.throwIfAborted()
+  const seasons = new Map((seasonDetails ?? []).map(item => [item.number, item]))
   const keys = new Set<string>()
   return (episodes ?? []).flatMap(item => {
     if (!item.number || item.season < 1) return []
     const key = `${item.season}:${item.number}`
     if (keys.has(key)) return []
     keys.add(key)
-    return [{ season: item.season, episode: item.number, name: item.name, image: item.image?.medium }]
+    const season = seasons.get(item.season)
+    return [{ season: item.season, episode: item.number, name: item.name, image: item.image?.medium, airdate: item.airdate || undefined, runtime: item.runtime ?? undefined, rating: item.rating?.average ?? undefined, seasonPoster: season?.image?.medium || season?.image?.original, seasonPremiere: season?.premiereDate || undefined }]
   }).sort((a, b) => a.season - b.season || a.episode - b.episode)
 }
