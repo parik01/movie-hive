@@ -14,7 +14,7 @@ export const wandaVisionCatalogIds = [1000085271, 1000138501, 1000213375, -10417
 interface Universe { key: string; title: string; ids: readonly number[]; seriesIds?: readonly number[]; imdbIds?: readonly string[] }
 
 const explicitUniverses: readonly Universe[] = [
-  { key: 'mcu', title: 'Кинематографическая вселенная Marvel', ids: [1726,1724,10138,10195,1771,24428,68721,76338,100402,118340,99861,102899,271110,284052,283995,315635,284053,284054,299536,363088,299537,299534,429617,497698,566525,524434,634649,453395,616037,505642,640146,447365,609681,533535,822119,986056,617126,969681], seriesIds: wandaVisionCatalogIds, imdbIds: mcuSeriesImdbIds },
+  { key: 'mcu', title: 'Кинематографическая вселенная Marvel', ids: [1726,1724,10138,10195,1771,24428,68721,76338,100402,118340,99861,102899,271110,284052,283995,315635,284053,284054,299536,363088,299537,299534,429617,497698,566525,524434,634649,453395,616037,505642,640146,447365,609681,533535,822119,986056,617126,969681], seriesIds: [...wandaVisionCatalogIds,1000084958], imdbIds: mcuSeriesImdbIds },
   { key: 'wizarding-world', title: 'Волшебный мир Гарри Поттера', ids: [671,672,673,674,675,767,12444,12445,259316,338952,338953] },
   { key: 'eastrail', title: 'Вселенная Неуязвимого', ids: [9741,381288,450465] },
   { key: 'conjuring-universe', title: 'Вселенная Заклятия', ids: [138843,259693,423108,1038392,250546,396422,521029,439079,968051] },
@@ -31,7 +31,7 @@ const explicitUniverses: readonly Universe[] = [
   { key:'star-trek', title:'Вселенная Звёздного пути', ids:[152,154,157,168,172,174,193,199,200,201,13475,54138,188927], imdbIds:['tt0060028','tt0069637','tt0092455','tt0106145','tt0112178','tt0244365','tt5171438','tt8806524','tt9184820','tt9795876','tt12327578'] },
   { key:'doctor-who', title:'Вселенная Доктора Кто', ids:[], imdbIds:['tt0056751','tt0436992','tt31433814','tt0485301','tt0862620','tt5079788','tt0116118','tt30645193'] },
   { key:'stargate', title:'Вселенная Звёздных врат', ids:[2164,13001,12914], imdbIds:['tt0118480','tt0374455','tt1286039','tt7051048'] },
-  { key:'the-boys', title:'Вселенная Пацанов', ids:[], imdbIds:['tt1190634','tt13159924','tt16350094'] },
+  { key:'the-boys', title:'Вселенная Пацанов', ids:[], seriesIds:[1000076479], imdbIds:['tt1190634','tt13159924','tt16350094'] },
   { key:'dexter', title:'Вселенная Декстера', ids:[], imdbIds:['tt0773262','tt14164730','tt32252772','tt33043892'] },
   { key:'vikings', title:'Вселенная Викингов', ids:[], imdbIds:['tt2306299','tt11311302'] },
   { key:'sons-of-anarchy', title:'Вселенная Сынов анархии', ids:[], imdbIds:['tt1124373','tt5715524'] },
@@ -64,8 +64,8 @@ export const cinemaUniverses: readonly Universe[] = [
   ...connectedStories.filter(group => group.key !== 'wandavision-trilogy' && group.key !== 'walking-dead').map(group => ({
     key: group.key,
     title: group.title,
-    ids: group.members.flatMap(member => typeof member.id === 'number' && member.id > 0 ? [member.id] : []),
-    seriesIds: group.members.flatMap(member => typeof member.id === 'number' && member.id < 0 ? [member.id] : []),
+    ids: group.members.flatMap(member => typeof member.id === 'number' && member.id > 0 && member.id < 1000000000 ? [member.id] : []),
+    seriesIds: group.members.flatMap(member => typeof member.id === 'number' && (member.id < 0 || member.id >= 1000000000) ? [member.id] : []),
     imdbIds: group.members.flatMap(member => member.imdb ? [member.imdb] : []),
   })),
 ]
