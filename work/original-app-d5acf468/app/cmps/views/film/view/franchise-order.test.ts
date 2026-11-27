@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
+import { franchiseAchievementKey, loadFranchiseRegistry, indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 
 describe('confirmed franchise ordering', () => {
   it('includes Brand New Day in the Holland continuity without other reboots', () => {
@@ -25,4 +25,15 @@ it('covers classic horror collections and newer sequels through the shared index
   expect(await indexedFilmIds(1159559)).not.toContain(26688)
   expect(await indexedFilmIds(1291595)).not.toContain(1224993)
   expect(await indexedFilmIds(2082)).toEqual([2082, 24150])
+})
+
+it('generates an achievement for every indexed franchise, not only explicit popular series', async () => {
+  const registry = await loadFranchiseRegistry()
+  expect(registry.length).toBeGreaterThan(1300)
+  expect(new Set(registry.map(group => group.key)).size).toBe(registry.length)
+  expect(registry.every(group => group.ids.length >= 2 && group.key === franchiseAchievementKey(group.ids))).toBe(true)
+  expect(registry.find(group => group.ids.includes(120))?.ids).toEqual(expect.arrayContaining([120, 121, 122]))
+  expect(registry.find(group => group.ids.includes(377))?.ids).toContain(10014)
+  expect(registry.find(group => group.ids.includes(4488))?.ids).toContain(9725)
+  expect(registry.find(group => group.ids.includes(76600))?.ids).toEqual([19995, 76600, 83533])
 })
