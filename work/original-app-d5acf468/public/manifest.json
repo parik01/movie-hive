@@ -2,9 +2,19 @@
   "name": "Что смотреть будем?",
   "short_name": "Movie Hive",
   "lang": "ru",
-  "start_url": "/",
+  "start_url": "/catalog",
   "display": "standalone",
   "background_color": "#161719",
   "theme_color": "#161719",
-  "icons": [{ "src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any" }]
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ],
+  "id": "/",
+  "scope": "/",
+  "description": "Личный кинотеатр, каталог, коллекции и Улей"
 }
