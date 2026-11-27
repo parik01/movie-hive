@@ -831,3 +831,5 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 .workspace-page .workspace-primary{background:var(--cinema-accent);color:var(--cinema-accent-ink);border-radius:var(--cinema-radius)}
 .workspace-page .workspace-filter-count{background:var(--cinema-accent);color:var(--cinema-accent-ink)}
 .workspace-page :is(.workspace-muted-action,.workspace-genre-trigger,.workspace-settings-trigger):focus-visible{outline-color:var(--cinema-accent)}
+
+.profile-insight-grid{margin:16px 0}.profile-insight-grid>section strong{font-size:clamp(20px,3vw,30px);color:var(--cinema-ink)}.profile-insight-grid>section p{font-size:12px;color:var(--cinema-muted)}.profile-year-review{display:grid;gap:10px;padding:16px;margin:16px 0;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);color:var(--cinema-ink)}.profile-year-review ol{list-style:decimal;padding-left:24px}.profile-franchise-achievements progress{width:100%;height:5px;accent-color:var(--cinema-accent)}.profile-franchise-achievements li strong svg{display:inline-block;vertical-align:middle;color:var(--cinema-accent)}
