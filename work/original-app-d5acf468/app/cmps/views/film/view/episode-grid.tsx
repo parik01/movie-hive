@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getPersistentSettings } from '@/utils/settings'
 import { Check, Film as FilmIcon } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { episodeKey, isEpisodeComplete, type EpisodeProgress, type FilmEntry } from '@/store/library'
@@ -24,6 +25,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   onSelect: (episode: EpisodeProgress) => void
 }) {
   const [season, setSeason] = useState(selected.season)
+  const [hideSpoilers, setHideSpoilers] = useState(() => getPersistentSettings().hideEpisodeSpoilers !== false)
   const [page, setPage] = useState<number>()
   const seasons = [...new Set(episodes.map(item => item.season))]
   const seasonEpisodes = episodes.filter(item => item.season === season)
@@ -33,6 +35,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   return <section className='film-episode-grid' aria-label='Серии'>
     <div className='film-episode-grid-heading'>
       <h4>Серии <small>{count} из {episodes.length} просмотрено</small></h4>
+      <label className='film-spoiler-toggle'><input type='checkbox' checked={hideSpoilers} onChange={event => setHideSpoilers(event.target.checked)} /> Без спойлеров</label>
       {seasons.length > 1 && <Select value={String(season)} onValueChange={value => { setSeason(Number(value)); setPage(undefined) }}>
         <SelectTrigger className='film-card-quality-trigger' aria-label='Сезон'><SelectValue /></SelectTrigger>
         <SelectContent className='workspace-genre-menu film-card-quality-menu'>
@@ -45,13 +48,14 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
         const key = episodeKey(item.season, item.episode)
         const position = entry?.playback?.[key]
         const complete = isEpisodeComplete(entry, item)
+        const concealed = hideSpoilers && !complete
         return <button type='button' key={key} className='film-episode-tile' disabled={disabled}
           aria-pressed={selected.season === item.season && selected.episode === item.episode}
           onClick={() => onSelect(item)}>
-          <EpisodeArt key={key} image={item.image} fallback={fallback} />
+          <EpisodeArt key={key} image={concealed ? undefined : item.image} fallback={fallback} />
           {!complete && !!position?.duration && <progress aria-label='Прогресс серии' value={position.time} max={position.duration} />}
           <span className='film-episode-label'>
-            <span>{item.episode}. {item.name || 'Серия'}</span>
+            <span>{item.episode}. {concealed ? 'Серия' : item.name || 'Серия'}</span>
             {complete && <Check size={14} aria-label='Просмотрено' />}
           </span>
         </button>
