@@ -1,13 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { loadCatalogData } from '../work/original-app-d5acf468/catalog-data'
-import { createCatalogApi } from '../work/original-app-d5acf468/catalog-api'
+import type { createCatalogApi as CreateCatalogApi } from '../work/original-app-d5acf468/catalog-api'
+import type { loadCatalogData as LoadCatalogData } from '../work/original-app-d5acf468/catalog-data'
+import { createRequire } from 'node:module'
 
 // Preview metadata only. Playback, accounts, rooms and production data remain on the existing VPS.
 const upstream = 'https://lampac.48-102-181-54.sslip.io/movie-hive-api'
 const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview'])
-let catalog: ReturnType<typeof createCatalogApi> | undefined
+let catalog: ReturnType<typeof CreateCatalogApi> | undefined
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://localhost')
@@ -22,6 +23,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (process.env.VERCEL_ENV !== 'production') {
     try {
       if (!catalog) {
+        // Load the bundled CommonJS engine inside the guarded block, not at module startup.
+        const { loadCatalogData, createCatalogApi } = createRequire(resolve(process.cwd(), 'api/catalog-preview.js'))('../work/catalog-runtime/catalog.cjs') as { loadCatalogData: typeof LoadCatalogData; createCatalogApi: typeof CreateCatalogApi }
         const data = loadCatalogData(pathToFileURL(resolve(process.cwd(),'work') + sep))
         catalog = createCatalogApi(data.localCatalog, data.collectionByFilm, data.hiveOnly)
       }

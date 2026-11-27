@@ -20,6 +20,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
+      - name: Bundle and smoke-test deployed catalog engine
+        run: node scripts/bundle-catalog-server.mjs
       - run: npm run build
       - run: npm test
       - name: Install isolated browser test runner
