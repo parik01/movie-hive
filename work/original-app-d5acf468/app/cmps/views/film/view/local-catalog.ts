@@ -1,6 +1,7 @@
 import { ERA_POLICY, legacyArchivedMovieIds } from './catalog-era'
 import { catalogAdditions } from './catalog-additions'
 import { cinemaUniverseFor } from './cinema-universes'
+import { resolveStoryGroup } from './connected-stories'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
 import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
@@ -24,7 +25,7 @@ export interface CatalogPage {
   eraPolicy?: string
   correctedQuery?: string
 }
-export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { title: string; items: CatalogSummary[] } }
+export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { title: string; items: CatalogSummary[] }; connectedStories?: { title: string; items: (CatalogSummary & { relation: string })[] } }
 export interface CatalogSeries { key: string; title: string; members: CatalogSummary[]; expectedIds?: number[] }
 
 async function catalogRequest<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
@@ -108,7 +109,9 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
     const universeItems = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (
       !!world && (world.ids as readonly number[]).includes(item.id) || !!legacyUniverse && details.related.some(old => old.id === item.id))))
-    return { ...details, related, universe: undefined, ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
+    const connected = await resolveStoryGroup(details.film, lookupCatalog, AbortSignal.any([transportSignal, AbortSignal.timeout(6000)])).catch(() => undefined)
+    transportSignal.throwIfAborted()
+    return { ...details, related, universe: undefined, ...(connected?.items.length && { connectedStories: connected }), ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
       ...((world || legacyUniverse) && { cinematicUniverse: { title: world?.title ?? legacyUniverse!, items: universeItems } }) }
 
   }, signal)
