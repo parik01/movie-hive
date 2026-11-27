@@ -1,0 +1,33 @@
+{
+  "generatedAt": "2026-11-27T14:52:41.889Z",
+  "pages": 385,
+  "eligible": 29719,
+  "selected": 9000,
+  "localized": 4835,
+  "rows": 4835,
+  "alreadyPresent": 2090,
+  "additionalCandidates": 2745,
+  "byDecade": {
+    "1950": 65,
+    "1960": 140,
+    "1970": 192,
+    "1980": 254,
+    "1990": 338,
+    "2000": 604,
+    "2010": 1743,
+    "2020": 1499
+  },
+  "wikiErrors": 0,
+  "aliasErrors": 0,
+  "sha256": "d914dc35be77d62e3b8c63ae0dfdc1aa4f6b66fcf12a28cdcc2680dbebc86b5f",
+  "sources": [
+    "https://www.tvmaze.com/api",
+    "https://www.wikidata.org/wiki/Wikidata:Data_access"
+  ],
+  "limitations": [
+    "No video availability claimed",
+    "Russian titles only if source provides them",
+    "TVmaze weight is not vote count",
+    "Additional candidate count is before final loader deduplication"
+  ]
+}
