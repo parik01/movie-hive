@@ -50,6 +50,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const [quality, setQuality] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => { const update = () => setOnline(navigator.onLine); window.addEventListener('online',update); window.addEventListener('offline',update); return () => { window.removeEventListener('online',update); window.removeEventListener('offline',update) } }, [])
   const [provider, setProvider] = useState(() => {
     const saved = entry?.playbackPreference?.provider
     return saved && Object.hasOwn(providerNames, saved) ? saved : 'auto'
@@ -393,7 +395,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   }
 
   useEffect(() => {
-    if (!error || loading || provider !== 'auto' || getPersistentSettings().autoFallback === false || !navigator.onLine) return
+    if (!error || loading || provider !== 'auto' || getPersistentSettings().autoFallback === false || !online) return
     const alternative = sourceHealth.order(Object.keys(providerNames)).find(id => !attemptedProviders.current.has(id))
     if (!alternative) return
     const timer = window.setTimeout(() => {
@@ -401,7 +403,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       void start(alternative, targetRef.current, true)
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [error, loading, provider, source?.url, playbackTarget])
+  }, [error, loading, provider, source?.url, playbackTarget, online])
   function selectQuality(index: number, play = player.current && player.current.readyState > 0 ? !player.current.paused : resume.current.play) {
     if (index === quality) return
     const video = player.current
