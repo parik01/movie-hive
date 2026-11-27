@@ -23,6 +23,7 @@ export type PersistentSettings = {
   autoplayNextEpisode?: boolean
   autoFallback?: boolean
   hideEpisodeSpoilers?: boolean
+  tvNavigation?: boolean
   hiveGraphics?: HiveGraphics
   reduceMotion?: boolean
   userConfig: UserConfig
