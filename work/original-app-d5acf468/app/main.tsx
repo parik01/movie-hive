@@ -5,8 +5,11 @@ import ErrorBoundary from './cmps/common/error-boundary'
 import config from './config'
 import { initTelemetry } from './utils/telemetry/init-telemetry'
 import './styles.css'
+import { installRemoteNavigation } from './cmps/workspace/device-tools'
 
 initTelemetry()
+installRemoteNavigation()
+if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => {}) })
 
 window.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search)
