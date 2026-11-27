@@ -24,6 +24,24 @@ const knownFilmSeries = [
   { key: 'fantastic-beasts', title: 'Фантастические твари', ids: [259316, 338952, 338953] },
   { key: 'unbreakable', title: 'Неуязвимый · Сплит · Стекло', ids: [9741, 381288, 450465] },
 ] as const
+export interface FranchiseDefinition { key: string; title?: string; ids: readonly number[] }
+export const franchiseAchievementKey = (ids: readonly number[]) => 'franchise:' + Math.min(...ids)
+let registryPromise: Promise<FranchiseDefinition[]> | undefined
+export function loadFranchiseRegistry(): Promise<FranchiseDefinition[]> {
+  registryPromise ??= import('./franchise-index').then(({ indexedCollections }) => {
+    const explicit = knownFilmSeries.map(group => ({ key: franchiseAchievementKey(group.ids), title: group.title, ids: group.ids }))
+    const reserved = new Set<number>(explicit.flatMap(group => [...group.ids]))
+    const result = new Map<string, FranchiseDefinition>(explicit.map(group => [group.key, group]))
+    for (const collection of indexedCollections) {
+      const ids = [...new Set(collection)].filter(id => !reserved.has(id))
+      if (ids.length < 2) continue
+      const key = franchiseAchievementKey(ids)
+      if (!result.has(key)) result.set(key, { key, ids })
+    }
+    return [...result.values()].sort((a, b) => Math.min(...a.ids) - Math.min(...b.ids))
+  }).catch(error => { registryPromise = undefined; throw error })
+  return registryPromise
+}
 export function knownFilmSeriesFor(id: number) {
   return knownFilmSeries.find(group => (group.ids as readonly number[]).includes(id))
 }
