@@ -8,7 +8,7 @@ export const connectedStories: Group[] = [
   // Disney explicitly describes these three miniseries as one trilogy.
   {key:'wandavision-trilogy',title:'Трилогия Ванды и Вижна',members:[{id:1000085271,aliases:[-1041748],imdb:'tt9140560',role:'Первая часть'},{id:1000138501,aliases:[-1058948],imdb:'tt15571732',role:'Вторая часть · спин-офф'},{id:1000213375,aliases:[-1064950],imdb:'tt23112594',role:'Заключительная часть'}]},
   {key:'breaking-bad',title:'Во все тяжкие',members:[show('tt0903747','Основной сериал'),show('tt3032476','Приквел / спин-офф'),show('tt9243946','Фильм-продолжение')]},
-  {key:'westeros',title:'Мир Вестероса',members:[show('tt0944947','Основной сериал'),show('tt11198330','Приквел'),show('tt27497448','Приквел')]},
+  {key:'westeros',title:'Мир Вестероса',members:[{id:-1000082,imdb:'tt0944947',role:'Основной сериал'},{id:1000094997,imdb:'tt11198330',role:'Приквел'},{id:1000224372,imdb:'tt27497448',role:'Приквел'}]},
   {key:'walking-dead',title:'Ходячие мертвецы',members:[show('tt1520211','Основной сериал'),show('tt3743822','Спин-офф'),show('tt18546730','Спин-офф'),show('tt13062500','Спин-офф'),show('tt9859436','Спин-офф')]},
   {key:'yellowstone',title:'Вселенная Йеллоустоуна',members:[show('tt4236770','Основной сериал'),show('tt13991232','Приквел'),show('tt18335752','Приквел')]},
   {key:'star-wars',title:'Звёздные войны',members:[...([11,1891,1892,1893,1894,1895,140607,181808,181812].map(id=>movie(id))),movie(330459,'Спин-офф'),movie(348350,'Спин-офф'),show('tt8111088','Сериал'),show('tt9253284','Сериал'),show('tt13622776','Сериал'),show('tt8466564','Сериал'),show('tt0458290','Мультсериал'),show('tt2930604','Мультсериал')]},
