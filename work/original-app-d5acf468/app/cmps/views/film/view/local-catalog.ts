@@ -92,23 +92,34 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     const details = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal)
     if (!details.film) details.film = catalogAdditions.find(item => item.id === id) ?? null
     if (!details.film) return details
-    const group = knownFilmSeriesFor(id)
-    const world = cinemaUniverseFor(id)
-    const ids: readonly number[] | undefined = details.film.tmdb_type === 'tv' ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
+    const isTv = details.film.tmdb_type === 'tv' || (details.film.tmdb_type !== 'movie' && (details.film.kind === 'tv' || details.film.kind === 'anime'))
+    const group = isTv ? undefined : knownFilmSeriesFor(id)
+    const world = cinemaUniverseFor(id, details.film.imdb_id, isTv ? 'tv' : 'movie')
+    const ids: readonly number[] | undefined = isTv ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
     transportSignal.throwIfAborted()
     const candidates = new Map(details.related.map(item => [item.id, item]))
-    const wanted = [...new Set([...(ids ?? []), ...(world?.ids ?? [])])].filter(part => part !== id && !candidates.has(part))
+    const wanted = [...new Set([...(ids ?? []), ...(world?.ids ?? []), ...(world?.seriesIds ?? [])])].filter(part => part !== id && !candidates.has(part))
     try {
       const pages = await Promise.all(Array.from({ length: Math.ceil(wanted.length / CATALOG_PAGE_SIZE) }, (_, index) =>
         lookupCatalog(wanted.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]))))
       for (const item of pages.flat()) if (wanted.includes(item.id)) candidates.set(item.id, item)
     } catch { transportSignal.throwIfAborted() }
+    const imdbIds = (world?.imdbIds ?? []).filter(imdb => imdb !== details.film?.imdb_id && ![...candidates.values()].some(item => item.imdb_id === imdb))
+    if (imdbIds.length) {
+      try {
+        const response = await fetch('/api/catalog/import-match', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(imdbIds.map(imdb => ({ imdb }))), signal:AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]) })
+        if (response.ok) {
+          const matches = await response.json() as CatalogSummary[][]
+          for (const item of matches.flat()) if (item && Number.isSafeInteger(item.id) && typeof item.imdb_id === 'string' && imdbIds.includes(item.imdb_id)) candidates.set(item.id, item)
+        }
+      } catch { transportSignal.throwIfAborted() }
+    }
     const legacyUniverse = details.universe
-    const related = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (group || legacyUniverse
+    const related = isTv ? [] : orderedFilmParts([...candidates.values()].filter(item => item.id !== id && item.tmdb_type !== 'tv' && item.kind !== 'tv' && (group || legacyUniverse
       ? !!ids?.includes(item.id)
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
     const universeItems = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (
-      !!world && (world.ids as readonly number[]).includes(item.id) || !!legacyUniverse && details.related.some(old => old.id === item.id))))
+      !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
     const connected = await resolveStoryGroup(details.film, lookupCatalog, AbortSignal.any([transportSignal, AbortSignal.timeout(6000)])).catch(() => undefined)
     transportSignal.throwIfAborted()
     return { ...details, related, universe: undefined, ...(connected?.items.length && { connectedStories: connected }), ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
