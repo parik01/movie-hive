@@ -20,6 +20,11 @@ export type PersistentSettings = {
   playbackQuality?: PlaybackQuality
   audioPreference?: AudioPreference
   lastAudio?: { label: string; language: string }
+  playbackVolume?: number
+  playbackMuted?: boolean
+  playbackRate?: number
+  playbackFill?: boolean
+  playbackCheckIn?: boolean
   autoplayNextEpisode?: boolean
   autoFallback?: boolean
   hideEpisodeSpoilers?: boolean
