@@ -14,7 +14,9 @@ import { PlayerChrome, type PartNavigation } from './player-chrome'
 import type Hls from 'hls.js'
 import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
-type Source = { label: string; url: string }
+import { createSourceHealth, createNextPreparation, playbackQuery, type PlaybackReply, type PlaybackSource } from './series-playback'
+
+type Source = PlaybackSource
 type AudioOption = { index: number; label: string; language: string; dubbed: boolean }
 const nextEpisodeDelay = 5
 
@@ -53,6 +55,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     return saved && Object.hasOwn(providerNames, saved) ? saved : 'auto'
   })
   const [activeProvider, setActiveProvider] = useState('')
+  const [sourceHealth] = useState(createSourceHealth)
+  const [nextPreparation] = useState(createNextPreparation)
+  const targetRef = useRef<EpisodeProgress | undefined>(undefined)
+  const consecutiveEpisodes = useRef(0)
+  const preparedKey = useRef('')
   const attemptedProviders = useRef(new Set<string>())
   const [fallbackNote, setFallbackNote] = useState('')
   const [hlsLevels, setHlsLevels] = useState<{ index: number; label: string }[]>([])
@@ -60,7 +67,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const [audioOptions, setAudioOptions] = useState<AudioOption[]>([])
   const [audioIndex, setAudioIndex] = useState(-1)
   const preferredAudio = useRef<typeof settings.lastAudio>(undefined)
-  const [upNext, setUpNext] = useState<{ target: EpisodeProgress; seconds: number }>()
+  const [upNext, setUpNext] = useState<{ target: EpisodeProgress; seconds?: number }>()
   const hlsRef = useRef<Hls | null>(null)
   const request = useRef<AbortController | undefined>(undefined)
   const player = useRef<HTMLVideoElement>(null)
@@ -94,11 +101,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     return saved === 'auto' || (saved && /^\d{3,4}$/.test(saved)) ? saved : undefined
   }
 
-  useEffect(() => () => { request.current?.abort(); request.current = undefined }, [])
+  useEffect(() => () => { request.current?.abort(); request.current = undefined; nextPreparation.clear() }, [nextPreparation])
   useEffect(() => {
-    if (!upNext) return
+    if (!upNext || upNext.seconds === undefined) return
     const timer = window.setTimeout(() => {
-      if (upNext.seconds > 1) setUpNext({ ...upNext, seconds: upNext.seconds - 1 })
+      if (upNext.seconds! > 1) setUpNext({ ...upNext, seconds: upNext.seconds! - 1 })
       else void start(provider, upNext.target)
     }, 1000)
     return () => window.clearTimeout(timer)
@@ -153,12 +160,42 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     let probeTimer: number | undefined
     const recover = createRecoveryBudget()
     const metrics = createPlaybackDiagnostics(startupStarted.current || performance.now())
-    const onPlaying = () => metrics.playing()
-    const onWaiting = () => { if (!video.paused && !video.seeking) metrics.waiting() }
-    const onPause = () => metrics.paused()
-    const onVideoError = () => metrics.error()
+    let stallTimer: number | undefined
+    let stallRecovered = false
+    let successRecorded = false
+    let failureRecorded = false
+    const clearStall = () => { window.clearTimeout(stallTimer); stallTimer = undefined }
+    const reportFailure = () => { if (!failureRecorded) { sourceHealth.record(activeProvider, false); failureRecorded = true } }
+    const onPlaying = () => {
+      clearStall(); stallRecovered = false; metrics.playing()
+      if (!successRecorded) { sourceHealth.record(activeProvider, true, performance.now() - startupStarted.current); successRecorded = true }
+    }
+    const watchStall = () => {
+      if (stallTimer !== undefined || video.paused || video.ended || video.seeking || !navigator.onLine) return
+      const time = video.currentTime
+      stallTimer = window.setTimeout(() => {
+        stallTimer = undefined
+        if (controller.signal.aborted || video.paused || video.ended || video.seeking || !navigator.onLine || video.currentTime > time + .5) return
+        if (!stallRecovered && instance) {
+          stallRecovered = true; metrics.recovery()
+          try { instance.startLoad(video.currentTime); watchStall(); return } catch {}
+        }
+        reportFailure(); metrics.error(); setError('Воспроизведение зависло. Пробуем восстановить видео.')
+      }, 15000)
+    }
+    const onWaiting = () => { if (!video.paused && !video.seeking) { metrics.waiting(); watchStall() } }
+    const onPause = () => { clearStall(); metrics.paused() }
+    const onOffline = () => clearStall()
+    const onOnline = () => {
+      if (controller.signal.aborted || video.paused || video.ended) return
+      try { instance?.startLoad(video.currentTime) } catch {}
+      if (video.readyState < 3) watchStall()
+    }
+    window.addEventListener('offline', onOffline); window.addEventListener('online', onOnline)
+    const onVideoError = () => { metrics.error(); reportFailure() }
     video.addEventListener('playing', onPlaying)
     video.addEventListener('waiting', onWaiting)
+    video.addEventListener('stalled', onWaiting)
     video.addEventListener('pause', onPause)
     video.addEventListener('seeking', onPause)
     video.addEventListener('error', onVideoError)
@@ -234,6 +271,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
           metrics.error()
           if (retryTimer !== undefined) return
           const terminal = () => {
+            reportFailure()
             hls.stopLoad()
             setError('Не удалось загрузить видео. Попробуйте другой источник.')
           }
@@ -255,7 +293,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
         instance.loadSource(source!.url)
         instance.attachMedia(video!)
       } catch {
-        if (!controller.signal.aborted) { metrics.error(); setError('Не удалось загрузить видео. Попробуйте другой источник.') }
+        if (!controller.signal.aborted) { metrics.error(); reportFailure(); setError('Не удалось загрузить видео. Попробуйте другой источник.') }
       }
     }
     void attach()
@@ -263,10 +301,13 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       saveOnExit()
       window.removeEventListener('pagehide', saveOnExit)
       controller.abort()
+      clearStall()
+      window.removeEventListener('offline', onOffline); window.removeEventListener('online', onOnline)
       window.clearTimeout(retryTimer)
       window.clearTimeout(probeTimer)
       video.removeEventListener('playing', onPlaying)
       video.removeEventListener('waiting', onWaiting)
+      video.removeEventListener('stalled', onWaiting)
       video.removeEventListener('pause', onPause)
       video.removeEventListener('seeking', onPause)
       video.removeEventListener('error', onVideoError)
@@ -282,7 +323,9 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
 
   async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined, fallback = false) {
     if (!fallback) { attemptedProviders.current.clear(); setFallbackNote('') }
-    attemptedProviders.current.add(selectedProvider)
+    targetRef.current = target
+    const requestedProvider = selectedProvider === 'auto' ? sourceHealth.preferred(Object.keys(providerNames)) : selectedProvider
+    attemptedProviders.current.add(requestedProvider)
     const previousVideo = player.current
     const sameTarget = positionKey(target) === positionKey(playbackTarget)
     const previousPosition = sameTarget && previousVideo && Number.isFinite(previousVideo.duration) && previousVideo.currentTime > 0
@@ -303,13 +346,19 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     preferredAudio.current = useLibrary.getState().films[film.tmdbId]?.playbackPreference?.audio
     if (target) { setSeason(String(target.season)); setEpisode(String(target.episode)) }
     try {
-      const query = new URLSearchParams({ id: String(film.tmdbId) })
-      if (selectedProvider !== 'auto') query.set('provider', selectedProvider)
-      if (target) { query.set('season', String(target.season)); query.set('episode', String(target.episode)) }
-      const response = await fetch(`/api/playback?${query}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]) })
-      const data = await response.json() as { sources?: Source[]; error?: string; provider?: string }
+      const query = playbackQuery(film.tmdbId, requestedProvider, target)
+      let data = await nextPreparation.take(query, controller.signal)
+      preparedKey.current = ''
+      if (controller.signal.aborted) return
+      let ok = true
+      if (!data) {
+        const response = await fetch(query, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]), cache: 'no-store' })
+        ok = response.ok
+        data = await response.json() as PlaybackReply
+      }
       if (controller.signal.aborted || request.current !== controller) return
-      if (!response.ok || !data.sources?.length) {
+      if (!ok || !data.sources?.length) {
+        sourceHealth.record(requestedProvider, false)
         setError(data.error ?? 'Видео для этой карточки недоступно.')
         return
       }
@@ -329,12 +378,12 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       const fallback = quality === 'auto' ? closestQuality(heights, 720) : automatic
       setQuality(Math.max(0, preferred >= 0 ? preferred : fallback))
       if (data.provider) attemptedProviders.current.add(data.provider)
-      setActiveProvider(data.provider ?? selectedProvider)
+      setActiveProvider(data.provider ?? requestedProvider)
       setSources(sources)
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof DOMException && cause.name === 'TimeoutError'
+      if (!controller.signal.aborted) { sourceHealth.record(requestedProvider, false); setError(cause instanceof DOMException && cause.name === 'TimeoutError'
         ? 'Источник слишком долго отвечает. Попробуйте другой источник или повторите запрос.'
-        : 'Источник видео сейчас недоступен. Попробуй ещё раз.')
+        : 'Источник видео сейчас недоступен. Попробуй ещё раз.') }
     } finally {
       if (request.current === controller) {
         request.current = undefined
@@ -345,11 +394,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
 
   useEffect(() => {
     if (!error || loading || provider !== 'auto' || getPersistentSettings().autoFallback === false) return
-    const alternative = Object.keys(providerNames).find(id => !attemptedProviders.current.has(id))
+    const alternative = sourceHealth.order(Object.keys(providerNames)).find(id => !attemptedProviders.current.has(id))
     if (!alternative) return
     const timer = window.setTimeout(() => {
       setFallbackNote('Пробуем другой источник: ' + providerNames[alternative])
-      void start(alternative, source ? playbackTarget : undefined, true)
+      void start(alternative, targetRef.current, true)
     }, 500)
     return () => window.clearTimeout(timer)
   }, [error, loading, provider, source?.url, playbackTarget])
@@ -372,11 +421,13 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     return { title: (offset < 0 ? 'Предыдущая серия' : 'Следующая серия') + ' · С' + target.season + ' Э' + target.episode,
       open: () => { void start(provider, { season: target.season, episode: target.episode }) } }
   }
-  const playerSettings = [{
-    label: 'Источник', value: provider,
+  const playerSettings = [
+    { label: 'Источник', value: provider,
     options: [{ value: 'auto', label: 'Автоматически' }, ...Object.entries(providerNames).map(([value, label]) => ({ value, label }))],
     change: (value: string) => { setProvider(value); rememberPreference({ provider: value }); void start(value) },
   }]
+  if (episodic) playerSettings.push({ label: 'Автопереход', value: settings.autoplayNextEpisode ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('autoplayNextEpisode', value === 'on')) } })
+  if (episodic) playerSettings.push({ label: 'Вы ещё смотрите?', value: settings.playbackCheckIn ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('playbackCheckIn', value === 'on')) } })
   if (sources.length > 1) playerSettings.push({
     label: 'Качество видео', value: String(quality), options: sources.map((item, index) => ({ value: String(index), label: item.label })),
     change: value => {
@@ -446,7 +497,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     </form>}
     <PlayerChrome videoRef={player} session={sessionId + ':' + (source?.url ?? '')} available={!!source} loading={loading} error={error}
       previous={episodic ? episodeNavigation(-1) : previousPart && { title: 'Предыдущая часть · ' + previousPart.title, open: previousPart.open }}
-      next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings}>
+      next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings} segments={source} upNext={upNext && { label: 'Сезон ' + upNext.target.season + ' · Серия ' + upNext.target.episode, seconds: upNext.seconds, open: () => { consecutiveEpisodes.current = 0; void start(provider, upNext.target) }, cancel: () => setUpNext(undefined) }}>
     {source && <video key={sessionId + ':' + source.url} ref={player} playsInline preload='metadata'
       onPause={event => { flushWatchTime(); watchTracker.reset(); if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
       onSeeking={() => watchTracker.reset()}
@@ -462,6 +513,16 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
             useLibrary.getState().recordWatchDay(film.tmdbId, key, day, snapshotFilm(film))
           if (Date.now() - lastActivitySave.current >= 30_000) flushWatchTime()
         }
+        const video = event.currentTarget
+        if (episodic && playbackTarget && !video.paused && !video.seeking && navigator.onLine && document.visibilityState === 'visible' && video.duration - video.currentTime <= 30 && video.duration - video.currentTime > 0 && video.readyState >= 3) {
+          const index = orderedEpisodes.findIndex(item => item.season === playbackTarget.season && item.episode === playbackTarget.episode)
+          const next = index >= 0 ? orderedEpisodes[index + 1] : undefined
+          const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+          if (next && !connection?.saveData && !/2g/.test(connection?.effectiveType ?? '')) {
+            const key = playbackQuery(film.tmdbId, provider === 'auto' ? sourceHealth.preferred(Object.keys(providerNames)) : provider, next)
+            if (preparedKey.current !== key) { preparedKey.current = key; nextPreparation.prepare(key) }
+          }
+        }
         if (event.currentTarget === player.current && !event.currentTarget.paused && !event.currentTarget.seeking && Date.now() - lastSaved.current >= 15_000) savePosition(event.currentTarget, playbackTarget)
       }}
       onEnded={event => {
@@ -471,10 +532,12 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
         const target = playbackTarget
         flushWatchTime()
         savePosition(video, target, true)
-        if (!episodic || !target || !getPersistentSettings().autoplayNextEpisode) return
-        const index = episodes?.findIndex(item => item.season === target.season && item.episode === target.episode) ?? -1
-        const next = index >= 0 ? episodes?.[index + 1] : undefined
-        if (next) setUpNext({ target: { season: next.season, episode: next.episode }, seconds: nextEpisodeDelay })
+        if (!episodic || !target) return
+        const index = orderedEpisodes.findIndex(item => item.season === target.season && item.episode === target.episode)
+        const next = index >= 0 ? orderedEpisodes[index + 1] : undefined
+        consecutiveEpisodes.current++
+        const current = getPersistentSettings()
+        if (next) setUpNext({ target: { season: next.season, episode: next.episode }, seconds: current.autoplayNextEpisode && !(current.playbackCheckIn && consecutiveEpisodes.current >= 3) ? nextEpisodeDelay : undefined })
       }}
       onPlay={() => { watchTracker.reset(); setUpNext(undefined) }}
       onLoadedMetadata={event => {
@@ -493,11 +556,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
         else setError(sources.length > 1 ? 'Видео не удалось загрузить. Попробуйте другое качество.' : 'Браузер не смог воспроизвести поток.')
       }} />}
     </PlayerChrome>
-    {upNext && <div className='film-card-playback-quality'>
-      <span role='status'>Следующая серия через {upNext.seconds} с</span>
-      <button type='button' className='film-card-similar' onClick={() => setUpNext(undefined)}>Отмена</button>
-    </div>}
-    {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, source ? playbackTarget : undefined) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, playbackTarget) } }}>Другой источник</button>}</p>}
+    {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, targetRef.current) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, targetRef.current) } }}>Другой источник</button>}</p>}
     {!!episodes?.length && <EpisodeGrid episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
       entry={entry} fallback={posterUrl(film)} disabled={false} onSelect={target => { void start(provider, target) }} />}
   </section>
