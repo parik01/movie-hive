@@ -5,46 +5,120 @@
   "headers": [
     {
       "source": "/api/catalog",
-      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "1" }]
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
     },
     {
       "source": "/api/catalog/item",
-      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "1" }]
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
     },
     {
       "source": "/original-assets/atlas/:revision([a-f0-9]{20})/:quality(low|mid|high)/dds/:file([0-9]+\\.dds)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" },
-        { "key": "Content-Type", "value": "application/octet-stream" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        }
       ]
     },
     {
       "source": "/showcase/:token([a-fA-F0-9-]{36})",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }, { "key": "Referrer-Policy", "value": "no-referrer" }]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
     },
     {
       "source": "/assets/:name([a-zA-Z0-9_-]+-[a-zA-Z0-9_-]{8}\\.[a-zA-Z0-9]+)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     },
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" }
+        {
+          "key": "Cross-Origin-Embedder-Policy",
+          "value": "credentialless"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        }
       ]
     }
   ],
   "rewrites": [
     {
       "source": "/film/:id(-?[0-9]+)",
-      "has": [{ "type": "header", "key": "user-agent", "value": ".*([Tt]elegram[Bb]ot|[Dd]iscord[Bb]ot|[Tt]witter[Bb]ot|facebookexternalhit|vkShare|WhatsApp|Slackbot).*" }],
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Tt]elegram[Bb]ot|[Dd]iscord[Bb]ot|[Tt]witter[Bb]ot|facebookexternalhit|vkShare|WhatsApp|Slackbot).*"
+        }
+      ],
       "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-api/catalog/preview?id=:id"
     },
-    { "source": "/api/:path*", "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-api/:path*" },
-    { "source": "/original-assets/:path*", "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-assets/:path*" },
-    { "source": "/original-localized/:path*", "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-localized/:path*" },
-    { "source": "/:page(hive|catalog|together|friends|profile)", "destination": "/index.html" },
-    { "source": "/film/:id(-?[0-9]+)", "destination": "/index.html" },
-    { "source": "/showcase/:token([a-fA-F0-9-]{36})", "destination": "/index.html" }
-  ]
+    {
+      "source": "/api/catalog",
+      "destination": "/api/catalog-preview?__catalog_path=root"
+    },
+    {
+      "source": "/api/catalog/:path*",
+      "destination": "/api/catalog-preview?__catalog_path=:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-api/:path*"
+    },
+    {
+      "source": "/original-assets/:path*",
+      "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-assets/:path*"
+    },
+    {
+      "source": "/original-localized/:path*",
+      "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-localized/:path*"
+    },
+    {
+      "source": "/:page(hive|catalog|together|friends|profile)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/film/:id(-?[0-9]+)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/showcase/:token([a-fA-F0-9-]{36})",
+      "destination": "/index.html"
+    }
+  ],
+  "functions": {
+    "api/catalog-preview.ts": {
+      "includeFiles": "work/{catalog-data/{tmdb-russian-labels-v7,reference-metadata,film-collections,expansion-existing,expansion-movies,expansion-tvmaze,tv-russian-titles,expansion-anime,anime-russian-titles,catalog-runtime,russian-wikidata,film-credits,wikidata-actors,tmdb-localization,recent-movies,recent-series,historical-series}.json,reference-adapter/src/catalog.json}",
+      "maxDuration": 30
+    }
+  }
 }
