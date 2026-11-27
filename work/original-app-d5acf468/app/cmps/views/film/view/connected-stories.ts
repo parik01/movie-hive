@@ -5,6 +5,8 @@ type Group = { key: string; title: string; members: Story[] }
 const movie = (id: number, role = 'Фильм'): Story => ({ id, role })
 const show = (imdb: string, role = 'Сериал'): Story => ({ imdb, role })
 export const connectedStories: Group[] = [
+  // Disney explicitly describes these three miniseries as one trilogy.
+  {key:'wandavision-trilogy',title:'Трилогия Ванды и Вижна',members:[{id:-1041748,imdb:'tt9140560',role:'Первая часть'},{id:-1058948,imdb:'tt15571732',role:'Вторая часть · спин-офф'},{id:-1064950,imdb:'tt23112594',role:'Заключительная часть'}]},
   {key:'breaking-bad',title:'Во все тяжкие',members:[show('tt0903747','Основной сериал'),show('tt3032476','Приквел / спин-офф'),show('tt9243946','Фильм-продолжение')]},
   {key:'westeros',title:'Мир Вестероса',members:[show('tt0944947','Основной сериал'),show('tt11198330','Приквел'),show('tt27497448','Приквел')]},
   {key:'walking-dead',title:'Ходячие мертвецы',members:[show('tt1520211','Основной сериал'),show('tt3743822','Спин-офф'),show('tt18546730','Спин-офф'),show('tt13062500','Спин-офф'),show('tt9859436','Спин-офф')]},
@@ -25,7 +27,7 @@ export async function resolveStoryGroup(film: CatalogSummary, lookup: (ids: stri
   const group = storyGroupFor(film)
   if (!group) return
   const ids = group.members.flatMap(member => member.id === undefined || member.id === film.id ? [] : [member.id])
-  const imdbs = group.members.filter(member => member.imdb && member.imdb !== film.imdb_id)
+  const imdbs = group.members.filter(member => member.imdb && member.imdb !== film.imdb_id && member.id !== film.id)
   const [byId, byImdb] = await Promise.all([
     ids.length ? lookup(ids.join(','), signal).catch(() => []) : Promise.resolve([]),
     imdbs.length ? fetch('/api/catalog/import-match', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(imdbs.map(member=>({imdb:member.imdb}))),signal })
@@ -34,7 +36,7 @@ export async function resolveStoryGroup(film: CatalogSummary, lookup: (ids: stri
   signal.throwIfAborted()
   const entries = group.members.flatMap<CatalogSummary & { relation: string }>(member => {
     const item = member.id === film.id || (member.imdb && member.imdb === film.imdb_id) ? film : member.id !== undefined
-      ? byId.find(item => item.id === member.id)
+      ? byId.find(item => item.id === member.id) ?? byImdb.flat().find(item=>!!member.imdb && item.imdb_id === member.imdb)
       : byImdb.flat().find(item=>item.imdb_id === member.imdb)
     return item && item.id !== film.id ? [{ ...item, relation: member.role }] : []
   })
