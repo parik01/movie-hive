@@ -556,7 +556,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       }} />}
     </PlayerChrome>
     {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, targetRef.current) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, targetRef.current) } }}>Другой источник</button>}</p>}
-    {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
+    {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} imdbId={film.imdbId} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
       entry={entry} fallback={posterUrl(film)} disabled={loading} onSelect={target => { void start(provider, target); document.querySelector('.hive-player-surface')?.scrollIntoView({ block: 'center' }) }} />}
   </section>
 }
