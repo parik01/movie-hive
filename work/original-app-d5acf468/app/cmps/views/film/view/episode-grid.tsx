@@ -3,7 +3,7 @@ import { getPersistentSettings } from '@/utils/settings'
 import { Check, Film as FilmIcon } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { episodeKey, isEpisodeComplete, type EpisodeProgress, type FilmEntry } from '@/store/library'
-import type { CatalogEpisode } from './episode-provider'
+import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
 
 const PAGE_SIZE = 12
 
@@ -16,9 +16,10 @@ function EpisodeArt({ image, fallback }: { image?: string; fallback: string }) {
   </span>
 }
 
-export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onSelect, filmId, title }: {
+export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onSelect, filmId, title, imdbId }: {
   filmId: number
   title: string
+  imdbId?: string
   episodes: CatalogEpisode[]
   selected: EpisodeProgress
   entry?: FilmEntry
@@ -26,7 +27,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   disabled: boolean
   onSelect: (episode: EpisodeProgress) => void
 }) {
-  const readSeason = () => location.pathname === '/film/' + filmId ? Number(new URLSearchParams(location.search).get('season')) || undefined : undefined
+  const readSeason = () => { const value = Number(new URLSearchParams(location.search).get('season')); return location.pathname === '/film/' + filmId && Number.isSafeInteger(value) && value > 0 && value <= 9999 ? value : undefined }
   const [opened, setOpened] = useState<number | undefined>(readSeason)
   const [season, setSeason] = useState(opened ?? selected.season)
   const section = useRef<HTMLElement>(null)
@@ -47,18 +48,27 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   useEffect(() => { if (!opened) { setSeason(selected.season); setPage(undefined) } }, [selected.season, selected.episode, opened])
   const [hideSpoilers, setHideSpoilers] = useState(() => getPersistentSettings().hideEpisodeSpoilers !== false)
   const [page, setPage] = useState<number>()
+  const [enriched, setEnriched] = useState<CatalogEpisode[]>()
+  useEffect(() => {
+    if (!opened || enriched !== undefined || episodes.some(item=>item.seasonPoster || item.seasonPremiere || item.airdate)) return
+    const controller = new AbortController()
+    fetchProviderEpisodes(filmId, imdbId, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])).then(items => { if (!controller.signal.aborted) setEnriched(items) }).catch(() => { if (!controller.signal.aborted) setEnriched([]) })
+    return () => controller.abort()
+  }, [opened, enriched, filmId, imdbId, episodes])
+  const metadata = new Map((enriched ?? []).map(item=>[episodeKey(item.season,item.episode),item]))
+  const allEpisodes = episodes.map(item=>({ ...item, ...metadata.get(episodeKey(item.season,item.episode)) }))
   const seasons = [...new Set(episodes.map(item => item.season))]
-  const seasonEpisodes = episodes.filter(item => item.season === season)
+  const seasonEpisodes = allEpisodes.filter(item => item.season === season)
   const selectedIndex = season === selected.season ? seasonEpisodes.findIndex(item => item.episode === selected.episode) : 0
   const currentPage = page ?? Math.floor(Math.max(0, selectedIndex) / PAGE_SIZE)
   const count = episodes.filter(item => isEpisodeComplete(entry, item)).length
   const completed = seasonEpisodes.filter(item => isEpisodeComplete(entry, item)).length
-  const seasonInfo = seasonEpisodes.find(item => item.seasonPoster || item.seasonPremiere || item.airdate)
+  const seasonInfo = seasonEpisodes.find(item => item.seasonPoster) ?? seasonEpisodes.find(item => item.seasonPremiere || item.airdate)
   const ratings = seasonEpisodes.map(item => item.rating).filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
   const year = (seasonInfo?.seasonPremiere || seasonInfo?.airdate)?.slice(0,4)
   const next = seasonEpisodes.find(item => !isEpisodeComplete(entry, item)) ?? seasonEpisodes[0]
   return <section ref={section} className='film-episode-grid' data-season-page={!!opened || undefined} aria-label={opened ? 'Страница сезона' : 'Серии'}>
-    {opened ? <div className='film-season-hero'><button type='button' onClick={() => openSeason()}>← Все сезоны</button><div className='film-season-heading'>{(seasonInfo?.seasonPoster || fallback) && <img src={seasonInfo?.seasonPoster || fallback} alt={seasonInfo?.seasonPoster ? 'Постер сезона' : 'Постер сериала'} loading='lazy'/>}<div><small>{title}</small><h3>Сезон {season}</h3><p>{year && year + ' · '}{seasonEpisodes.length} серий{ratings.length > 0 && ' · Средняя оценка серий ' + (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)}</p><progress value={completed} max={seasonEpisodes.length || 1}/><p>{completed} из {seasonEpisodes.length} просмотрено</p>{next && <button type='button' className='film-card-jump' disabled={disabled} onClick={() => onSelect(next)}>{completed === seasonEpisodes.length ? 'Пересмотреть сезон' : 'Продолжить сезон'}</button>}</div></div></div> : <div className='film-season-list' aria-label='Сезоны'>{seasons.map(number => { const items = episodes.filter(item => item.season === number); const done = items.filter(item => isEpisodeComplete(entry,item)).length; const image = items.find(item=>item.seasonPoster)?.seasonPoster || fallback; return <button type='button' key={number} onClick={()=>openSeason(number)}>{image && <img src={image} alt='' loading='lazy'/>}<strong>Сезон {number}</strong><small>{done} / {items.length} серий</small><progress value={done} max={items.length}/></button> })}</div>}
+    {opened ? <div className='film-season-hero'><button type='button' onClick={() => openSeason()}>← Все сезоны</button><div className='film-season-heading'>{(seasonInfo?.seasonPoster || fallback) && <img src={seasonInfo?.seasonPoster || fallback} alt={seasonInfo?.seasonPoster ? 'Постер сезона' : 'Постер сериала'} loading='lazy'/>}<div><small>{title}</small><h3>Сезон {season}</h3><p>{year && year + ' · '}{seasonEpisodes.length} серий{ratings.length > 0 && ' · Средняя оценка серий ' + (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)}</p><progress value={completed} max={seasonEpisodes.length || 1}/><p>{completed} из {seasonEpisodes.length} просмотрено</p>{next && <button type='button' className='film-card-jump' disabled={disabled} onClick={() => onSelect(next)}>{completed === seasonEpisodes.length ? 'Пересмотреть сезон' : 'Продолжить сезон'}</button>}</div></div></div> : <div className='film-season-list' aria-label='Сезоны'>{seasons.map(number => { const items = allEpisodes.filter(item => item.season === number); const done = items.filter(item => isEpisodeComplete(entry,item)).length; const image = items.find(item=>item.seasonPoster)?.seasonPoster || fallback; return <button type='button' key={number} onClick={()=>openSeason(number)}>{image && <img src={image} alt='' loading='lazy'/>}<strong>Сезон {number}</strong><small>{done} / {items.length} серий</small><progress value={done} max={items.length}/></button> })}</div>}
     <div className='film-episode-grid-heading'>
       <h4>Серии <small>{count} из {episodes.length} просмотрено</small></h4>
       <label className='film-spoiler-toggle'><input type='checkbox' checked={hideSpoilers} onChange={event => setHideSpoilers(event.target.checked)} /> Без спойлеров</label>
@@ -70,7 +80,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
       </Select>}
     </div>
     <div className='film-episode-tiles'>
-      {(opened ? seasonEpisodes : seasonEpisodes.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)).map(item => {
+      {seasonEpisodes.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(item => {
         const key = episodeKey(item.season, item.episode)
         const position = entry?.playback?.[key]
         const complete = isEpisodeComplete(entry, item)
@@ -81,13 +91,13 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
           <EpisodeArt key={key} image={concealed ? undefined : item.image} fallback={fallback} />
           {!complete && !!position?.duration && <progress aria-label='Прогресс серии' value={position.time} max={position.duration} />}
           <span className='film-episode-label'>
-            <span>{item.episode}. {concealed ? 'Серия' : item.name || 'Серия'}</span>
+            <span>{item.episode}. {concealed ? 'Серия' : item.name || 'Серия'}{opened && item.runtime ? ' · ' + item.runtime + ' мин' : ''}</span>
             {complete && <Check size={14} aria-label='Просмотрено' />}
           </span>
         </button>
       })}
     </div>
-    {!opened && seasonEpisodes.length > PAGE_SIZE && <div className='film-episode-pages'>
+    {seasonEpisodes.length > PAGE_SIZE && <div className='film-episode-pages'>
       <button type='button' disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>← Назад</button>
       <span>{currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, seasonEpisodes.length)} из {seasonEpisodes.length}</span>
       <button type='button' disabled={(currentPage + 1) * PAGE_SIZE >= seasonEpisodes.length} onClick={() => setPage(currentPage + 1)}>Далее →</button>
