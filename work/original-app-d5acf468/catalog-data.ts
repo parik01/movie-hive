@@ -127,11 +127,20 @@ export function loadCatalogData(workRoot: URL) {
     43629: { title: 'Жук-скакун', overview: 'Мужчина пытается поймать насекомое в своей квартире.' },
     423204: { title: 'Падение Ангела', overview: 'Агента секретной службы обвиняют в покушении на президента. Спасаясь от преследования, он пытается выяснить правду.' },
   }
-  const importedCatalog = ['recent-movies', 'recent-series', 'historical-series'].flatMap(name => {
+  for (const item of catalogAdditions) {
+    const existing = localCatalog.find(film => film.id === item.id || (film.tmdb_type === item.tmdb_type && ((item.tmdb_id && film.tmdb_id === item.tmdb_id) || (item.imdb_id && film.imdb_id === item.imdb_id))))
+    if (!existing) localCatalog.push({ ...item })
+    else {
+      // Preserve existing local IDs, user history and provider metadata.
+      for (const [key, value] of Object.entries(item)) if (key !== 'id' && !existing[key] && value !== '') existing[key] = value
+    }
+  }
+  const importedCatalog = ['recent-movies', 'recent-series', 'historical-series', 'historical-series-tvmaze'].flatMap(name => {
     const path = new URL(`catalog-data/${name}.json`, workRoot)
     return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) as CatalogFilm[] : []
   })
   const existingIds = new Set(localCatalog.map(film => film.id))
+  const existingById = new Map(localCatalog.map(film => [film.id, film]))
   const mediaType = (film: CatalogFilm) => film.tmdb_type || (film.kind === 'tv' || film.kind === 'anime' ? 'tv' : 'movie')
   const tmdbKey = (film: CatalogFilm) => `${mediaType(film)}:${film.tmdb_id}`
   const imdbKey = (film: CatalogFilm) => `${mediaType(film)}:${film.imdb_id}`
@@ -142,37 +151,39 @@ export function loadCatalogData(workRoot: URL) {
     .filter(Boolean).map(title => `${mediaType(film)}:${film.release_year}:${title}`)
   const existingTitles = new Set(localCatalog.flatMap(titleKeys))
   for (const item of importedCatalog) {
-    const existing = existingTmdb.get(tmdbKey(item)) || (item.imdb_id && existingImdb.get(imdbKey(item)))
+    const existing = existingById.get(item.id) || (item.tmdb_id && existingTmdb.get(tmdbKey(item))) || (item.imdb_id && existingImdb.get(imdbKey(item)))
     const releaseYear = Number(item.release_year)
     const referenceYear = item.tmdb_type === 'movie' ? metadataById.get(Number(item.tmdb_id))?.release_year : undefined
     const knownYear = Number((existing && existing.release_year) ?? referenceYear)
     if (existing) {
+      // Do not overwrite TMDB votes with TVmaze's independent popularity measure.
+      const keepTmdbRating = item.rating_source === 'tvmaze' && existing.rating_source !== 'tvmaze' && Number(existing.vote_count) > 0
+      if (item.rating_source === 'tvmaze' && existing.rating_source === 'tvmaze' && !item.vote_count && item.vote_average) delete existing.vote_count
       Object.assign(existing, {
         ...(knownYear === releaseYear && item.release_date && { release_date: item.release_date }),
         ...(item.tmdb_id && { tmdb_id: item.tmdb_id }), ...(item.tmdb_type && { tmdb_type: item.tmdb_type }), ...(item.imdb_id && { imdb_id: item.imdb_id }),
-        ...(item.vote_average && { vote_average: item.vote_average }), ...(item.vote_count && { vote_count: item.vote_count }),
-        ...(item.popularity && { popularity: item.popularity }), ...(item.rating_source && { rating_source: item.rating_source }),
+        ...(!keepTmdbRating && item.vote_average && { vote_average: item.vote_average }), ...(!keepTmdbRating && item.vote_count && { vote_count: item.vote_count }),
+        ...(item.popularity && { popularity: item.popularity }), ...(!keepTmdbRating && item.rating_source && { rating_source: item.rating_source }),
+        ...(item.tvmaze_id && { tvmaze_id: item.tvmaze_id }), ...(item.tvmaze_weight !== undefined && { tvmaze_weight: item.tvmaze_weight }),
+        ...(item.source_tvmaze && { source_tvmaze: item.source_tvmaze }), ...(item.source_metadata_license && { source_metadata_license: item.source_metadata_license }),
+        ...(item.source_wikidata && { source_wikidata: item.source_wikidata }), ...(item.metadata_description && { metadata_description: item.metadata_description }),
+        ...(item.poster_url && (item.rating_source === 'tvmaze' && !existing.poster_path || !existing.poster_url && !existing.poster_path) && { poster_url: item.poster_url }),
         ...(item.tmdb_seasons && { tmdb_seasons: item.tmdb_seasons }),
         ...(item.poster_path && !existing.poster_path && !existing.poster_url && { poster_path: item.poster_path }),
         ...(item.title && /[А-Яа-яЁё]/.test(String(item.title)) && !/[А-Яа-яЁё]/.test(existing.title) && { title: item.title }),
         ...(item.overview && /[А-Яа-яЁё]/.test(String(item.overview)) && !/[А-Яа-яЁё]/.test(String(existing.overview || '')) && { overview: item.overview }),
       })
+      if (existing.tmdb_id) existingTmdb.set(tmdbKey(existing), existing)
+      if (existing.imdb_id) existingImdb.set(imdbKey(existing), existing)
     } else if (!existingIds.has(item.id) && !(knownYear > 0 && knownYear < releaseYear)) {
       const keys = titleKeys(item)
       if (keys.some(key => existingTitles.has(key))) continue
       localCatalog.push(item)
       existingIds.add(item.id)
-      existingTmdb.set(tmdbKey(item), item)
+      existingById.set(item.id,item)
+      if(item.tmdb_id) existingTmdb.set(tmdbKey(item), item)
       if (item.imdb_id) existingImdb.set(imdbKey(item), item)
       keys.forEach(key => existingTitles.add(key))
-    }
-  }
-  for (const item of catalogAdditions) {
-    const existing = localCatalog.find(film => film.id === item.id || (film.tmdb_type === item.tmdb_type && ((item.tmdb_id && film.tmdb_id === item.tmdb_id) || (item.imdb_id && film.imdb_id === item.imdb_id))))
-    if (!existing) localCatalog.push({ ...item })
-    else {
-      // Preserve existing local IDs, user history and provider metadata.
-      for (const [key, value] of Object.entries(item)) if (key !== 'id' && !existing[key] && value !== '') existing[key] = value
     }
   }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
