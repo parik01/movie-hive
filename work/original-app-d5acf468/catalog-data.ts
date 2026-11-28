@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
 import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
+import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
 
 // Shared metadata snapshot for Vite and the isolated preview catalog API.
 export function loadCatalogData(workRoot: URL) {
@@ -133,7 +134,9 @@ export function loadCatalogData(workRoot: URL) {
     if (!existing) localCatalog.push({ ...item })
     else {
       // Preserve existing local IDs, user history and provider metadata.
-      for (const [key, value] of Object.entries(item)) if (key !== 'id' && !existing[key] && value !== '') existing[key] = value
+      for (const [key, value] of Object.entries(item)) if (key !== 'id' && key !== 'tmdb_seasons' && !existing[key] && value !== '') existing[key] = value
+      const seasons = mergeSeasonCounts(existing.tmdb_seasons, item.tmdb_seasons)
+      if (seasons) existing.tmdb_seasons = seasons
     }
   }
   const importedCatalog = ['recent-movies', 'recent-series', 'historical-movies', 'historical-series', 'historical-series-tvmaze'].flatMap(name => {
@@ -169,7 +172,7 @@ export function loadCatalogData(workRoot: URL) {
         ...(item.source_tvmaze && { source_tvmaze: item.source_tvmaze }), ...(item.source_metadata_license && { source_metadata_license: item.source_metadata_license }),
         ...(item.source_wikidata && { source_wikidata: item.source_wikidata }), ...(item.metadata_description && { metadata_description: item.metadata_description }),
         ...(item.poster_url && (item.rating_source === 'tvmaze' && !existing.poster_path || !existing.poster_url && !existing.poster_path) && { poster_url: item.poster_url }),
-        ...(item.tmdb_seasons && { tmdb_seasons: item.tmdb_seasons }),
+        ...(mergeSeasonCounts(existing.tmdb_seasons, item.tmdb_seasons) && { tmdb_seasons: mergeSeasonCounts(existing.tmdb_seasons, item.tmdb_seasons)! }),
         ...(item.poster_path && !existing.poster_path && !existing.poster_url && { poster_path: item.poster_path }),
         ...(item.title && /[А-Яа-яЁё]/.test(String(item.title)) && !/[А-Яа-яЁё]/.test(existing.title) && { title: item.title }),
         ...(item.overview && /[А-Яа-яЁё]/.test(String(item.overview)) && !/[А-Яа-яЁё]/.test(String(existing.overview || '')) && { overview: item.overview }),
