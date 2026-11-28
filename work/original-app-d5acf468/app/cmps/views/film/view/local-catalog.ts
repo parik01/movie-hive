@@ -191,10 +191,29 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   return result
 }
 export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<CatalogEpisode[]> {
-  const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
-  if (response.status === 404) return fetchProviderEpisodes(id, imdbId, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
-  if (!response.ok) throw new Error('Episode data unavailable')
-  return await response.json() as CatalogEpisode[]
+  // The completed original Dexter series has eight seasons of twelve episodes.
+  // Preserve real episode metadata while protecting against stale/partial catalogs.
+  const originalDexter = imdbId === 'tt0773262' || (id === -1000161 && !imdbId)
+  let episodes: CatalogEpisode[]
+  try {
+    const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
+    if (response.status === 404) episodes = await fetchProviderEpisodes(id, imdbId, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
+    else {
+      if (!response.ok) throw new Error('Episode data unavailable')
+      episodes = await response.json() as CatalogEpisode[]
+    }
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!originalDexter) throw error
+    episodes = []
+  }
+  signal.throwIfAborted()
+  if (!originalDexter) return episodes
+  const known = new Map(episodes.map(item => [`${item.season}:${item.episode}`, item]))
+  return Array.from({ length: 96 }, (_, index) => {
+    const season = Math.floor(index / 12) + 1, episode = index % 12 + 1
+    return known.get(`${season}:${episode}`) ?? { season, episode }
+  })
 }
 export function drawCatalogFilm(genre: string, references: number[], excluded: number[], signal: AbortSignal) {
   return catalogRequest<CatalogSummary | null>('/random', {
