@@ -4,7 +4,7 @@ import { cinemaUniverseFor } from './cinema-universes'
 import { resolveStoryGroup } from './connected-stories'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
-import { fetchProviderEpisodes, type CatalogEpisode } from './episode-provider'
+import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, type CatalogEpisode } from './episode-provider'
 import { createSharedCatalogRequest } from './shared-catalog-request'
 
 export interface CatalogSummary extends FilmData { id: number; title: string }
@@ -190,30 +190,31 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   }
   return result
 }
-export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<CatalogEpisode[]> {
-  // The completed original Dexter series has eight seasons of twelve episodes.
-  // Preserve real episode metadata while protecting against stale/partial catalogs.
-  const originalDexter = imdbId === 'tt0773262' || (id === -1000161 && !imdbId)
-  let episodes: CatalogEpisode[]
+export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, metadata?: { seasonCounts?: string; tvmazeId?: number }): Promise<CatalogEpisode[]> {
+  const snapshot = episodesFromSeasonCounts(mergeSeasonCounts(metadata?.seasonCounts, knownSeasonCounts(id,imdbId)))
+  let catalog: CatalogEpisode[] = []
+  let failed: unknown
   try {
     const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
-    if (response.status === 404) episodes = await fetchProviderEpisodes(id, imdbId, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
-    else {
-      if (!response.ok) throw new Error('Episode data unavailable')
-      episodes = await response.json() as CatalogEpisode[]
-    }
-  } catch (error) {
-    signal.throwIfAborted()
-    if (!originalDexter) throw error
-    episodes = []
+    if (!response.ok) throw new Error('Episode data unavailable')
+    const payload = await response.json()
+    if (!Array.isArray(payload)) throw new Error('Invalid episode data')
+    catalog = mergeEpisodeLists(payload)
+  } catch (error) { signal.throwIfAborted(); failed = error }
+  // The server normally reconciles providers; on old/unavailable APIs or a
+  // partial response against known counts, independently recover missing data.
+  const catalogKeys = new Set(catalog.map(item=>item.season+':'+item.episode))
+  const incomplete = snapshot.some(item=>!catalogKeys.has(item.season+':'+item.episode))
+  if ((!catalog.length || incomplete) && !(id <= -2000000 && !metadata?.tvmazeId && snapshot.length)) {
+    try {
+      const provider = await fetchProviderEpisodes(id, imdbId, AbortSignal.any([signal, AbortSignal.timeout(8000)]), metadata?.tvmazeId)
+      catalog = mergeEpisodeLists(catalog, provider)
+    } catch (error) { signal.throwIfAborted(); failed ??= error }
   }
   signal.throwIfAborted()
-  if (!originalDexter) return episodes
-  const known = new Map(episodes.map(item => [`${item.season}:${item.episode}`, item]))
-  return Array.from({ length: 96 }, (_, index) => {
-    const season = Math.floor(index / 12) + 1, episode = index % 12 + 1
-    return known.get(`${season}:${episode}`) ?? { season, episode }
-  })
+  const result = mergeEpisodeLists(snapshot, catalog)
+  if (!result.length && failed) throw failed
+  return result
 }
 export function drawCatalogFilm(genre: string, references: number[], excluded: number[], signal: AbortSignal) {
   return catalogRequest<CatalogSummary | null>('/random', {
