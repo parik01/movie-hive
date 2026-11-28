@@ -5,7 +5,7 @@ import type { createCatalogApi as CreateCatalogApi } from '../work/original-app-
 import type { loadCatalogData as LoadCatalogData } from '../work/original-app-d5acf468/catalog-data'
 import { createRequire } from 'node:module'
 
-// Preview metadata only. Playback, accounts, rooms and production data remain on the existing VPS.
+// Read-only catalog metadata snapshot for all deployments. Playback, accounts and rooms remain on the existing VPS.
 const upstream = 'https://lampac.48-102-181-54.sslip.io/movie-hive-api'
 const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview'])
 let catalog: ReturnType<typeof CreateCatalogApi> | undefined
@@ -19,8 +19,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   url.searchParams.delete('__catalog_path')
   req.url = '/api/catalog' + (route ? '/' + route : '') + url.search
-  // Never change the live production catalog as a side effect of a preview build.
-  if (process.env.VERCEL_ENV !== 'production') {
+  // Serve the same versioned read-only catalog in preview and production.
+  // Fall back to the VPS if the bundled snapshot cannot initialize.
+  {
     try {
       if (!catalog) {
         // Load the bundled CommonJS engine inside the guarded block, not at module startup.
@@ -29,10 +30,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         catalog = createCatalogApi(data.localCatalog, data.collectionByFilm, data.hiveOnly)
       }
     } catch (error) {
-      console.error('Preview catalog snapshot unavailable:', error instanceof Error ? error.message : 'unknown error')
+      console.error('Catalog snapshot unavailable:', error instanceof Error ? error.message : 'unknown error')
     }
     if (catalog) {
-      res.setHeader('X-Movie-Hive-Catalog','preview-snapshot-v2')
+      res.setHeader('X-Movie-Hive-Catalog','catalog-snapshot-v2')
       catalog(req,res,()=>{res.writeHead(404);res.end()})
       return
     }
