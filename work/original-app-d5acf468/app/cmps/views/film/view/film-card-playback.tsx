@@ -115,11 +115,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   useEffect(() => {
     if (!episodic) return
     const controller = new AbortController()
-    loadCatalogEpisodes(film.tmdbId, film.imdbId, controller.signal).then(result => {
+    loadCatalogEpisodes(film.tmdbId, film.imdbId, controller.signal, { seasonCounts: film.seasonCounts, tvmazeId: film.providerTvmazeId }).then(result => {
       if (!controller.signal.aborted) setEpisodes(result)
     }).catch(() => { if (!controller.signal.aborted) setEpisodes([]) })
     return () => controller.abort()
-  }, [episodic, film.tmdbId, film.imdbId])
+  }, [episodic, film.tmdbId, film.imdbId, film.seasonCounts, film.providerTvmazeId])
 
   useEffect(() => {
     if (!autoResume) return
