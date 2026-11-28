@@ -9,6 +9,60 @@ export interface CatalogEpisode extends EpisodeProgress {
   seasonPremiere?: string
 }
 
+// Only accept explicit, bounded season/episode counts from metadata, never invent
+// missing seasons or extrapolate the last season's length.
+export function readSeasonCounts(value: unknown): [number, number][] {
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try { parsed = JSON.parse(value) } catch { return [] }
+  }
+  if (!Array.isArray(parsed)) return []
+  const seasons = new Map<number, number>()
+  for (const row of parsed) {
+    if (!Array.isArray(row) || row.length !== 2) continue
+    const [season, count] = row
+    if (!Number.isSafeInteger(season) || season < 1 || season > 9999 ||
+        !Number.isSafeInteger(count) || count < 1 || count > 10000) continue
+    seasons.set(season, Math.max(seasons.get(season) ?? 0, count))
+  }
+  return [...seasons].sort((a,b) => a[0]-b[0])
+}
+
+export function mergeSeasonCounts(...values: unknown[]): string | undefined {
+  const counts = readSeasonCounts(values.flatMap(readSeasonCounts))
+  return counts.length ? JSON.stringify(counts) : undefined
+}
+
+export function episodesFromSeasonCounts(value: unknown): CatalogEpisode[] {
+  const result: CatalogEpisode[] = []
+  for (const [season,count] of readSeasonCounts(value)) {
+    for (let episode=1; episode<=count && result.length<10000; episode++) result.push({season,episode})
+    if (result.length===10000) break
+  }
+  return result
+}
+
+export function mergeEpisodeLists(...lists: unknown[]): CatalogEpisode[] {
+  const records = new Map<string,CatalogEpisode>()
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue
+    for (const item of list) {
+      if (!item || !Number.isSafeInteger(item.season) || item.season < 1 || item.season > 9999 ||
+          !Number.isSafeInteger(item.episode) || item.episode < 1 || item.episode > 10000) continue
+      const key = item.season + ':' + item.episode
+      if (records.size >= 10000 && !records.has(key)) continue
+      const defined = Object.fromEntries(Object.entries(item).filter(([,value]) => value !== undefined && value !== null && value !== ''))
+      records.set(key, { ...records.get(key), ...defined, season:item.season, episode:item.episode })
+    }
+  }
+  return [...records.values()].sort((a,b) => a.season-b.season || a.episode-b.episode)
+}
+
+export function knownSeasonCounts(id: number, imdbId?: string): string | undefined {
+  return imdbId === 'tt0773262' || (id === -1000161 && !imdbId)
+    ? JSON.stringify(Array.from({length:8},(_,i)=>[i+1,12])) : undefined
+}
+
 // The curated catalog assigned local IDs before the TVmaze import.
 const curatedShowIds = new Map([
   [-100042, 169], [-100043, 2993], [-100044, 17861], [-100045, 919],
@@ -22,13 +76,14 @@ async function providerJson<T>(url: string, signal: AbortSignal): Promise<T | un
   return await response.json() as T
 }
 
-export async function fetchProviderEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal): Promise<CatalogEpisode[]> {
-  if (id <= -2000000) {
+export async function fetchProviderEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, explicitTvmazeId?: number): Promise<CatalogEpisode[]> {
+  const trustedTvmazeId = Number.isSafeInteger(explicitTvmazeId) && explicitTvmazeId! > 0 ? explicitTvmazeId : undefined
+  if (id <= -2000000 && !trustedTvmazeId) {
     const anime = await providerJson<{ episodes?: number }>(`https://shikimori.one/api/animes/${-2000000 - id}`, signal)
-    const total = Math.min(10000, Math.max(0, Number(anime?.episodes) || 0))
+    const total = Math.min(10000, Math.max(0, Math.floor(Number(anime?.episodes) || 0)))
     return Array.from({ length: total }, (_, index) => ({ season: 1, episode: index + 1 }))
   }
-  let tvmazeId = id <= -1000000 ? -1000000 - id : curatedShowIds.get(id)
+  let tvmazeId = trustedTvmazeId ?? (id <= -1000000 && id > -2000000 ? -1000000 - id : curatedShowIds.get(id))
   if (!tvmazeId && /^tt\d+$/.test(String(imdbId))) {
     const show = await providerJson<{ id: number }>(`https://api.tvmaze.com/lookup/shows?imdb=${imdbId}`, signal)
     tvmazeId = show?.id
@@ -42,7 +97,7 @@ export async function fetchProviderEpisodes(id: number, imdbId: string | undefin
   const seasons = new Map((seasonDetails ?? []).map(item => [item.number, item]))
   const keys = new Set<string>()
   return (episodes ?? []).flatMap(item => {
-    if (!item.number || item.season < 1) return []
+    if (!Number.isSafeInteger(item.number) || !item.number || item.number < 1 || !Number.isSafeInteger(item.season) || item.season < 1) return []
     const key = `${item.season}:${item.number}`
     if (keys.has(key)) return []
     keys.add(key)
