@@ -52,7 +52,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   const [page, setPage] = useState<number>()
   const [enriched, setEnriched] = useState<CatalogEpisode[]>()
   useEffect(() => {
-    if (!opened || enriched !== undefined || episodes.some(item=>item.seasonPoster || item.seasonPremiere || item.airdate)) return
+    if (!opened || enriched !== undefined || (filmId <= -2000000 && !tvmazeId) || episodes.every(item=>item.seasonPoster || item.seasonPremiere || item.airdate)) return
     const controller = new AbortController()
     fetchProviderEpisodes(filmId, imdbId, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), tvmazeId).then(items => { if (!controller.signal.aborted) { setEnriched(items); if (items.length) onEnrich(items) } }).catch(() => { if (!controller.signal.aborted) setEnriched([]) })
     return () => controller.abort()
