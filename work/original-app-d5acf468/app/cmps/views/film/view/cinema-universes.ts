@@ -34,6 +34,7 @@ const explicitUniverses: readonly Universe[] = [
   { key:'the-boys', title:'Вселенная Пацанов', ids:[], seriesIds:[1000076479], imdbIds:['tt1190634','tt13159924','tt16350094'] },
   { key:'dexter', title:'Вселенная Декстера', ids:[], seriesIds:[-1000161,-1058846,1000219937,1000259909,-1007001], imdbIds:['tt0773262','tt14164730','tt32252772','tt33043892','tt1595870'] },
   { key:'vikings', title:'Вселенная Викингов', ids:[], seriesIds:[-1000029,-1045121], imdbIds:['tt2306299','tt11311302'] },
+  { key:'archieverse', title:'Вселенная Ривердейла · Archieverse', ids:[], seriesIds:[-1005262,-1032649,-1040541], imdbIds:['tt5420376','tt7569592','tt10312964'] },
   { key:'vampire-diaries', title:'Вселенная Дневников вампира', ids:[], seriesIds:[-1000063,-1000062,-1036708], imdbIds:['tt1405406','tt2632424','tt8103070'] },
   { key:'money-heist', title:'Вселенная Бумажного дома', ids:[], seriesIds:[-1027436,-1059241,1000308014], imdbIds:['tt6468322','tt16288804','tt42178219'] },
   { key:'narcos', title:'Вселенная Нарко', ids:[], seriesIds:[-1002705,-1037787], imdbIds:['tt2707408','tt8714904'] },
