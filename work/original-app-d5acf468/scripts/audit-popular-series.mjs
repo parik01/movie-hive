@@ -1,4 +1,4 @@
-// Read-only regression audit for prominent completed series.
+// Read-only regression audit for prominent series, including ongoing shows.
 // Usage: node scripts/audit-popular-series.mjs https://your-preview.vercel.app
 // Counts are the observed provider baseline, not a claim that every distributor
 // uses identical episode numbering. Money Heist uses the original Spanish cut.
@@ -409,6 +409,204 @@ const fixtures = [
     -1003594,
     6,
     60
+  ],
+  [
+    "Очень странные дела",
+    -100043,
+    5,
+    42
+  ],
+  [
+    "Игра в кальмара",
+    -1043687,
+    3,
+    22
+  ],
+  [
+    "Ты",
+    -1026856,
+    5,
+    50
+  ],
+  [
+    "Кобра Кай",
+    -1030960,
+    6,
+    65
+  ],
+  [
+    "Академия Амбрелла",
+    -1030386,
+    4,
+    36
+  ],
+  [
+    "Половое воспитание",
+    -1036795,
+    4,
+    32
+  ],
+  [
+    "Элита",
+    -1037854,
+    8,
+    64
+  ],
+  [
+    "Оранжевый — хит сезона",
+    -1000170,
+    7,
+    91
+  ],
+  [
+    "Озарк",
+    -1013417,
+    4,
+    44
+  ],
+  [
+    "Тед Лассо",
+    -1044458,
+    4,
+    44
+  ],
+  [
+    "Локи",
+    1000084958,
+    2,
+    12
+  ],
+  [
+    "Андор",
+    1000083867,
+    2,
+    24
+  ],
+  [
+    "Пацаны",
+    1000076479,
+    5,
+    40
+  ],
+  [
+    "Мандалорец",
+    1000082856,
+    3,
+    24
+  ],
+  [
+    "Одни из нас",
+    1000100088,
+    2,
+    16
+  ],
+  [
+    "Дом Дракона",
+    1000094997,
+    3,
+    26
+  ],
+  [
+    "Разделение",
+    1000095396,
+    2,
+    19
+  ],
+  [
+    "Фоллаут",
+    1000106379,
+    2,
+    16
+  ],
+  [
+    "Медведь",
+    -1054198,
+    5,
+    46
+  ],
+  [
+    "Ричер",
+    -1043031,
+    4,
+    32
+  ],
+  [
+    "Белый лотос",
+    -1051394,
+    3,
+    21
+  ],
+  [
+    "Бриджертоны",
+    -1042966,
+    4,
+    32
+  ],
+  [
+    "Эйфория",
+    -1028826,
+    3,
+    24
+  ],
+  [
+    "Пингвин",
+    1000194764,
+    1,
+    8
+  ],
+  [
+    "Чернобыль",
+    1000087108,
+    1,
+    5
+  ],
+  [
+    "Ход королевы",
+    -1041428,
+    1,
+    7
+  ],
+  [
+    "Аркейн",
+    -100048,
+    2,
+    18
+  ],
+  [
+    "Чёрное зеркало",
+    -1000305,
+    7,
+    32
+  ],
+  [
+    "Фарго",
+    -1000032,
+    5,
+    51
+  ],
+  [
+    "Настоящий детектив",
+    -1000005,
+    4,
+    30
+  ],
+  [
+    "Миротворец",
+    -1050603,
+    2,
+    16
+  ],
+  [
+    "Уэнздей",
+    -1053647,
+    2,
+    16
+  ],
+  [
+    "Сёгун",
+    1000126308,
+    1,
+    10
   ]
 ]
 const origin = process.argv[2]
@@ -426,7 +624,7 @@ for (let start=0;start<fixtures.length;start+=5) {
       const wanted=Array.isArray(expected)?expected:Array.from({length:expected},(_,i)=>i+1)
       const keys=episodes.map(e=>e.season+':'+e.episode)
       const valid=episodes.every(e=>Number.isSafeInteger(e.season)&&e.season>0&&Number.isSafeInteger(e.episode)&&e.episode>0)
-      const complete=valid&&new Set(keys).size===keys.length&&JSON.stringify(seasons)===JSON.stringify(wanted)&&episodes.length>=baseline
+      const complete=valid&&new Set(keys).size===keys.length&&wanted.every(season=>seasons.includes(season))&&episodes.length>=baseline
       report.push({title,id,seasons:seasons.join(','),episodes:episodes.length,baseline,ok:complete})
     } catch(error) {report.push({title,id,ok:false,error:String(error.message).slice(0,100)})}
   }))
