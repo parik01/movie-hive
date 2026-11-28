@@ -19,6 +19,8 @@ export class Film {
   kind: 'movie' | 'tv' | 'cartoon' | 'anime'
   mediaType: 'movie' | 'tv'
   providerTmdbId?: number
+  providerTvmazeId?: number
+  seasonCounts?: string
   posterUrl?: string
   cast?: string[]
   director?: string
@@ -34,6 +36,8 @@ export class Film {
     this.kind = data.kind === 'tv' || data.kind === 'anime' || data.kind === 'cartoon' ? data.kind : 'movie'
     this.mediaType = data.tmdb_type === 'tv' || (data.tmdb_type !== 'movie' && (this.kind === 'tv' || this.kind === 'anime')) ? 'tv' : 'movie'
     this.providerTmdbId = data.tmdb_id ? Number(data.tmdb_id) : undefined
+    this.providerTvmazeId = Number(data.tvmaze_id) > 0 ? Number(data.tvmaze_id) : undefined
+    this.seasonCounts = typeof data.tmdb_seasons === 'string' ? data.tmdb_seasons : undefined
     this.posterUrl = data.poster_url ? String(data.poster_url) : undefined
     this.cast = data.cast ? String(data.cast).split('|').filter(Boolean) : undefined
     this.director = data.director ? String(data.director) : undefined
