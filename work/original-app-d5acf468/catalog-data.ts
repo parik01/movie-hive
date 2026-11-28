@@ -196,6 +196,8 @@ export function loadCatalogData(workRoot: URL) {
     tt2632424: 'Древние|Первородные|The Originals',
     tt0118480: 'Звёздные врата: ЗВ-1|Звездные врата ЗВ1|Stargate SG-1',
     tt0407362: 'Звёздный крейсер Галактика 2004|Battlestar Galactica 2004',
+    tt3581920: 'Последние из нас|Одни из нас|The Last of Us',
+    tt13443470: 'Уэнсдей|Уэнсдэй|Уэнздей|Wednesday',
   }
   for (const film of localCatalog) {
     const aliases = seriesSearchAliases[String(film.imdb_id)]
