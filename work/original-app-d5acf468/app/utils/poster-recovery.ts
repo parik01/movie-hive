@@ -67,12 +67,12 @@ export async function posterCandidates(film:PosterFilm, primary:string, attempte
 }
 export function usePosterRecovery(film:PosterFilm|undefined,primary:string,allowDetails:boolean) {
   const identity=film?.tmdbId
-  const [alternate,setAlternate]=useState<{id:number|undefined;url:string}>()
+  const [alternate,setAlternate]=useState<{id:number|undefined;primary:string;url:string}>()
   const [failed,setFailed]=useState<{id:number|undefined;primary:string}>()
   const active=useRef<AbortController|undefined>(undefined)
   const attempted=useRef(new Set<string>())
-  const poster=alternate?.id===identity ? alternate.url : primary
-  const broken=failed?.id===identity && failed.primary===primary
+  const poster=alternate && alternate.id===identity && alternate.primary===primary ? alternate.url : primary
+  const broken=!!failed && failed.id===identity && failed.primary===primary
   useEffect(()=>{
     active.current?.abort();active.current=undefined;attempted.current.clear()
     setAlternate(undefined);setFailed(undefined)
@@ -84,7 +84,7 @@ export function usePosterRecovery(film:PosterFilm|undefined,primary:string,allow
     const controller=new AbortController();active.current=controller
     void posterCandidates(film,primary,attempted.current,allowDetails,controller.signal).then(url=>{
       if(controller.signal.aborted)return
-      if(url){setAlternate({id:identity,url});setFailed(undefined)}
+      if(url){setAlternate({id:identity,primary,url});setFailed(undefined)}
       else setFailed({id:identity,primary})
     }).catch(()=>{if(!controller.signal.aborted)setFailed({id:identity,primary})}).finally(()=>{if(active.current===controller)active.current=undefined})
   }

@@ -387,7 +387,8 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         {userNeeded && !owner && <p>Войдите в профиль, чтобы использовать личные списки</p>}
         <button className='workspace-primary' disabled={busy || userNeeded && !owner} onClick={() => send('create')}>Создать комнату</button>
         {!userNeeded && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('practice')}>Попробовать одному</button>}
-        {sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => mode === 'vote' ? setLocalVote(true) : void send('create', { local: true })}>На одном экране</button>}
+        {sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('create', { local: true })}>На одном экране</button>}
+        {mode === 'vote' && settings.size === 2 && settings.duration === 'any' && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => setLocalVote(true)}>Быстрый выбор вдвоём без комнаты</button>}
         <form onSubmit={event => { event.preventDefault(); send('join') }}>
           <label className='choice-label'>Код комнаты<input value={joinCode} maxLength={8} onChange={event => { setJoinCode(event.target.value.toUpperCase()); setInvitePreferences(undefined) }} placeholder='8 символов' /></label>
           {invitePreferences?.watched && invitePreferences.watched !== 'off' && <small>Отметки «Просмотрено» используются для фильтра комнаты</small>}

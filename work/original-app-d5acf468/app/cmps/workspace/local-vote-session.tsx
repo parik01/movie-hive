@@ -70,7 +70,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
       seed,
       minRating: '6',
       maxRuntime,
-    }, controller.signal)
+    }, controller.signal, watchedIds ? [...watchedIds].slice(0,10000) : [])
       .then(page => {
         if (controller.signal.aborted) return
         const pool = page.items.filter(item => !watchedIds?.has(item.id))
@@ -165,6 +165,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
         <ArrowLeft size={15} aria-hidden='true' />К списку игр
       </button>
       <h1>Кино на двоих</h1>
+      {settings.watched !== 'off' && <p>Исключаем просмотренное в текущем профиле. Выбор обоих игроков остаётся независимым.</p>}
       <div className='choice-room-bar'>
         <p className='choice-room-code'>На одном экране · Игрок {seat} из 2</p>
         <button type='button' className='workspace-muted-action' onClick={onExit}>

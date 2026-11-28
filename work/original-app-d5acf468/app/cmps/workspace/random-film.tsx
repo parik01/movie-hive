@@ -116,7 +116,7 @@ export function RandomFilm({ onClose }: { onClose: () => void }) {
     clearMotionTimers()
   }, [])
 
-  // Preload reel posters from modern decades so ancient films never flash on the strip
+  // Preload a bounded reel pool; actual selection follows the main catalog policy.
   useEffect(() => {
     const controller = new AbortController()
     const seed = String(crypto.getRandomValues(new Uint32Array(1))[0])

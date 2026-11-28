@@ -79,7 +79,7 @@ export function HiveSearch({ onClose }: { onClose: () => void }) {
   const goToCatalog = () => {
     browseCatalog({
       query: query.trim(),
-      kind: kind === 'all' ? 'movie' : kind,
+      kind: kind === 'all' ? (items[0] ? new Film(items[0]).kind : 'movie') : kind,
     })
     onClose()
   }
@@ -207,7 +207,7 @@ export function HiveSearch({ onClose }: { onClose: () => void }) {
                 : 'Популярное из каталога'}
             </span>
             <button type='button' className='hive-search-catalog-btn' onClick={goToCatalog}>
-              Открыть в каталоге <ArrowUpRight size={14} aria-hidden='true' />
+              {kind === 'all' && items[0] ? `Каталог: ${kindNames[new Film(items[0]).kind]}` : 'Открыть в каталоге'} <ArrowUpRight size={14} aria-hidden='true' />
             </button>
           </div>
         </Dialog.Content>
