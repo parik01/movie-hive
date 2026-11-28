@@ -203,3 +203,22 @@ it('recognizes the real VisionQuest catalog URL even when IMDb metadata is missi
   expect(result.connectedStories?.items.map(item=>item.id)).toEqual([1000085271,1000138501])
   expect(result.franchiseIds).toBeUndefined()
 })
+
+
+it('recovers all eight original Dexter seasons from a partial catalog without losing episode metadata', async () => {
+  const { loadCatalogEpisodes } = await import('./local-catalog')
+  const first = { season: 1, episode: 1, name: 'Dexter' }
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([first, { season: 2, episode: 1 }]))))
+  const episodes = await loadCatalogEpisodes(-1000161, 'tt0773262', new AbortController().signal)
+  expect(episodes).toHaveLength(96)
+  expect(episodes[0]).toEqual(first)
+  expect(episodes[95]).toEqual({ season: 8, episode: 12 })
+  const sequel = await loadCatalogEpisodes(1000259909, 'tt33043892', new AbortController().signal)
+  expect(sequel).toHaveLength(2)
+})
+it('recognizes Dexter universe catalog IDs when lookup responses omit IMDb IDs', async () => {
+  const { cinemaUniverseFor } = await import('./cinema-universes')
+  for (const id of [-1000161,-1058846,1000219937,1000259909,-1007001])
+    expect(cinemaUniverseFor(id,undefined,'tv')?.key).toBe('dexter')
+  expect(cinemaUniverseFor(-1001953,undefined,'tv')).toBeUndefined()
+})
