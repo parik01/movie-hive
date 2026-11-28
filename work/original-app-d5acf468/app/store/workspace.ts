@@ -82,6 +82,8 @@ interface WorkspaceState {
   menuOpen: boolean
   randomOpen: boolean
   setRandomOpen: (open: boolean) => void
+  searchOpen: boolean
+  setSearchOpen: (open: boolean) => void
   selectedFilm?: Film
   filmPageId?: number
   filmHasBack: boolean
@@ -94,7 +96,7 @@ interface WorkspaceState {
   clearOwnerSetup: () => void
   catalogFilters: CatalogFilters
   setCatalogFilters: (patch: Partial<CatalogFilters>) => void
-  browseCatalog: (filter: Partial<Pick<CatalogFilters, 'genre' | 'actor' | 'director'>>) => void
+  browseCatalog: (filter: Partial<Pick<CatalogFilters, 'query' | 'kind' | 'genre' | 'actor' | 'director'>>) => void
   navigate: (page: WorkspacePage) => void
   openFilm: (film: Film, resume?: boolean) => void
   openInvite: (film: Film) => void
@@ -104,19 +106,19 @@ interface WorkspaceState {
 }
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   ownerSetupCode: takeOwnerSetupCode(),
-  page: pageFromHash(workspaceLocation()), menuOpen: false, randomOpen: false,
+  page: pageFromHash(workspaceLocation()), menuOpen: false, randomOpen: false, searchOpen: false,
   filmPageId: filmIdFromHash(workspaceLocation()),
   filmHasBack: internalFilmEntry(),
   showFilmPage(id) {
     if (get().filmPageId === id) return
-    set({ page: 'catalog', filmPageId: id, filmHasBack: internalFilmEntry(), selectedFilm: undefined, resumeFilm: false, menuOpen: false, randomOpen: false })
+    set({ page: 'catalog', filmPageId: id, filmHasBack: internalFilmEntry(), selectedFilm: undefined, resumeFilm: false, menuOpen: false, randomOpen: false, searchOpen: false })
   },
   restorePage(route) {
     const page = pageFromHash(route)
     set(state => {
       const filters = page === 'catalog' ? filtersFromLocation(route) : state.catalogFilters
       return {
-        page, menuOpen: false, randomOpen: false, selectedFilm: undefined, filmPageId: undefined, filmHasBack: false, resumeFilm: false,
+        page, menuOpen: false, randomOpen: false, searchOpen: false, selectedFilm: undefined, filmPageId: undefined, filmHasBack: false, resumeFilm: false,
         catalogFilters: catalogPath(filters) === catalogPath(state.catalogFilters) ? state.catalogFilters : filters,
         inviteFilm: page === 'friends' ? state.inviteFilm : undefined,
         ownerSetupCode: page === 'profile' ? state.ownerSetupCode : undefined,
@@ -131,7 +133,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return true
   },
   clearOwnerSetup: () => set({ ownerSetupCode: undefined }),
-  setRandomOpen: randomOpen => set({ randomOpen, menuOpen: false }),
+  setRandomOpen: randomOpen => set({ randomOpen, menuOpen: false, searchOpen: false }),
+  setSearchOpen: searchOpen => set({ searchOpen, menuOpen: false, randomOpen: false }),
   catalogFilters: pageFromHash(workspaceLocation()) === 'catalog' ? filtersFromLocation(workspaceLocation()) : initialFilters,
   setCatalogFilters(patch) {
     const state = get()
@@ -150,7 +153,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   },
   navigate(page) {
     set(state => ({
-      page, menuOpen: false, randomOpen: false, selectedFilm: undefined, filmPageId: undefined, filmHasBack: false, resumeFilm: false,
+      page, menuOpen: false, randomOpen: false, searchOpen: false, selectedFilm: undefined, filmPageId: undefined, filmHasBack: false, resumeFilm: false,
       inviteFilm: page === 'friends' ? state.inviteFilm : undefined,
       ownerSetupCode: page === 'profile' ? state.ownerSetupCode : undefined,
     }))
@@ -184,5 +187,5 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     }
     set({ selectedFilm: undefined, filmPageId: undefined, filmHasBack: false, resumeFilm: false })
   },
-  setMenuOpen: menuOpen => set({ menuOpen }),
+  setMenuOpen: menuOpen => set({ menuOpen, ...(menuOpen ? { randomOpen: false, searchOpen: false } : {}) }),
 }))

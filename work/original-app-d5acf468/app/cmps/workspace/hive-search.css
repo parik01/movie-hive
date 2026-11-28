@@ -1,0 +1,255 @@
+.film-card-dialog.hive-search-dialog {
+  display: grid;
+  gap: 14px;
+  width: min(620px, calc(100vw - 28px));
+  max-height: min(740px, calc(100dvh - 36px));
+  padding: 24px;
+  border: 1px solid color-mix(in srgb, var(--cinema-accent) 36%, var(--cinema-line));
+  border-radius: var(--cinema-radius-panel);
+  background: var(--cinema-surface);
+  color: var(--cinema-ink);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.film-card-dialog.hive-search-dialog .film-card-close {
+  top: 18px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  border-color: var(--cinema-line);
+  background: var(--cinema-raised);
+  color: var(--cinema-muted);
+}
+.film-card-dialog.hive-search-dialog .film-card-close:hover {
+  border-color: var(--cinema-accent);
+  color: var(--cinema-ink);
+}
+
+.hive-search-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 42px;
+  min-height: 28px;
+}
+
+.film-card-dialog.hive-search-dialog h2 {
+  font: 600 clamp(20px, 2.6vw, 25px)/1.2 var(--cinema-heading);
+  margin: 0;
+  color: var(--cinema-ink);
+}
+
+.hive-search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 12px 6px 14px;
+  border: 1px solid var(--cinema-line);
+  border-radius: var(--cinema-radius);
+  background: var(--cinema-raised);
+  color: var(--cinema-ink);
+  transition: border-color 160ms ease;
+}
+.hive-search-input-row:focus-within {
+  border-color: var(--cinema-accent);
+}
+.hive-search-input-row svg {
+  color: var(--cinema-muted);
+  flex-shrink: 0;
+}
+.film-card-dialog.hive-search-dialog .hive-search-input-row input,
+.film-card-dialog.hive-search-dialog .hive-search-input-row input:focus,
+.film-card-dialog.hive-search-dialog .hive-search-input-row input:focus-visible {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+  color: var(--cinema-ink);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.hive-search-input-row input::placeholder {
+  color: var(--cinema-muted);
+}
+
+.hive-search-clear {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--cinema-muted);
+  cursor: pointer;
+}
+.hive-search-clear:hover {
+  color: var(--cinema-ink);
+  background: color-mix(in srgb, var(--cinema-ink) 10%, transparent);
+}
+
+.hive-search-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hive-search-kinds button {
+  padding: 6px 12px;
+  border: 1px solid var(--cinema-line);
+  border-radius: var(--cinema-radius-small);
+  background: var(--cinema-raised);
+  color: var(--cinema-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+.hive-search-kinds button:hover {
+  border-color: color-mix(in srgb, var(--cinema-accent) 60%, var(--cinema-line));
+  color: var(--cinema-ink);
+}
+.hive-search-kinds button[aria-pressed='true'] {
+  background: var(--cinema-accent);
+  border-color: var(--cinema-accent);
+  color: var(--cinema-accent-ink);
+  font-weight: 600;
+}
+
+.hive-search-body {
+  min-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cinema-line) transparent;
+}
+
+.hive-search-list {
+  display: grid;
+  gap: 8px;
+}
+
+.hive-search-item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--cinema-line);
+  border-radius: var(--cinema-radius);
+  background: var(--cinema-bg);
+  color: var(--cinema-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.hive-search-item:hover,
+.hive-search-item:focus-visible {
+  border-color: var(--cinema-accent);
+  background: var(--cinema-raised);
+  outline: none;
+}
+
+.hive-search-poster {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 66px;
+  overflow: hidden;
+  border-radius: var(--cinema-radius-small);
+  background: var(--cinema-raised);
+  color: var(--cinema-accent);
+}
+.hive-search-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hive-search-meta {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.hive-search-meta strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cinema-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hive-search-meta span {
+  font-size: 12px;
+  color: var(--cinema-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hive-search-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cinema-accent);
+  white-space: nowrap;
+}
+
+.hive-search-status {
+  padding: 40px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--cinema-muted);
+}
+
+.hive-search-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cinema-line);
+}
+.hive-search-footer span {
+  font-size: 12px;
+  color: var(--cinema-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hive-search-catalog-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--cinema-line);
+  border-radius: var(--cinema-radius-small);
+  background: var(--cinema-raised);
+  color: var(--cinema-ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hive-search-catalog-btn:hover {
+  border-color: var(--cinema-accent);
+  color: var(--cinema-accent);
+}
+
+@media (max-width: 560px) {
+  .film-card-dialog.hive-search-dialog {
+    padding: 18px;
+    gap: 12px;
+  }
+}

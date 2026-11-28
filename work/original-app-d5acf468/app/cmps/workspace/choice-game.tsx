@@ -9,6 +9,7 @@ import { Film } from '@/vf/utils/films'
 import { posterUrl } from '@/utils/film-presentation'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { loadCatalogPage, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
+import { LocalVoteSession } from './local-vote-session'
 import './choice-game.css'
 
 class RoomError extends Error {
@@ -223,6 +224,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
   const [inviteStatus, setInviteStatus] = useState('')
   const [settings, setSettings] = useState(defaultRoomSettings)
   const [curtain, setCurtain] = useState(false)
+  const [localVote, setLocalVote] = useState(false)
   const [restoring, setRestoring] = useState(!!inviteCode)
   const pending = useRef(false)
   const swipeStart = useRef<number>(undefined)
@@ -349,6 +351,8 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
     if (mode === 'vote' && room?.phase === 'vote' && !matchMedia('(pointer: coarse)').matches) swipeTarget.current?.focus({ preventScroll: true })
   }, [mode, room?.phase, room?.options[0]?.film?.id])
 
+  if (mode === 'vote' && localVote) return <LocalVoteSession settings={settings} onExit={() => setLocalVote(false)} onBack={onBack} />
+
   return <section className='choice-game' onKeyDown={event => {
     if (!canVote || event.repeat || !['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target as HTMLElement).closest('input,select,textarea')) return
     event.preventDefault()
@@ -383,7 +387,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         {userNeeded && !owner && <p>Войдите в профиль, чтобы использовать личные списки</p>}
         <button className='workspace-primary' disabled={busy || userNeeded && !owner} onClick={() => send('create')}>Создать комнату</button>
         {!userNeeded && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('practice')}>Попробовать одному</button>}
-        {sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('create', { local: true })}>На одном экране</button>}
+        {sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => mode === 'vote' ? setLocalVote(true) : void send('create', { local: true })}>На одном экране</button>}
         <form onSubmit={event => { event.preventDefault(); send('join') }}>
           <label className='choice-label'>Код комнаты<input value={joinCode} maxLength={8} onChange={event => { setJoinCode(event.target.value.toUpperCase()); setInvitePreferences(undefined) }} placeholder='8 символов' /></label>
           {invitePreferences?.watched && invitePreferences.watched !== 'off' && <small>Отметки «Просмотрено» используются для фильтра комнаты</small>}

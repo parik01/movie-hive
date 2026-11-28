@@ -168,3 +168,10 @@ test('catalog filter popovers dismiss on outside click', async ({ page }) => {
   await expect(filters).not.toHaveAttribute('open', '')
   await expect(page.getByRole('button', { name: 'Рейтинг 8+', exact: true })).toHaveCount(0)
 })
+
+
+test('library action displays a non-blocking confirmation', async ({page}) => {
+  await page.getByRole('button',{name:'Хочу посмотреть',exact:true}).click()
+  await expect(page.locator('.workspace-toast')).toContainText('Добавлено')
+  await expect(page.getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveAttribute('aria-pressed','true')
+})

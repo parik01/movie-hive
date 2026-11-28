@@ -99,3 +99,19 @@
 .choice-game .choice-winner>strong{font:600 clamp(19px,3vw,28px)/1.15 var(--cinema-heading)}
 @media(max-width:480px){.choice-game .choice-winner{padding:10px;gap:9px;grid-template-columns:90px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.choice-game .choice-candidates>button{transition:none}}
+
+.choice-curtain{display:grid;justify-items:center;align-content:center;gap:16px;width:100%;min-height:265px;padding:24px;text-align:center;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.choice-curtain p{color:var(--cinema-muted);font-size:14px;max-inline-size:44ch}
+.choice-swiper{display:grid;gap:12px;justify-items:center;width:min(100%,280px);margin-inline:auto;padding:12px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);touch-action:pan-y;user-select:none;text-align:center}
+.choice-swiper:focus-visible{outline:2px solid var(--cinema-accent);outline-offset:3px}
+.choice-swiper .choice-poster{width:100%;max-width:210px}
+.choice-swiper strong{font:600 18px/1.25 var(--cinema-heading);text-wrap:balance}
+.choice-swiper-meta{font-size:12px;color:var(--cinema-muted)}
+.choice-swiper img{pointer-events:none}
+.choice-vote-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%}
+.choice-vote-actions .choice-vote-yes{background:var(--cinema-accent);color:var(--cinema-accent-ink);border-color:var(--cinema-accent);font-weight:600}
+.choice-vote-actions .choice-vote-yes:hover:not(:disabled){opacity:.92;background:var(--cinema-accent);color:var(--cinema-accent-ink)}
+.choice-vote-actions .choice-vote-skip{border-color:color-mix(in srgb,var(--cinema-warm) 50%,var(--cinema-line));color:var(--cinema-warm)}
+.choice-vote-actions .choice-vote-skip:hover:not(:disabled){border-color:var(--cinema-warm);background:color-mix(in srgb,var(--cinema-warm) 12%,var(--cinema-surface))}
+.choice-local-progress{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--cinema-muted);font-variant-numeric:tabular-nums}
+.choice-winner-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

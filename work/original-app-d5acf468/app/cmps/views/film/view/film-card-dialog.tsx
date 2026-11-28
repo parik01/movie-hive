@@ -5,6 +5,8 @@ import { selectIsSelectMode, useShallowState } from '@/store'
 import { resumablePlayback, useLibrary } from '@/store/library'
 import { useAccount } from '@/store/account-state'
 import { useWorkspace } from '@/store/workspace'
+import { showToast } from '@/store/toast'
+import { usePosterRecovery } from '@/utils/poster-recovery'
 import { actorInitials, genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { Film } from '@/vf/utils/films'
 import config from '@/config'
@@ -76,7 +78,6 @@ export function FilmCardDialog() {
   const [reviewSaved, setReviewSaved] = useState(false)
   const [linkStatus, setLinkStatus] = useState('')
   const [hoverRating, setHoverRating] = useState(0)
-  const [posterError, setPosterError] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const playerHeadingRef = useRef<HTMLHeadingElement>(null)
   const [requestedResume, setRequestedResume] = useState<number>()
@@ -163,7 +164,7 @@ export function FilmCardDialog() {
     setRequestedResume(undefined)
     setLinkStatus('')
     setReviewSaved(false); setRelatedMessage(''); setCollectionsOpen(false)
-    setHoverRating(0); setPosterError(false); setCollectionName('')
+    setHoverRating(0); setCollectionName('')
   }, [filmId, library.ownerId])
 
   const title = film?.title
@@ -192,8 +193,14 @@ export function FilmCardDialog() {
   const backdropPath = film?.backdrop ?? ''
   const backdrop = backdropPath.startsWith('/') && !backdropPath.startsWith('//')
     ? config.backdropBaseUrl + backdropPath : backdropPath.startsWith('https://') ? backdropPath : ''
-  const poster = film ? posterUrl(film) : ''
-  const updateEntry = (id: number, patch: Parameters<typeof library.updateFilm>[1]) => library.updateFilm(id, { ...patch, ...(film ? { details: snapshotFilm(film) } : {}) })
+  const { poster, broken: posterError, recover: recoverPoster, remember: rememberPoster } = usePosterRecovery(film, film ? posterUrl(film) : '', true)
+  const updateEntry = (id: number, patch: Parameters<typeof library.updateFilm>[1]) => {
+    library.updateFilm(id, { ...patch, ...(film ? { details: snapshotFilm(film) } : {}) })
+    if (useLibrary.getState().error) return
+    if (typeof patch.favorite === 'boolean') showToast(patch.favorite ? 'Добавлено в «Любимое»' : 'Убрано из «Любимое»', patch.favorite ? 'accent' : 'default')
+    else if (typeof patch.watchlist === 'boolean') showToast(patch.watchlist ? 'Добавлено в «Хочу посмотреть»' : 'Убрано из «Хочу посмотреть»', patch.watchlist ? 'accent' : 'default')
+    else if (typeof patch.watched === 'boolean' && patch.rating === undefined) showToast(patch.watched ? 'Отмечено как просмотренное' : 'Отметка просмотра снята', patch.watched ? 'accent' : 'default')
+  }
   const membershipCount = film ? library.collections.filter(item => item.films.includes(film.tmdbId)).length : 0
   const saveReview = () => {
     const review = draft.trim()
@@ -203,6 +210,7 @@ export function FilmCardDialog() {
     setDraft('')
     setEditingReview(false)
     setReviewSaved(true)
+    showToast('Мнение сохранено', 'accent')
   }
   const findSimilar = async () => {
     if (!film || similarRequest.current) return
@@ -255,7 +263,7 @@ export function FilmCardDialog() {
           <aside className='film-card-poster-column'>
             <div className='film-card-poster'>
               {!posterError && poster
-                ? <img src={poster} alt={`Постер: ${film.title}`} onError={() => setPosterError(true)} />
+                ? <img src={poster} alt={`Постер: ${film.title}`} onLoad={rememberPoster} onError={recoverPoster} />
                 : <span>Постер пока недоступен</span>}
             </div>
             {!isCatalogPage && <button className='film-card-similar' onClick={findSimilar} disabled={similarLoading || loading}>
@@ -264,7 +272,7 @@ export function FilmCardDialog() {
             <button type='button' className='film-card-similar' onClick={async () => {
               try {
                 await navigator.clipboard.writeText(new URL(`/film/${film.tmdbId}`, location.origin).href)
-                setLinkStatus('Ссылка скопирована')
+                setLinkStatus('Ссылка скопирована'); showToast('Ссылка скопирована', 'accent')
               } catch { setLinkStatus('Не удалось скопировать ссылку') }
             }}><Link2 size={17} aria-hidden='true' />Скопировать ссылку</button>
             {linkStatus && <p role='status' className='film-card-hint'>{linkStatus}</p>}

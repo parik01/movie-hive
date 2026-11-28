@@ -6,6 +6,8 @@ import { destinations, useWorkspace, type WorkspacePage } from '@/store/workspac
 import { Film } from '@/vf/utils/films'
 import { CATALOG_PAGE_SIZE, loadCatalogDetails, loadCatalogPage, lookupCatalog, type CatalogFilters, type CatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
 import { genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
+import { showToast } from '@/store/toast'
+import { usePosterRecovery } from '@/utils/poster-recovery'
 import { savedFilms } from '@/utils/workspace-films'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { reduceMotionEnabled } from '@/utils/settings'
@@ -26,6 +28,7 @@ const SharedCollections = lazy(() => import('./shared-collections').then(module 
 const ShowcaseSettings = lazy(() => import('./profile-showcase').then(module => ({ default: module.ShowcaseSettings })))
 const AccountProfile = lazy(() => loadAccountProfile().then(module => ({ default: module.AccountProfile })))
 const AccountSignIn = lazy(() => loadAccountProfile().then(module => ({ default: module.AccountSignIn })))
+const HiveSearch = lazy(() => import('./hive-search').then(module => ({ default: module.HiveSearch })))
 const RandomFilm = lazy(() => import('./random-film').then(module => ({ default: module.RandomFilm })))
 const Achievements = lazy(() => import('./profile-milestones').then(module => ({ default: module.Achievements })))
 const ViewingProgress = lazy(() => import('./profile-milestones').then(module => ({ default: module.ViewingProgress })))
@@ -96,10 +99,11 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
   const openFilm = useWorkspace(state => state.openFilm)
   const entry = useLibrary(state => state.films[data.id])
   const isCatalog = catalogIndex !== undefined
-  const [broken, setBroken] = useState(false)
   const [useOriginalPoster, setUseOriginalPoster] = useState(false)
   const film = useMemo(() => new Film(data), [data])
-  const poster = posterUrl(film)
+  const primaryPoster = posterUrl(film)
+  const { poster, broken, recover, remember } = usePosterRecovery(film, primaryPoster, false)
+  useEffect(() => setUseOriginalPoster(false), [data.id, poster])
   const eagerPoster = isCatalog && catalogIndex < 6
   const { srcSet: posterSources, sizes: posterSizes } = catalogPosterAttributes(poster, eagerPoster, isCatalog && !useOriginalPoster)
   const prefetch = useRef<number>(undefined)
@@ -125,10 +129,10 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
       onPointerEnter={event => { if (event.pointerType === 'mouse') prefetchDetails() }} onPointerLeave={clearPrefetch}
       onFocus={prefetchDetails} onBlur={clearPrefetch}>
       <div className='workspace-tile-poster'>
-        {!broken && poster ? <img key={poster + ':' + useOriginalPoster} className='workspace-poster-image' ref={image => { if (image) revealPoster(image) }} onLoad={event => revealPoster(event.currentTarget)} loading={eagerPoster ? 'eager' : 'lazy'}
+        {!broken && poster ? <img key={poster + ':' + useOriginalPoster} className='workspace-poster-image' ref={image => { if (image) revealPoster(image) }} onLoad={event => { revealPoster(event.currentTarget); remember() }} loading={eagerPoster ? 'eager' : 'lazy'}
           fetchPriority={catalogIndex === 0 ? 'high' : undefined} decoding='async' src={poster}
           srcSet={posterSources} sizes={posterSources ? posterSizes : undefined} width={300} height={450}
-          alt='' onError={() => posterSources ? setUseOriginalPoster(true) : setBroken(true)} /> : <FilmIcon size={28} />}
+          alt='' onError={() => posterSources ? setUseOriginalPoster(true) : recover()} /> : <FilmIcon size={28} />}
         {!!entry?.rating && <span className='workspace-personal-rating'><Star size={10} fill='currentColor' />{entry.rating.toLocaleString('ru')}</span>}
         {isCatalog && Number.isFinite(film.rating) && <span className='workspace-tile-score'><Star size={10} fill='currentColor' aria-hidden='true' />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
         {(entry?.favorite || !isCatalog && (entry?.watched || entry?.watchlist)) && <span className='workspace-tile-flags'>
@@ -144,7 +148,9 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
           onClick={() => {
             const library = useLibrary.getState()
             const current = library.films[data.id]
-            library.updateFilm(data.id, { [key]: !current?.[key], details: current?.details ?? snapshotFilm(film) })
+            const next = !current?.[key]
+            library.updateFilm(data.id, { [key]: next, details: current?.details ?? snapshotFilm(film) })
+            if (!useLibrary.getState().error) showToast(key === 'watchlist' ? (next ? 'Добавлено в «Хочу посмотреть»' : 'Убрано из «Хочу посмотреть»') : (next ? 'Отмечено как просмотренное' : 'Отметка просмотра снята'), next ? 'accent' : 'default')
           }}><Icon size={16} aria-hidden='true' /></button>)}
     </div>}
     {showReview && entry?.review && <p className='workspace-review-excerpt'>{entry.review}</p>}
@@ -218,7 +224,7 @@ function RecentProfileFilms({ films, dated }: { films: CatalogSummary[]; dated: 
 
 export function Workspace() {
   const [reduceMotion] = useState(reduceMotionEnabled)
-  const { page, filmPageId, menuOpen, setMenuOpen, navigate, catalogFilters, setCatalogFilters, randomOpen, setRandomOpen, selectedFilm } = useWorkspace()
+  const { page, filmPageId, menuOpen, setMenuOpen, navigate, catalogFilters, setCatalogFilters, randomOpen, setRandomOpen, searchOpen, setSearchOpen, selectedFilm } = useWorkspace()
   const showWorkspace = page !== 'hive'
   const catalogCovered = filmPageId !== undefined
   const previousFilmPage = useRef<number | undefined>(filmPageId)
@@ -604,7 +610,8 @@ export function Workspace() {
         <SlidingNavigation compact />
       </div>
     )}
-    {randomOpen && page === 'hive' && <RandomFilm onClose={() => setRandomOpen(false)} />}
+    {randomOpen && page === 'hive' && <Suspense fallback={null}><RandomFilm onClose={() => setRandomOpen(false)} /></Suspense>}
+    {searchOpen && page === 'hive' && <Suspense fallback={null}><HiveSearch onClose={() => setSearchOpen(false)} /></Suspense>}
     {showWorkspace && <main className={page === 'together' ? 'workspace-page workspace-together' : 'workspace-page'} data-page={page}
       data-reduce-motion={reduceMotion || undefined}
       inert={catalogCovered} data-film-open={catalogCovered || undefined}

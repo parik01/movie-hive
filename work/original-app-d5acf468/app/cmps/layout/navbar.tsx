@@ -1,4 +1,5 @@
-import { Clapperboard, Heart, Settings, Shuffle } from 'lucide-react'
+import { useEffect } from 'react'
+import { Clapperboard, Heart, Search, Settings, Shuffle } from 'lucide-react'
 import { useWorkspace } from '@/store/workspace'
 
 import { useShallowState } from '@/store'
@@ -24,11 +25,22 @@ export const Navbar = () => {
 
   const buttonClassnames =
     'workspace-menu-trigger pointer-events-auto'
-  const { page, menuOpen, setMenuOpen, setRandomOpen } = useWorkspace()
+  const { page, menuOpen, setMenuOpen, setRandomOpen, searchOpen, setSearchOpen, selectedFilm } = useWorkspace()
+  useEffect(() => {
+    if (page !== 'hive' || selectedFilm || settingsOpen || favoritesOpen) return
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || (event.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable], [role=dialog]') || document.querySelector('[role=dialog]')) return
+      if (!((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') && !(!event.ctrlKey && !event.metaKey && !event.altKey && event.key === '/')) return
+      event.preventDefault(); setSearchOpen(true)
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [page, selectedFilm, settingsOpen, favoritesOpen, setSearchOpen])
   if (page !== 'hive') return null
 
   return (
     <div className='workspace-hive-nav pointer-events-none fixed inset-x-0 bottom-0 z-60 flex w-full flex-row items-center justify-between gap-1 p-3 md:top-0 md:bottom-auto md:justify-end md:px-9 md:py-9'>
+      <button type='button' className='workspace-menu-trigger pointer-events-auto' aria-label='Быстрый поиск' title='Быстрый поиск (/)' aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}><Search size={18} aria-hidden='true' /><span>Поиск</span></button>
       <button className='workspace-menu-trigger pointer-events-auto' aria-label='Случайный фильм' title='Случайный фильм' onClick={() => setRandomOpen(true)}>
         <Shuffle size={18} aria-hidden='true' />
         <span>Случайный фильм</span>

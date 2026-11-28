@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { WorkspaceToast } from './store/toast'
 import { ThemeProvider } from './cmps/layout/theme'
 import { selectIsSelectMode, useShallowState } from './store'
 import { accountConfigured, accountStorageKey, hasStoredAccount, useAccount } from './store/account-state'
@@ -127,6 +128,7 @@ function MovieHive() {
   const showFilm = filmPageId !== undefined || !!selectedFilm || showHive && hiveFilmOpen
   return <ThemeProvider>
     <Suspense fallback={null}><ProfileTicketNotice /></Suspense>
+    <WorkspaceToast />
     {accountVisited.current && <Suspense fallback={null}><AccountSession /></Suspense>}
     {showHive && graphicsLost && <section className='workspace-hive-recovery' role='alert'>
       <h2>Графический движок остановлен</h2>
