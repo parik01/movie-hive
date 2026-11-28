@@ -3,7 +3,7 @@ import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/vi
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
-import { fetchProviderEpisodes, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
+import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
 
 import { knownFilmSeriesFor, orderedFilmParts } from './app/cmps/views/film/view/franchise-order'
 
@@ -15,7 +15,7 @@ const universes = [
 
 function summarize(film: CatalogFilm): CatalogSummary {
   const { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres } = film
-  return { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres }
+  return { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres, ...(film.imdb_id && { imdb_id: film.imdb_id }), ...(film.tvmaze_id && { tvmaze_id: film.tvmaze_id }) }
 }
 
 const matchTitle = (title: string) => title.normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -92,20 +92,28 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     .filter(year => Number.isInteger(year) && year >= 1880))].sort((a, b) => b - a)
   const episodeCache = new Map<number, { expires: number; request: Promise<CatalogEpisode[]> }>()
   function loadEpisodes(film: CatalogFilm): Promise<CatalogEpisode[]> {
-    if (typeof film.tmdb_seasons === 'string') {
-      const seasons = JSON.parse(film.tmdb_seasons) as [number, number][]
-      return Promise.resolve(seasons.flatMap(([season, count]) =>
-        Array.from({ length: Math.min(1000, Math.max(0, count)) }, (_, index) => ({ season, episode: index + 1 }))))
-    }
+    const imdb = String(film.imdb_id ?? '')
+    const tvmazeId = Number(film.tvmaze_id)
+    const snapshot = episodesFromSeasonCounts(mergeSeasonCounts(film.tmdb_seasons, knownSeasonCounts(film.id,imdb)))
+    // Shikimori counts episodes per anime entry, not per TMDB season.
+    // Do not combine their incompatible numbering if we already have a snapshot.
+    if (film.id <= -2000000 && !tvmazeId && snapshot.length) return Promise.resolve(snapshot)
     const cached = episodeCache.get(film.id)
     if (cached && cached.expires > Date.now()) return cached.request
-    const request = fetchProviderEpisodes(film.id, String(film.imdb_id ?? ''), AbortSignal.timeout(8000)).catch(error => {
-      episodeCache.delete(film.id)
-      throw error
-    })
+    const record = { expires: Date.now() + 3_600_000, request: Promise.resolve(snapshot) }
+    record.request = fetchProviderEpisodes(film.id, imdb, AbortSignal.timeout(8000), tvmazeId)
+      .then(provider => {
+        if (!provider.length) record.expires = Date.now() + 60_000
+        return mergeEpisodeLists(snapshot, provider)
+      }).catch(error => {
+        // Retry unavailable providers later; never discard a valid local snapshot.
+        if (episodeCache.get(film.id) === record) episodeCache.delete(film.id)
+        if (snapshot.length) return snapshot
+        throw error
+      })
     if (episodeCache.size >= 500) episodeCache.delete(episodeCache.keys().next().value!)
-    episodeCache.set(film.id, { expires: Date.now() + 3_600_000, request })
-    return request
+    episodeCache.set(film.id, record)
+    return record.request
   }
   const extraDetails = new Map<number, Promise<Partial<CatalogFilm>>>()
   function loadExtra(film: CatalogFilm): Promise<Partial<CatalogFilm>> {
@@ -255,7 +263,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       }
       case '/api/catalog/episodes': {
         const film = byId.get(id)
-        if (!film || film.tmdb_type === 'movie' || (film.tmdb_type !== 'tv' && film.kind !== 'tv' && film.kind !== 'anime')) return send([])
+        if (!film) return send([], 404)
+        if (film.tmdb_type === 'movie' || (film.tmdb_type !== 'tv' && film.kind !== 'tv' && film.kind !== 'anime')) return send([])
         return void loadEpisodes(film).then(episodes => { if (!response.destroyed) send(episodes) })
           .catch(() => { if (!response.destroyed) send({ error: 'Episode provider unavailable' }, 502) })
       }
