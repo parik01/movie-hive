@@ -192,7 +192,14 @@ export function loadCatalogData(workRoot: URL) {
   }
   const recognition = restoreRecognizedMovies(localCatalog, originalMetadata, russianLabels, wikiData, new Set([423204]))
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
+  const seriesSearchAliases: Record<string,string> = {
+    tt2632424: 'Древние|Первородные|The Originals',
+    tt0118480: 'Звёздные врата: ЗВ-1|Звездные врата ЗВ1|Stargate SG-1',
+    tt0407362: 'Звёздный крейсер Галактика 2004|Battlestar Galactica 2004',
+  }
   for (const film of localCatalog) {
+    const aliases = seriesSearchAliases[String(film.imdb_id)]
+    if (aliases) film.search_aliases = [...new Set([String(film.search_aliases || ''), ...aliases.split('|')].filter(Boolean))].join('|')
     // Confirmed Western animation; preserve the existing catalog ID and personal history.
     if (film.imdb_id === 'tt6718170' || (film.tmdb_type === 'movie' && Number(film.tmdb_id || film.id) === 502356)) film.kind = 'cartoon'
     const localized = localizedDetails[film.id]
