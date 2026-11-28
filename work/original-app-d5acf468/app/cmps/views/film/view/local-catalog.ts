@@ -123,7 +123,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     const related = isTv ? [] : orderedFilmParts([...candidates.values()].filter(item => item.id !== id && item.tmdb_type !== 'tv' && item.kind !== 'tv' && (group || legacyUniverse
       ? !!ids?.includes(item.id)
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
-    const universeItems = orderedFilmParts([...candidates.values()].filter(item => item.id !== id && (
+    const universeItems = orderedFilmParts([...candidates.values()].filter(item => !sameCatalogIdentity(item, details.film!) && (
       !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
     const connected = await resolveStoryGroup(details.film, async (ids, signal) => {
       const real = await lookupCatalog(ids, signal, false)
@@ -134,7 +134,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     transportSignal.throwIfAborted()
     const sameWorld = !!connected && connected.key === world?.key
     const relationById = new Map(sameWorld ? connected!.items.map(item => [item.id, item.relation] as const) : [])
-    const combinedWorldItems = orderedFilmParts([...universeItems, ...(sameWorld ? connected!.items : [])]).map(item => ({ ...item, ...(relationById.has(item.id) && { relation: relationById.get(item.id) }) }))
+    const combinedWorldItems = orderedFilmParts([...universeItems, ...(sameWorld ? connected!.items : [])]).filter((item,index,all) => !sameCatalogIdentity(item, details.film!) && all.findIndex(other => sameCatalogIdentity(item,other)) === index).map(item => ({ ...item, ...(relationById.has(item.id) && { relation: relationById.get(item.id) }) }))
     const separateStory = !sameWorld && connected?.items.length ? connected : undefined
     // Preserve server-provided TV links without counting them as film installments.
     const fallbackStory = !world && !legacyUniverse && isTv && details.related.length ? { title: 'Связанные произведения', items: details.related.filter(item => item.id !== id).map(item => ({ ...item, relation: 'Связанное произведение' })) } : undefined
@@ -194,9 +194,11 @@ export async function loadCatalogEpisodes(id: number, imdbId: string | undefined
   const snapshot = episodesFromSeasonCounts(mergeSeasonCounts(metadata?.seasonCounts, knownSeasonCounts(id,imdbId)))
   let catalog: CatalogEpisode[] = []
   let failed: unknown
+  let legacy = false
   try {
     const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
     if (!response.ok) throw new Error('Episode data unavailable')
+    legacy = response.headers.get('X-Movie-Hive-Catalog') === 'legacy-vps'
     const payload = await response.json()
     if (!Array.isArray(payload)) throw new Error('Invalid episode data')
     catalog = mergeEpisodeLists(payload)
@@ -205,7 +207,7 @@ export async function loadCatalogEpisodes(id: number, imdbId: string | undefined
   // partial response against known counts, independently recover missing data.
   const catalogKeys = new Set(catalog.map(item=>item.season+':'+item.episode))
   const incomplete = snapshot.some(item=>!catalogKeys.has(item.season+':'+item.episode))
-  if ((!catalog.length || incomplete) && !(id <= -2000000 && !metadata?.tvmazeId && snapshot.length)) {
+  if ((!catalog.length || incomplete || legacy) && !(id <= -2000000 && !metadata?.tvmazeId && snapshot.length)) {
     try {
       const provider = await fetchProviderEpisodes(id, imdbId, AbortSignal.any([signal, AbortSignal.timeout(8000)]), metadata?.tvmazeId)
       catalog = mergeEpisodeLists(catalog, provider)
