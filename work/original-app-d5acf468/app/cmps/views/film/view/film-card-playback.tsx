@@ -1,6 +1,6 @@
 import { Play } from 'lucide-react'
 import { createWatchActivityTracker, localWatchDay } from '@/store/watch-history'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import type { Film } from '@/vf/utils/films'
 import { episodeKey, isEpisodeComplete, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
@@ -8,7 +8,7 @@ import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { isRussianDub } from '@/utils/playback-audio'
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
 import { loadCatalogEpisodes } from './local-catalog'
-import type { CatalogEpisode } from './episode-provider'
+import { mergeEpisodeLists, type CatalogEpisode } from './episode-provider'
 import { EpisodeGrid } from './episode-grid'
 import { PlayerChrome, type PartNavigation } from './player-chrome'
 import type Hls from 'hls.js'
@@ -46,6 +46,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const [season, setSeason] = useState(String(nextEpisode?.season ?? lastEpisode?.[0] ?? progress?.season ?? 1))
   const [episode, setEpisode] = useState(String(nextEpisode?.episode ?? lastEpisode?.[1] ?? progress?.episode ?? 1))
   const [episodes, setEpisodes] = useState<CatalogEpisode[]>()
+  const onEnrichEpisodes = useCallback((items: CatalogEpisode[]) => setEpisodes(previous => mergeEpisodeLists(previous, items)), [])
   const [sources, setSources] = useState<Source[]>([])
   const [quality, setQuality] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -558,7 +559,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       }} />}
     </PlayerChrome>
     {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, targetRef.current) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, targetRef.current) } }}>Другой источник</button>}</p>}
-    {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} imdbId={film.imdbId} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
+    {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} imdbId={film.imdbId} tvmazeId={film.providerTvmazeId} onEnrich={onEnrichEpisodes} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
       entry={entry} fallback={posterUrl(film)} disabled={loading} onSelect={target => { void start(provider, target); document.querySelector('.hive-player-surface')?.scrollIntoView({ block: 'center' }) }} />}
   </section>
 }
