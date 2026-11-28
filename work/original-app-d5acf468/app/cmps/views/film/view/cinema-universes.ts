@@ -32,7 +32,7 @@ const explicitUniverses: readonly Universe[] = [
   { key:'doctor-who', title:'Вселенная Доктора Кто', ids:[], imdbIds:['tt0056751','tt0436992','tt31433814','tt0485301','tt0862620','tt5079788','tt0116118','tt30645193'] },
   { key:'stargate', title:'Вселенная Звёздных врат', ids:[2164,13001,12914], imdbIds:['tt0118480','tt0374455','tt1286039','tt7051048'] },
   { key:'the-boys', title:'Вселенная Пацанов', ids:[], seriesIds:[1000076479], imdbIds:['tt1190634','tt13159924','tt16350094'] },
-  { key:'dexter', title:'Вселенная Декстера', ids:[], imdbIds:['tt0773262','tt14164730','tt32252772','tt33043892'] },
+  { key:'dexter', title:'Вселенная Декстера', ids:[], seriesIds:[-1000161,-1058846,1000219937,1000259909,-1007001], imdbIds:['tt0773262','tt14164730','tt32252772','tt33043892','tt1595870'] },
   { key:'vikings', title:'Вселенная Викингов', ids:[], imdbIds:['tt2306299','tt11311302'] },
   { key:'sons-of-anarchy', title:'Вселенная Сынов анархии', ids:[], imdbIds:['tt1124373','tt5715524'] },
   { key:'jurassic', title:'Мир Юрского периода', ids:[329,330,331,135397,351286,507086,1234821], imdbIds:['tt10436228','tt29899148'] },
