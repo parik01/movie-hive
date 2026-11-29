@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Settings, X } from 'lucide-react'
+import { Settings, X, ArrowLeft, ChevronRight, UserRound, Shield, Share2, HardDrive, LogOut } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { accountClient } from '@/store/account'
 import { hasGuestLibrary, importGuestLibrary, useLibrarySync } from '@/store/library-sync'
@@ -89,7 +89,7 @@ export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { 
   const [imported, setImported] = useState(false)
   const [profile, setProfile] = useState<Profile | null>()
   const [avatar, setAvatar] = useState('')
-  const [editing, setEditing] = useState(false)
+  const [screen, setScreen] = useState<'menu'|'edit'|'privacy'|'showcase'>('menu')
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -151,7 +151,7 @@ export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { 
         return
       }
       setProfile(updated)
-      setEditing(false)
+      setScreen('menu')
       if (newPath) {
         const signed = await storage.createSignedUrl(newPath, 3600)
         setAvatar(signed.data?.signedUrl ?? '')
@@ -184,41 +184,42 @@ export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { 
         {avatar ? <img src={avatar} alt='' onError={() => setAvatar('')} /> : profile?.display_name[0]?.toUpperCase() ?? 'Я'}
       </div>
       {profile && <strong>{profile.display_name}</strong>}
-      <Dialog.Root open={settingsOpen} onOpenChange={open=>{setSettingsOpen(open);if(!open)setEditing(false)}}>
+      <Dialog.Root open={settingsOpen} onOpenChange={open=>{setSettingsOpen(open);if(!open){setScreen('menu');setError('')}}}>
         <Dialog.Trigger type='button' className='account-profile-settings-trigger' aria-label='Настройки профиля' title='Настройки профиля'><Settings size={18} aria-hidden='true' /></Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className='workspace-settings-overlay profile-settings-overlay'/>
           <Dialog.Content className='account-profile account-profile-modal' aria-describedby={undefined}>
-            <header className='account-profile-modal-heading'><Dialog.Title>Настройки профиля</Dialog.Title><Dialog.Close type='button' className='account-profile-modal-close' aria-label='Закрыть настройки профиля'><X size={20} aria-hidden='true'/></Dialog.Close></header>
-            <div className='account-profile-modal-body'>
-          <div className='account-profile-actions'>
-            {profile !== undefined && <button type='button' className='friends-button' disabled={busy}
-              aria-expanded={editing} onClick={() => { setError(''); setEditing(value => !value) }}>
-              {profile ? 'Редактировать профиль' : 'Настроить профиль'}
-            </button>}
-            {actions}
-            {onTransfer&&<button type='button' className='friends-button' aria-expanded={!!transferOpen} onClick={()=>{setSettingsOpen(false);setEditing(false);onTransfer()}}>Перенос библиотеки</button>}
-            <button type='button' className='friends-button' disabled={busy} onClick={() => void signOut()}>Выйти</button>
-            {error && profile === undefined && <button type='button' className='friends-button' onClick={() => setRetry(value => value + 1)}>Повторить</button>}
-          </div>
-          {editing && <form className='account-profile-form' onSubmit={save}>
-            <label>Имя<input name='displayName' required maxLength={60} defaultValue={profile?.display_name} /></label>
-            <label>Фото профиля<input name='avatar' type='file' accept={imageTypes.join(',')} /></label>
-            <button className='friends-button' disabled={busy}>Сохранить профиль</button>
-          </form>}
-          {error && <p role='alert'>{error}</p>}
-          {syncStatus === 'loading' && <p role='status'>Загружаем библиотеку аккаунта…</p>}
-          {syncStatus === 'error' && <p role='status'>Библиотека доступна на этом устройстве. Синхронизация временно недоступна.</p>}
-          {canImport && !imported && syncStatus === 'ready' && <button type='button' className='friends-button'
-            onClick={() => {
-              try {
-                if (!importGuestLibrary(userId)) throw new Error('Local library import failed')
-                setImported(true)
-              } catch { setError('Не удалось добавить данные этого браузера.') }
-            }}>Добавить данные этого браузера</button>}
-          {imported && <p role='status'>Данные браузера добавлены в библиотеку.</p>}
-          <FriendProfilePrivacy userId={userId} />
-          <OwnerInvites />
+            <header className='account-profile-modal-heading'>
+              {screen !== 'menu' && <button type='button' className='account-profile-modal-close' aria-label='Назад к настройкам' disabled={busy} onClick={()=>{setScreen('menu');setError('')}}><ArrowLeft size={20}/></button>}
+              <Dialog.Title>{({menu:'Настройки профиля',edit:'Редактирование профиля',privacy:'Приватность',showcase:'Публичная витрина'})[screen]}</Dialog.Title>
+              <Dialog.Close type='button' className='account-profile-modal-close' aria-label='Закрыть настройки профиля'><X size={20} aria-hidden='true'/></Dialog.Close>
+            </header>
+            <div className='account-profile-modal-body' key={screen}>
+              {screen==='menu' && <>
+                <div className='profile-settings-identity'><div className='workspace-profile-avatar' aria-hidden='true'>{avatar?<img src={avatar} alt=''/>:profile?.display_name[0]?.toUpperCase()??'Я'}</div><div><strong>{profile?.display_name??'Мой профиль'}</strong><small>Управление аккаунтом</small></div></div>
+                <div className='profile-settings-menu'>
+                  {profile !== undefined && <button type='button' disabled={busy} onClick={()=>{setError('');setScreen('edit')}}><UserRound size={19}/><span><strong>{profile?'Редактировать профиль':'Настроить профиль'}</strong><small>Имя и фотография</small></span><ChevronRight size={16}/></button>}
+                  <button type='button' onClick={()=>setScreen('privacy')}><Shield size={19}/><span><strong>Приватность</strong><small>Что видят ваши друзья</small></span><ChevronRight size={16}/></button>
+                  {actions&&<button type='button' onClick={()=>setScreen('showcase')}><Share2 size={19}/><span><strong>Публичная витрина</strong><small>Профиль по ссылке</small></span><ChevronRight size={16}/></button>}
+                  {onTransfer&&<button type='button' aria-expanded={!!transferOpen} onClick={()=>{setSettingsOpen(false);onTransfer()}}><HardDrive size={19}/><span><strong>Перенос библиотеки</strong><small>Импорт и экспорт данных</small></span><ChevronRight size={16}/></button>}
+                  <OwnerInvites />
+                  <button type='button' className='profile-settings-signout' disabled={busy} onClick={()=>void signOut()}><LogOut size={19}/><span><strong>Выйти из аккаунта</strong></span></button>
+                </div>
+                {error&&profile===undefined&&<button type='button' className='friends-button' onClick={()=>setRetry(value=>value+1)}>Повторить</button>}
+                {syncStatus==='loading'&&<p role='status'>Загружаем библиотеку аккаунта…</p>}
+                {syncStatus==='error'&&<p role='status'>Библиотека доступна на этом устройстве. Синхронизация временно недоступна.</p>}
+                {canImport&&!imported&&syncStatus==='ready'&&<button type='button' className='friends-button' onClick={()=>{try{if(!importGuestLibrary(userId))throw new Error('Local library import failed');setImported(true)}catch{setError('Не удалось добавить данные этого браузера.')}}}>Добавить данные этого браузера</button>}
+                {imported&&<p role='status'>Данные браузера добавлены в библиотеку.</p>}
+              </>}
+              {screen==='edit'&&<form className='account-profile-form profile-settings-form' onSubmit={save}>
+                <div className='profile-settings-identity'><div className='workspace-profile-avatar' aria-hidden='true'>{avatar?<img src={avatar} alt=''/>:profile?.display_name[0]?.toUpperCase()??'Я'}</div><span>Фотография профиля</span></div>
+                <label>Имя<input name='displayName' required maxLength={60} defaultValue={profile?.display_name}/></label>
+                <label>Новое фото<input name='avatar' type='file' accept={imageTypes.join(',')}/><small>JPG, PNG или WebP · до 2 МБ</small></label>
+                <button className='friends-button profile-settings-save' disabled={busy}>{busy?'Сохраняем…':'Сохранить профиль'}</button>
+              </form>}
+              {screen==='privacy'&&<FriendProfilePrivacy userId={userId}/>}
+              {screen==='showcase'&&actions}
+              {error&&<p role='alert'>{error}</p>}
             </div>
           </Dialog.Content>
         </Dialog.Portal>
@@ -236,13 +237,12 @@ type FriendVisibility = Record<typeof friendVisibilityFields[number][0], boolean
 const privateFriendProfile: FriendVisibility = { show_favorites: false, show_watchlist: false, show_stats: false }
 
 function FriendProfilePrivacy({ userId }: { userId: string }) {
-  const [expanded, setExpanded] = useState(false)
   const [preferences, setPreferences] = useState<FriendVisibility>()
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
 
   useEffect(() => {
-    if (!expanded || !accountClient) return
+    if (!accountClient) return
     const request = new AbortController()
     const client = accountClient
     setStatus('')
@@ -258,7 +258,7 @@ function FriendProfilePrivacy({ userId }: { userId: string }) {
       if (!request.signal.aborted) setStatus('Не удалось загрузить настройки приватности.')
     })
     return () => request.abort()
-  }, [expanded, userId])
+  }, [userId]
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -276,8 +276,7 @@ function FriendProfilePrivacy({ userId }: { userId: string }) {
     }
   }
 
-  return <details onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>Приватность для друзей</summary>
+  return <section className='profile-settings-form'>
     <p>Друзья видят ваше имя и фото профиля. Выберите, какие разделы им открыть.</p>
     {preferences && <form className='account-friend-privacy' onSubmit={save}>
       {friendVisibilityFields.map(([field, label]) => <label key={field}>
@@ -289,9 +288,9 @@ function FriendProfilePrivacy({ userId }: { userId: string }) {
       </label>)}
       <button className='friends-button' disabled={busy}>Сохранить приватность</button>
     </form>}
-    {expanded && !preferences && !status && <p role='status'>Загружаем настройки…</p>}
+    {!preferences && !status && <p role='status'>Загружаем настройки…</p>}
     {status && <p role='status'>{status}</p>}
-  </details>
+  </section>
 }
 
 function OwnerInvites() {
