@@ -1,3 +1,4 @@
+import { jojoMainIds, jojoCombinedId, jojoSpinoffId } from './jojo-series'
 import { connectedStories } from './connected-stories'
 import { curatedFranchises } from './curated-franchises'
 import { narutoMovieIds, narutoMovies } from './naruto-movies'
@@ -16,6 +17,7 @@ export const wandaVisionCatalogIds = [1000085271, 1000138501, 1000213375, -10417
 interface Universe { key: string; title: string; ids: readonly number[]; seriesIds?: readonly number[]; imdbIds?: readonly string[] }
 
 const explicitUniverses: readonly Universe[] = [
+  {key:'jojo',title:'Вселенная ДжоДжо',ids:[],seriesIds:[...jojoMainIds,jojoSpinoffId,jojoCombinedId]},
   ...curatedFranchises.filter(group=>group.seriesIds.length>0).map(group=>({key:group.key,title:group.title.split(' · ')[0]+' · вселенная',ids:group.ids,seriesIds:group.seriesIds})),
   {key:'evangelion-world',title:'Вселенная Евангелиона',ids:[-2002759,-2003784,75629,-2003786,-2000031,-2000032],seriesIds:[-2000030,-1001925]},
   { key:'naruto', title:'Вселенная Наруто', ids:narutoMovieIds, seriesIds:[-2000020,-2001735], imdbIds:narutoMovies.map(f=>String(f.imdb_id)) },

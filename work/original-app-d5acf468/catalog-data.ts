@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
 import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } from './app/cmps/views/film/view/curated-franchises'
+import { jojoSeries, jojoCombinedId, jojoCombinedSeasons } from './app/cmps/views/film/view/jojo-series'
 import { narutoMovies } from './app/cmps/views/film/view/naruto-movies'
 import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
@@ -232,6 +233,15 @@ export function loadCatalogData(workRoot: URL) {
   for(const [id,alias] of Object.entries(franchiseSearchAliases)){const row=rowsById.get(Number(id));if(row)row.search_aliases=[String(row.search_aliases||''),alias].filter(Boolean).join('|')}
   const hunter=rowsById.get(-1001536);if(hunter){hunter.title='Охотник × Охотник';hunter.search_aliases='Hunter x Hunter|Охотник х Охотник (2011)'}
   const pokemonSpecial=rowsById.get(36897);if(pokemonSpecial){pokemonSpecial.kind='anime';pokemonSpecial.title='Покемон: Возвращение Мьюту'}
+  for(const item of jojoSeries){
+    const row=rowsById.get(item.id)
+    if(row){
+      if(Number(row.release_year)!==Number(item.release_year))throw Error('JoJo identity mismatch: '+item.id)
+      Object.assign(row,{title:item.title,original_title:item.original_title,tmdb_type:'tv',kind:'anime',release_date:item.release_date,tmdb_seasons:item.tmdb_seasons,search_aliases:[row.search_aliases,item.search_aliases].filter(Boolean).join('|')})
+    }else{localCatalog.push({...item});rowsById.set(item.id,item)}
+  }
+  const jojoCombined=rowsById.get(jojoCombinedId)
+  if(jojoCombined){jojoCombined.title='Невероятные приключения ДжоДжо · все сезоны';jojoCombined.tmdb_seasons=jojoCombinedSeasons;jojoCombined.search_aliases='ДжоДжо|JoJo|JoJo’s Bizarre Adventure|ДжоДжо все сезоны'}
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt2632424: 'Древние|Первородные|The Originals',

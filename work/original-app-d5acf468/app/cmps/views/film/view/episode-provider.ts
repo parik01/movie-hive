@@ -1,3 +1,4 @@
+import { jojoSeries,jojoCombinedId,jojoCombinedSeasons } from './jojo-series'
 import type { EpisodeProgress } from '../../../../store/library'
 export interface CatalogEpisode extends EpisodeProgress {
   name?: string
@@ -59,6 +60,9 @@ export function mergeEpisodeLists(...lists: unknown[]): CatalogEpisode[] {
 }
 
 export function knownSeasonCounts(id: number, imdbId?: string): string | undefined {
+  if(id===jojoCombinedId)return jojoCombinedSeasons
+  const jojo=jojoSeries.find(item=>item.id===id)
+  if(jojo)return String(jojo.tmdb_seasons)
   return imdbId === 'tt0773262' || (id === -1000161 && !imdbId)
     ? JSON.stringify(Array.from({length:8},(_,i)=>[i+1,12])) : undefined
 }

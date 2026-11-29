@@ -67,6 +67,14 @@ try {
   assert.ok(gamePool.length>=8&&gamePool.length<=1200,'local game candidate pool')
   assert.ok(gamePool.every(f=>f.tmdb_type==='movie'||f.kind==='movie'),'wrong game pool media type')
   console.log('Local game pool:',gamePool.length)
+  const jojo=await(await fetch(base+'/api/catalog?kind=anime&q='+encodeURIComponent('ДжоДжо'))).json()
+  const jojoExpected=[[-2014719,26],[-2020899,24],[-2026055,24],[-2031933,39],[-2037991,39],[-2048661,12],[-2051367,12],[-2053273,14],[-2061469,11],[-2033191,4]]
+  for(const [id,count] of jojoExpected){
+    assert.ok(jojo.items.some(item=>item.id===id),'missing JoJo catalog entry '+id)
+    const eps=await(await fetch(base+'/api/catalog/episodes?id='+id)).json()
+    assert.equal(eps.length,count,'JoJo episodes '+id)
+  }
+  console.log('JoJo individual entries:',jojoExpected.length,'main releases: 9, spin-off: 1')
   const naruto=await (await fetch(base+'/api/catalog?kind=anime&q='+encodeURIComponent('Наруто'))).json()
   const features=naruto.items.filter(item=>item.tmdb_type==='movie')
   assert.equal(features.length,11,'Naruto feature film coverage')
