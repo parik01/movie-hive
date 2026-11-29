@@ -117,3 +117,22 @@
 .choice-winner-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
 .choice-lobby-settings{background:var(--cinema-surface);border-color:var(--cinema-line);color:var(--cinema-ink)}.choice-setting .workspace-genre-trigger{background:var(--cinema-raised);border-color:var(--cinema-line);color:var(--cinema-ink)}.choice-setting .workspace-genre-trigger:hover,.choice-setting .workspace-genre-trigger[data-state=open]{border-color:var(--cinema-accent);color:var(--cinema-accent)}.choice-lobby-settings input[type=checkbox]{accent-color:var(--cinema-accent)}
+
+/* Game stages and deliberate finale */
+.choice-stage,.choice-final-stage{width:100%;display:grid;gap:12px;padding:clamp(16px,3vw,28px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.choice-stage{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.choice-stage-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--cinema-muted);font-weight:700}
+.choice-stage>strong{text-align:right;font-size:14px}
+.choice-stage-progress{grid-column:1/-1;width:100%;height:5px;accent-color:var(--cinema-accent);border:0;border-radius:99px;overflow:hidden}
+.choice-stage-progress::-webkit-progress-bar{background:var(--cinema-raised)}
+.choice-stage-progress::-webkit-progress-value{background:var(--cinema-accent);transition:width .3s ease}
+.choice-final-stage h2{margin:0;font:600 clamp(21px,4vw,30px)/1.2 var(--cinema-heading)}
+.choice-final-stage p{color:var(--cinema-muted);margin:0}
+.choice-final-stage .choice-candidates{width:100%}
+.choice-reveal{min-height:280px;text-align:center;justify-items:center;align-content:center;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--cinema-accent) 13%,var(--cinema-surface)),var(--cinema-surface) 75%)}
+.choice-reveal>svg{color:var(--cinema-accent);animation:choice-reveal-spin 5s linear infinite}
+.choice-reveal .workspace-primary{margin-top:12px}
+.choice-swiper,.choice-candidates{animation:choice-card-enter .28s ease-out both}
+@keyframes choice-card-enter{from{opacity:.25;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes choice-reveal-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.choice-reveal>svg,.choice-swiper,.choice-candidates{animation:none}.choice-stage-progress::-webkit-progress-value{transition:none}}
