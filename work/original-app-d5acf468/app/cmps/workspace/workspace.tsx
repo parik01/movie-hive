@@ -643,7 +643,7 @@ export function Workspace() {
               <div>
                 <h1 id='workspace-profile-title'>Мой профиль</h1>
                 <div className='profile-diary-identity'>
-                  <Suspense fallback={<SectionLoading />}><AccountProfile key={profileUserId} userId={profileUserId} transferOpen={transferOpen} onTransfer={()=>setTransferOpen(value=>!value)} actions={<Suspense fallback={null}><ShowcaseSettings key={profileUserId} userId={profileUserId} /></Suspense>} /></Suspense>
+                  <Suspense fallback={<SectionLoading />}><AccountProfile key={profileUserId} userId={profileUserId} transferOpen={transferOpen} onTransfer={()=>setTransferOpen(value=>!value)} actions={<Suspense fallback={null}><ShowcaseSettings key={profileUserId} userId={profileUserId} inline /></Suspense>} /></Suspense>
                   <div className='profile-club-stats' aria-label='Статистика библиотеки'><div><strong>{watchedFilms.length}</strong><span>Просмотрено</span></div><div><strong>{Object.values(library.films).filter(item => item.review?.trim()).length}</strong><span>Рецензии</span></div><div><strong>{library.collections.length}</strong><span>Кассеты</span></div></div>
                 </div>
               </div>
