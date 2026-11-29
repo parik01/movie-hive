@@ -1,3 +1,4 @@
+import { narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { compareByRating, currentPopularityScore, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
 import { ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -163,21 +164,31 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const byId = new Map([...hiveOnly, ...catalog].map(film => [film.id, film]))
   const animePosters = new Map<number,{expires:number;task:Promise<string|undefined>}>()
-  function resolveAnimePoster(id:number){
+  function resolveAnimePoster(id:number,mal:number){
     const cached=animePosters.get(id);if(cached&&cached.expires>Date.now())return cached.task
     const entry={expires:Date.now()+86400000,task:Promise.resolve(undefined as string|undefined)}
-    entry.task=(async()=>{try{
-      const mal=-2000000-id
-      const res=await fetch('https://shikimori.one/api/animes/'+mal,{headers:{'User-Agent':'MovieHive local catalog'},signal:AbortSignal.timeout(4500)})
-      if(!res.ok)throw Error('poster provider unavailable')
-      const data=await res.json() as {id?:number;image?:{original?:string;preview?:string}}
-      if(Number(data.id)!==mal)throw Error('poster identity mismatch')
-      const raw=data.image?.original||data.image?.preview
-      if(!raw)throw Error('no poster')
-      const u=new URL(raw,'https://shikimori.one')
-      if(u.protocol!=='https:'||!['shikimori.one','shikimori.org','cdn.myanimelist.net'].includes(u.hostname)||u.username||u.password)throw Error('unexpected poster origin')
-      return u.href
-    }catch{entry.expires=Date.now()+60000;return undefined}})()
+    entry.task=(async()=>{
+      function safePoster(raw:unknown,base:string){
+        if(typeof raw!=='string'||!raw)return
+        const u=new URL(raw,base)
+        if(u.protocol==='https:'&&['shikimori.one','shikimori.org','cdn.myanimelist.net','nyaa.shikimori.one'].includes(u.hostname)&&!u.username&&!u.password)return u.href
+      }
+      try{
+        const res=await fetch('https://shikimori.one/api/animes/'+mal,{headers:{'User-Agent':'MovieHive local catalog'},signal:AbortSignal.timeout(3500)})
+        if(res.ok){
+          const data=await res.json() as {id?:number;image?:{original?:string;preview?:string}}
+          if(Number(data.id)===mal){const url=safePoster(data.image?.original||data.image?.preview,'https://shikimori.one');if(url)return url}
+        }
+      }catch{}
+      try{
+        const res=await fetch('https://api.jikan.moe/v4/anime/'+mal,{signal:AbortSignal.timeout(3500)})
+        if(res.ok){
+          const {data}=await res.json() as {data?:{mal_id?:number;images?:{jpg?:{large_image_url?:string;image_url?:string}}}}
+          if(Number(data?.mal_id)===mal){const url=safePoster(data?.images?.jpg?.large_image_url||data?.images?.jpg?.image_url,'https://cdn.myanimelist.net');if(url)return url}
+        }
+      }catch{}
+      entry.expires=Date.now()+60000;return undefined
+    })()
     if(animePosters.size>=512)animePosters.delete(animePosters.keys().next().value!)
     animePosters.set(id,entry);return entry.task
   }
@@ -371,8 +382,9 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       }
       case '/api/catalog/poster': {
         const film=byId.get(id)
-        if(!film||film.kind!=='anime'||id>-2000000){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
-        return void resolveAnimePoster(id).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
+        const mal=film?.kind==='anime'?(id<=-2000000?-2000000-id:narutoMovieMalIds[Number(film.tmdb_id)]):undefined
+        if(!film||!mal){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
+        return void resolveAnimePoster(id,mal).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
       }
       case '/api/catalog/item': {
         const { universe, members, known } = seriesFor(id)
