@@ -1,3 +1,4 @@
+import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation } from './app/cmps/views/film/view/cinema-universes'
 import { narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { compareByRating, currentPopularityScore, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
 import { ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
@@ -261,6 +262,24 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     remoteCollections.set(id, { expires: Date.now() + 3_600_000, request })
     return request
   }
+  // Build cross-media shelves once on the server from exact identities.
+  const worldMembers=new Map<string,CatalogFilm[]>()
+  const worldByKey=new Map(cinemaUniverses.map(group=>[group.key,group]))
+  for(const film of catalog){
+    if(film.catalog_duplicate_of)continue
+    const world=cinemaUniverseFor(film.id,film.imdb_id,film.tmdb_type)
+    if(!world)continue
+    const list=worldMembers.get(world.key)??[]
+    if(!list.some(other=>other.id===film.id||(film.imdb_id&&other.imdb_id===film.imdb_id)||(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)))list.push(film)
+    worldMembers.set(world.key,list)
+  }
+  function cinematicShelf(film:CatalogFilm){
+    const key=cinemaUniverseFor(film.id,film.imdb_id,film.tmdb_type)?.key
+    const world=key?worldByKey.get(key):undefined
+    if(!world)return {}
+    const items=(worldMembers.get(world.key)??[]).filter(other=>other.id!==film.id&&!(film.imdb_id&&other.imdb_id===film.imdb_id)&&!(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)).sort((a,b)=>Number(a.release_year)-Number(b.release_year)||a.id-b.id).map(item=>({...summarize(item),relation:cinemaWorldRelation(item.imdb_id)}))
+    return {cinematicUniverse:{key:world.key,title:world.title,items}}
+  }
   function seriesFor(id: number) {
     const known = knownFilmSeriesFor(id)
     if (known) return { universe: undefined, collection: undefined, known, members: known.ids.flatMap(key => byId.get(key) ?? []) }
@@ -409,12 +428,12 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const { universe, members, known } = seriesFor(id)
         const film = byId.get(id)
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }) })
-        if (param('basic') === '1') return send({ film, related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+        if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         return void loadExtra(film).then(async extra => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)
             parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))].filter(item => !knownFilmSeriesFor(item.id)))
-          if (!response.destroyed) send({ film: { ...film, ...extra }, related: parts.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+          if (!response.destroyed) send({ film: { ...film, ...extra }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
       case '/api/catalog/series': {
