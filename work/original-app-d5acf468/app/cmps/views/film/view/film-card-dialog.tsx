@@ -82,6 +82,7 @@ export function FilmCardDialog() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const playerHeadingRef = useRef<HTMLHeadingElement>(null)
   const [requestedResume, setRequestedResume] = useState<number>()
+  const [trailerOpen,setTrailerOpen]=useState(false)
   const library = useLibrary()
   const userId = useAccount(state => state.userId)
   const summary = isCatalogPage ? selectedFilm : selection
@@ -167,6 +168,7 @@ export function FilmCardDialog() {
     setDraft('')
     setEditingReview(false)
     setRequestedResume(undefined)
+    setTrailerOpen(false)
     setLinkStatus('')
     setReviewSaved(false); setRelatedMessage(''); setCollectionsOpen(false)
     setHoverRating(0); setCollectionName('')
@@ -193,8 +195,10 @@ export function FilmCardDialog() {
   const cast = film?.cast?.slice(0, 8) ?? []
   const directors = (film?.director?.split('|').map(name => name.trim()).filter(Boolean) ?? []).slice(0, 6)
   const runtime = Number(currentDetails?.film?.runtime ?? (basicDetails?.id===filmId ? basicDetails?.data.film?.runtime : undefined))
-  const sourceTrailer = String(currentDetails?.film?.trailer_url ?? '')
+  const sourceTrailer = String(currentDetails?.film?.trailer_url ?? (basicDetails?.id===filmId?basicDetails?.data.film?.trailer_url:undefined) ?? '')
   const verifiedTrailer = /^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com|rutube\.ru)\//i.test(sourceTrailer) ? sourceTrailer : ''
+  const trailerSearch = `https://www.youtube.com/results?search_query=${encodeURIComponent([film?.title||'',film?.year||'','официальный трейлер'].join(' '))}`
+  const trailerId=(()=>{try{const url=new URL(verifiedTrailer);const id=url.hostname==='youtu.be'?url.pathname.slice(1):url.hostname==='www.youtube.com'||url.hostname==='youtube.com'?url.searchParams.get('v')||url.pathname.match(/^\/embed\/([\w-]{11})$/)?.[1]:undefined;return id&&/^[\w-]{11}$/.test(id)?id:undefined}catch{return undefined}})()
   const backdropPath = film?.backdrop ?? ''
   const backdrop = backdropPath.startsWith('/') && !backdropPath.startsWith('//')
     ? config.backdropBaseUrl + backdropPath : backdropPath.startsWith('https://') ? backdropPath : ''
@@ -298,14 +302,15 @@ export function FilmCardDialog() {
             </div>
             </div>
             <div className='film-card-body'>
-            {<button type='button' className='film-card-jump' onClick={() => {
+            <div className='hive-film-cta'><button type='button' className='film-card-jump' onClick={() => {
               const heading = playerHeadingRef.current
               setRequestedResume(film.tmdbId)
               heading?.focus({ preventScroll: true })
               heading?.scrollIntoView({
                 block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
               })
-            }}><Play size={17} aria-hidden='true' />{savedPlayback ? 'Продолжить' : 'Смотреть'}</button>}
+            }}><Play size={17} aria-hidden='true' />{savedPlayback ? 'Продолжить' : 'Смотреть'}</button><button type='button' className='hive-trailer-button' aria-expanded={trailerOpen} onClick={()=>setTrailerOpen(v=>!v)}><Play size={16} aria-hidden='true'/>Трейлер</button></div>
+            {trailerOpen&&<section className='hive-trailer-panel' aria-label='Трейлер'><header><strong>Трейлер</strong><button type='button' aria-label='Закрыть трейлер' onClick={()=>setTrailerOpen(false)}><X size={18}/></button></header>{trailerId?<iframe title={'Трейлер: '+film.title} src={'https://www.youtube-nocookie.com/embed/'+trailerId+'?autoplay=1&rel=0'} allow='autoplay; encrypted-media; picture-in-picture; fullscreen' allowFullScreen referrerPolicy='strict-origin-when-cross-origin'/>:<p>{loading?'Ищем ссылку на трейлер…':verifiedTrailer?'Трейлер доступен на площадке источника.':'В каталоге пока нет подтверждённой ссылки на трейлер.'}</p>}<a href={verifiedTrailer||trailerSearch} target='_blank' rel='noopener noreferrer'>{verifiedTrailer?'Открыть трейлер в новой вкладке':'Найти официальный трейлер'}</a></section>}
             <section className='film-card-personal'>
               <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
               <div className='film-card-rating-row'>

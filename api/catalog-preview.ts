@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 
 // Read-only catalog metadata snapshot for all deployments. Playback, accounts and rooms remain on the existing VPS.
 const upstream = 'https://lampac.48-102-181-54.sslip.io/movie-hive-api'
-const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview'])
+const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview','game-pool'])
 let catalog: ReturnType<typeof CreateCatalogApi> | undefined
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -48,7 +48,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       for await (const value of req) { const chunk=Buffer.from(value); size+=chunk.length; if(size>256000){res.writeHead(413);res.end();return} chunks.push(chunk) }
       body=Buffer.concat(chunks)
     }
-    const response=await fetch(upstream+req.url.replace(/^\/api/,''),{method:req.method,body,headers:body?{'Content-Type':'application/json'}:{},signal:AbortSignal.timeout(15000)})
+    const response=await fetch(upstream+req.url.replace(/^\/api/,''),{method:req.method,body:body?new Uint8Array(body):undefined,headers:body?{'Content-Type':'application/json'}:{},signal:AbortSignal.timeout(15000)})
     res.writeHead(response.status,{'Content-Type':response.headers.get('content-type')??'application/json','Cache-Control':'private, no-store','X-Movie-Hive-Catalog':'legacy-vps'})
     res.end(Buffer.from(await response.arrayBuffer()))
   } catch {

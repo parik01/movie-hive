@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { Settings } from 'lucide-react'
 import { collectionColors, useLibrary, type Collection } from '@/store/library'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { loadCatalogPage, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
@@ -55,7 +56,7 @@ export function PersonalCollection({ collection, owner, showSearch, onDeleted }:
   return <div className='profile-collection-tools'>
     {collection.description && <p>{collection.description}</p>}
     <details className='profile-collection-actions'>
-      <summary aria-label='Действия с коллекцией'>⋯ <span>Действия</span></summary>
+      <summary aria-label='Настройки коллекции' title='Настройки коллекции'><Settings size={18} aria-hidden='true'/></summary>
       <form onSubmit={event => {
         event.preventDefault()
         setStatus(library.editCollection(collection.id, { name, description, color, coverId }) ? 'Оформление сохранено' : 'Проверьте название и попробуйте снова')

@@ -381,6 +381,18 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           return item && film ? [{ ...item, original_title: film.original_title, imdb_id: film.imdb_id }] : []
         }))
       }
+      case '/api/catalog/game-pool': {
+        const kind=param('kind');const eligible=publicCatalog.filter(f=>!adultTitle(f)&&(kind==='all'||!kind||f.kind===kind||kind==='movie'&&f.tmdb_type==='movie'))
+        // Limit transfer size, retain genre/runtime diversity, and avoid undiscovered future releases.
+        const ranked=[...eligible].sort(compareByPopularity).filter(f=>Number(f.release_year)<=new Date().getUTCFullYear())
+        const ids=new Set<number>();const result:CatalogFilm[]=[]
+        const add=(f:CatalogFilm)=>{if(ids.has(f.id)||result.length>=1200)return;ids.add(f.id);result.push({...summarize(f),cast:'',overview:String(f.overview||'').slice(0,420),runtime:f.runtime,backdrop_path:f.backdrop_path,adult:f.adult})}
+        for(const genre of genres)for(const f of ranked.filter(f=>String(f.genres||'').split(', ').includes(genre)).slice(0,30))add(f)
+        for(const f of ranked.slice(0,450))add(f)
+        for(const f of ranked.filter(f=>Number(f.runtime)>0&&Number(f.runtime)<=90).slice(0,200))add(f)
+        for(const f of ranked.filter(f=>Number(f.runtime)>=95&&Number(f.runtime)<=135).slice(0,200))add(f)
+        return send(result)
+      }
       case '/api/catalog/random/genres':
         return send(movieGenres)
       case '/api/catalog/random': {

@@ -95,7 +95,7 @@ function revealPoster(image: HTMLImageElement) {
   if (typeof image.decode === 'function') void image.decode().then(reveal, reveal)
   else reveal()
 }
-const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
+export const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
   const openFilm = useWorkspace(state => state.openFilm)
   const entry = useLibrary(state => state.films[data.id])
   const isCatalog = catalogIndex !== undefined
@@ -124,8 +124,8 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
     openFilm(film)
   }
   useEffect(() => () => window.clearTimeout(prefetch.current), [])
-  return <article className='workspace-film-tile'>
-    <button onClick={openTile} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
+  return <article className='workspace-film-tile' data-collection-item={!!onRemove||undefined}>
+    <button type='button' onClick={event=>{if(event.ctrlKey||event.metaKey||event.shiftKey){window.open('/film/'+data.id,'_blank','noopener,noreferrer');return}openTile()}} onMouseDown={event=>{if(event.button===1)event.preventDefault()}} onAuxClick={event=>{if(event.button===1){event.preventDefault();clearPrefetch();window.open('/film/'+data.id,'_blank','noopener,noreferrer')}}} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
       onPointerEnter={event => { if (event.pointerType === 'mouse') prefetchDetails() }} onPointerLeave={clearPrefetch}
       onFocus={prefetchDetails} onBlur={clearPrefetch}>
       <div className='workspace-tile-poster'>
@@ -151,11 +151,11 @@ const PosterTile = memo(function PosterTile({ data, showReview = false, catalogI
             const next = !current?.[key]
             library.updateFilm(data.id, { [key]: next, details: current?.details ?? snapshotFilm(film) })
             if (!useLibrary.getState().error) showToast(key === 'watchlist' ? (next ? 'Добавлено в «Хочу посмотреть»' : 'Убрано из «Хочу посмотреть»') : (next ? 'Отмечено как просмотренное' : 'Отметка просмотра снята'), next ? 'accent' : 'default')
-          }}><Icon size={16} aria-hidden='true' /></button>)}
+          }}><Icon size={16} aria-hidden='true' fill={key==='watchlist'&&entry?.[key]?'currentColor':'none'} strokeWidth={entry?.[key]?2.8:1.6} /></button>)}
     </div>}
     {showReview && entry?.review && <p className='workspace-review-excerpt'>{entry.review}</p>}
     {onRemove && <button type='button' className='profile-remove-collection-item' aria-label={`Убрать «${film.title}» из коллекции`}
-      onClick={onRemove}><X size={14} aria-hidden='true' /> Убрать</button>}
+      title='Убрать из коллекции' onClick={onRemove}><X size={15} aria-hidden='true' /></button>}
   </article>
 })
 
@@ -275,6 +275,7 @@ export function Workspace() {
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('diary')
   const [collectionName, setCollectionName] = useState('')
   const [collectionId, setCollectionId] = useState('')
+  const [sharedCollectionId,setSharedCollectionId]=useState('')
   const contentRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const catalogCache = useRef(new Map<string, { result: CatalogPage; expiresAt: number }>())
@@ -813,7 +814,7 @@ export function Workspace() {
               <section>
                 <button type='button' className='profile-diary-section-link' onClick={() => openLibrary('collections')}>Коллекции <span aria-hidden='true'>›</span></button>
                 {library.collections.length ? <ul className='workspace-vhs-shelf'>
-                  {library.collections.slice(0, 4).map((collection, index) => <li key={collection.id}>
+                  {library.collections.map((collection, index) => <li key={collection.id}>
                     <button type='button' className='workspace-vhs' data-color={collection.color} title={collection.name} onClick={() => openLibrary('collections', collection.id)}>
                       {(() => {
                         const id = collection.coverId ?? collection.films[0]
@@ -826,7 +827,8 @@ export function Workspace() {
                       <span className='workspace-vhs-index' aria-hidden='true'>{String(index + 1).padStart(2, '0')}</span>
                     </button>
                   </li>)}
-                </ul> : <p>Ваши подборки появятся на этой полке.</p>}
+                </ul> : <p>Ваши личные подборки появятся на этой полке.</p>}
+                {profileUserId&&<Suspense fallback={null}><SharedCollections key={'diary:'+profileUserId} userId={profileUserId} shelfOnly showDetail={false} onOpen={id=>{setSharedCollectionId(id);openLibrary('collections')}} /></Suspense>}
               </section>
               {!showcaseTicket && <section>
                 <button type='button' className='profile-diary-section-link' onClick={() => openProfileSection('achievements')}>Достижения <span aria-hidden='true'>›</span></button>
@@ -850,7 +852,7 @@ export function Workspace() {
                 return <li key={collection.id}>
                   <button type='button' className='workspace-vhs' data-color={collection.color} aria-label={`Открыть коллекцию «${collection.name}», ${count}`}
                     aria-pressed={selectedCollection?.id === collection.id}
-                    onClick={() => { setCollectionId(collection.id); setAddingToTape(undefined) }}>
+                    onClick={() => { setSharedCollectionId('');setCollectionId(collection.id); setAddingToTape(undefined) }}>
                     {!!artwork && <img src={artwork} alt='' loading='lazy' />}
                     <span className='workspace-vhs-format' aria-hidden='true'>VHS</span>
                     <strong>{collection.name}</strong>
@@ -877,7 +879,7 @@ export function Workspace() {
               </form>}
             </section>
             {profileUserId && <Suspense fallback={null}><SharedCollections key={profileUserId} userId={profileUserId}
-              showDetail={!selectedCollection} onOpen={() => setCollectionId('')} /></Suspense>}
+              showDetail={!selectedCollection} initialId={sharedCollectionId} onOpen={id => {setSharedCollectionId(id);setCollectionId('')}} /></Suspense>}
             {selectedCollection && <section className='profile-collection-cover' aria-label={selectedCollection.name}>
               <div className='profile-collection-cover-heading'><h3>{selectedCollection.name}</h3>
                 <button type='button' className='workspace-back' onClick={() => setCollectionId('')}><ArrowLeft size={15} />К коллекциям</button>

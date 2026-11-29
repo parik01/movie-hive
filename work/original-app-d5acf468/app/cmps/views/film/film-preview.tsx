@@ -189,14 +189,11 @@ export const FilmPreview = ({ poster = false }) => {
               ),
             }
 
+      const width = Math.min(560,innerRef.current.querySelector<HTMLElement>('.hive-preview-card')?.offsetWidth ?? dimensions.width)
+      const height = innerRef.current.offsetHeight
       const targetPosition = {
-        x:
-          origin.x -
-          (reversedXRef.current
-            ? dimensions.width * 0.5
-            : dimensions.width * 0.25) *
-            scaleMod.current,
-        y: origin.y - (reversedYRef.current ? 0 : dimensions.height),
+        x: clamp(12,Math.max(12,window.innerWidth-width-12),origin.x-(reversedXRef.current?width:width*.25)*scaleMod.current),
+        y: clamp(12,Math.max(12,window.innerHeight-height-12),origin.y-(reversedYRef.current?0:height)),
       }
 
       if (!positionRef.current) {
@@ -318,7 +315,7 @@ export const FilmPreview = ({ poster = false }) => {
           className={cn(
             'pointer-events-none fixed top-0 left-0 z-10 w-full max-w-full p-4 opacity-0 transition-opacity duration-250 md:p-9 md:max-lg:landscape:w-auto md:max-lg:landscape:max-w-2/3',
             {
-              'md:h-52 md:w-300 md:p-0 md:will-change-transform': !isStatic,
+              'md:w-300 md:p-0 md:will-change-transform': !isStatic,
               '!opacity-100': previewSettled && isPreviewMode && (hasAppliedStyles || isStatic),
               '!duration-100': !previewSettled,
             },
@@ -368,7 +365,7 @@ export const FilmPreview = ({ poster = false }) => {
                       {film.tagline}
                     </p>
                   )}
-                  <h3 className='hive-preview-title line-clamp-2 font-black text-2xl leading-tight lg:line-clamp-2 lg:text-4xl landscape:line-clamp-1'>
+                  <h3 className='hive-preview-title font-black text-2xl leading-tight lg:text-4xl'>
                     {film.title}
                     {film.year ? (
                       <span className='hive-preview-year font-normal text-xl leading-none lg:text-3xl'>

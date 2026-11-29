@@ -115,3 +115,5 @@
 .choice-vote-actions .choice-vote-skip:hover:not(:disabled){border-color:var(--cinema-warm);background:color-mix(in srgb,var(--cinema-warm) 12%,var(--cinema-surface))}
 .choice-local-progress{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--cinema-muted);font-variant-numeric:tabular-nums}
 .choice-winner-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.choice-lobby-settings{background:var(--cinema-surface);border-color:var(--cinema-line);color:var(--cinema-ink)}.choice-setting .workspace-genre-trigger{background:var(--cinema-raised);border-color:var(--cinema-line);color:var(--cinema-ink)}.choice-setting .workspace-genre-trigger:hover,.choice-setting .workspace-genre-trigger[data-state=open]{border-color:var(--cinema-accent);color:var(--cinema-accent)}.choice-lobby-settings input[type=checkbox]{accent-color:var(--cinema-accent)}

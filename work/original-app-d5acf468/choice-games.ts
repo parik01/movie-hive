@@ -13,7 +13,7 @@ export const choiceGames = {
 } as const
 export type ChoiceMode = keyof typeof choiceGames
 export const groupGames: readonly ChoiceMode[] = ['elimination', 'envelopes', 'vote', 'tournament']
-export const sharedScreenGames: readonly ChoiceMode[] = ['envelopes', 'veto', 'evening']
+export const sharedScreenGames: readonly ChoiceMode[] = ['envelopes', 'veto', 'evening', 'vote', 'elimination', 'blind', 'chain', 'tournament']
 export const reactions = ['🔥', '👀', '😬'] as const
 export interface RoomSettings {
   size: number

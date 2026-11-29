@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Film as FilmIcon, Plus, X } from 'lucide-react'
+import { Film as FilmIcon, Plus, Settings, X } from 'lucide-react'
 import { accountClient } from '@/store/account'
 import { useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { CATALOG_PAGE_SIZE, loadCatalogPage, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
 import { loadFriends } from './friends'
-import { posterUrl } from '@/utils/film-presentation'
+import { posterUrl, kindNames } from '@/utils/film-presentation'
 
 interface SharedCollection {
   id: string
@@ -16,9 +16,10 @@ interface SharedCollection {
   shared_collection_films: { film_id: number }[]
 }
 
-export function SharedCollections({ userId, showDetail, onOpen }: { userId: string; showDetail: boolean; onOpen: () => void }) {
+export function SharedCollections({ userId, showDetail, onOpen, shelfOnly=false,initialId='' }: { userId: string; showDetail: boolean; onOpen: (id:string)=>void; shelfOnly?:boolean;initialId?:string }) {
   const [rows, setRows] = useState<SharedCollection[]>()
-  const [activeId, setActiveId] = useState('')
+  const [activeId, setActiveId] = useState(initialId)
+  useEffect(()=>{if(initialId)setActiveId(initialId)},[initialId])
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -51,7 +52,7 @@ export function SharedCollections({ userId, showDetail, onOpen }: { userId: stri
     const request = new AbortController()
     const reloadFilms = () => { void refresh().catch(() => setError('Не удалось обновить общие коллекции.')) }
     window.addEventListener('movie-hive-shared-collection-changed', reloadFilms)
-    void loadFriends(undefined, request.signal).then(data => setFriends(data.friends)).catch(() => {})
+    if(!shelfOnly) void loadFriends(undefined, request.signal).then(data => setFriends(data.friends)).catch(() => {})
     return () => {
       request.abort()
       window.removeEventListener('movie-hive-shared-collection-changed', reloadFilms)
@@ -101,9 +102,9 @@ export function SharedCollections({ userId, showDetail, onOpen }: { userId: stri
 
   if (!accountClient) return null
   const db = accountClient
-  return <section className='shared-library profile-shared-collections' aria-label='Общие коллекции'>
+  return <section className={'shared-library profile-shared-collections'+(shelfOnly?' profile-shared-diary-shelf':'')} aria-label='Общие коллекции'>
     <div className='profile-collection-shelf'>
-    <h3>Общие коллекции</h3>
+    <h3>{shelfOnly?'Общие':'Общие коллекции'}</h3>
     {error && <p role='alert'>{error}</p>}
     {notice && <p role='status'>{notice}</p>}
     {creating && <form onSubmit={event => {
@@ -112,7 +113,7 @@ export function SharedCollections({ userId, showDetail, onOpen }: { userId: stri
       if (!title) return
       void change(async () => {
         const result = await db.from('shared_collections').insert({ title }).select('id').single()
-        if (result.data) { setActiveId(result.data.id); setName(''); setCreating(false); onOpen() }
+        if (result.data) { setActiveId(result.data.id); setName(''); setCreating(false); onOpen(result.data.id) }
         return result
       })
     }}>
@@ -125,14 +126,14 @@ export function SharedCollections({ userId, showDetail, onOpen }: { userId: stri
       const label = pending ? 'Приглашение' : `Участников: ${participants}`
       return <li key={row.id}><button type='button' className='workspace-vhs' aria-pressed={showDetail && activeId === row.id}
         aria-label={`${row.title}. ${label}`} title={`${row.title}. ${label}`}
-        onClick={() => { onOpen(); setActiveId(row.id); setQuery(''); setFriend(''); setRename(undefined); setAdding(false); setInviting(false) }}>
+        onClick={() => { onOpen(row.id); setActiveId(row.id); setQuery(''); setFriend(''); setRename(undefined); setAdding(false); setInviting(false) }}>
         <span className='workspace-vhs-format' aria-hidden='true'>VHS</span>
         <strong>{row.title}</strong>
         <span className='workspace-vhs-index' aria-hidden='true'>{pending ? '✉' : participants}</span>
       </button></li>
     })}
-      <li><button className='workspace-vhs workspace-vhs-new' type='button' aria-expanded={creating}
-        onClick={() => setCreating(value => !value)}><Plus aria-hidden='true' />Новая коллекция</button></li>
+      {!shelfOnly&&<li><button className='workspace-vhs workspace-vhs-new' type='button' aria-expanded={creating}
+        onClick={() => setCreating(value => !value)}><Plus aria-hidden='true' />Новая коллекция</button></li>}
     </ul>
     </div>
     {showDetail && active && <div className='shared-library-detail profile-collection-cover'>
@@ -148,7 +149,7 @@ export function SharedCollections({ userId, showDetail, onOpen }: { userId: stri
           {owned && <button type='button' aria-expanded={inviting} onClick={() => setInviting(value => !value)}>
             + Позвать</button>}
           <details className='profile-collection-actions'>
-          <summary aria-label='Действия с коллекцией'>⋯</summary>
+          <summary aria-label='Настройки коллекции' title='Настройки коллекции'><Settings size={18} aria-hidden='true'/></summary>
           {owned && rename?.id !== active.id && <button type='button' disabled={busy}
             onClick={() => setRename({ id: active.id, title: active.title })}>Переименовать</button>}
           <button type='button' disabled={busy} onClick={() => {
@@ -229,10 +230,10 @@ export function SharedCollections({ userId, showDetail, onOpen }: { userId: stri
             const title = item?.title ?? `Фильм №${id}`
             const film = item && new Film(item)
             const poster = film && posterUrl(film)
-            return <article className='profile-shared-tile' key={id}>
-              <button className='profile-shared-poster' type='button' disabled={!film} onClick={() => { if (film) openFilm(film) }}>
-                <span>{poster ? <img src={poster} loading='lazy' alt='' /> : <FilmIcon aria-hidden='true' />}</span>
-                <strong>{title}</strong>
+            return <article className='workspace-film-tile profile-shared-tile' data-collection-item='true' key={id}>
+              <button className='profile-shared-poster' type='button' disabled={!film} onMouseDown={event=>{if(event.button===1)event.preventDefault()}} onAuxClick={event=>{if(event.button===1&&film){event.preventDefault();window.open('/film/'+id,'_blank','noopener,noreferrer')}}} onClick={() => { if (film) openFilm(film) }}>
+                <div className='workspace-tile-poster'>{poster ? <img src={poster} loading='lazy' decoding='async' alt='' /> : <FilmIcon aria-hidden='true' />}</div>
+                <h3>{title}</h3>{film&&<p className='workspace-tile-meta'>{film.year||'—'} · {kindNames[film.kind]}</p>}
               </button>
               <button type='button' className='profile-shared-remove' disabled={busy} aria-label={`Убрать из коллекции: ${title}`}
                 onClick={() => void change(() => db.from('shared_collection_films')

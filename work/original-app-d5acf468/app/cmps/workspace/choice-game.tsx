@@ -10,6 +10,7 @@ import { posterUrl } from '@/utils/film-presentation'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { loadCatalogPage, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
 import { LocalVoteSession } from './local-vote-session'
+import { hasLocalRoom,localChoiceRequest } from './local-choice-room'
 import './choice-game.css'
 
 class RoomError extends Error {
@@ -17,6 +18,7 @@ class RoomError extends Error {
 }
 
 async function roomRequest(player: string, code: string, action?: string, data?: object, signal?: AbortSignal, token?: string) {
+  if(action==='practice'||(action==='create'&&(data as {local?:boolean})?.local===true)||hasLocalRoom(code))return localChoiceRequest(player,code,action,data,signal)
   const query = new URLSearchParams({ code, action: action ?? '' })
   const response = await fetch(`/api/choice-room?${query}`, {
     method: action ? 'POST' : 'GET', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000),
@@ -84,7 +86,7 @@ function GameSelect({ label, value, options, onChange, disabled }: {
   return <div className='choice-setting'><span>{label}</span>
     <Select value={value || '__all'} onValueChange={value => onChange(value === '__all' ? '' : value)} disabled={disabled}>
       <SelectTrigger className='workspace-genre-trigger' aria-label={label}><SelectValue /></SelectTrigger>
-      <SelectContent className='workspace-genre-menu'>
+      <SelectContent className='workspace-genre-menu cinema-game-menu'>
         {options.map(([value, name]) => <SelectItem value={value || '__all'} key={value}>{name}</SelectItem>)}
       </SelectContent>
     </Select>
@@ -262,7 +264,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
   }, [room?.result?.id, recordGame, owner])
 
   useEffect(() => {
-    if (!code || busy || room?.local) return
+    if (!code || busy || room?.local || room?.practice) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     let inFlight = false
@@ -324,7 +326,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
       }, AbortSignal.timeout(10000), token)
       if (action === 'leave') { try { sessionStorage.removeItem('movie-hive-active-room') } catch {}; onBack(); return }
       setRoom(next)
-      if (starting) {
+      if (starting && !next.local && !next.practice) {
         setJoinCode(next.code)
         history.replaceState(history.state, '', roomUrl(mode, next.code))
         try { sessionStorage.setItem('movie-hive-active-room', JSON.stringify({ mode, code: next.code })) } catch {}
@@ -361,7 +363,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
     <button type='button' className='together-back' onClick={onBack}><ArrowLeft size={15} />К списку игр</button>
     <h1>{choiceGames[mode].title}</h1>
     {restoring ? <p role='status'>Восстанавливаем комнату…</p> : !room ? <>
-      <p>{choiceGames[mode].description}</p>
+      <p>{choiceGames[mode].description}</p><small>Одиночная игра и игра на одном экране работают без сервера комнат. Для игры по приглашению нужен интернет.</small>
       <div className='choice-lobby'>
         <fieldset className='choice-lobby-settings' disabled={busy}>
           <legend>Настройки комнаты</legend>
@@ -386,8 +388,8 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         </fieldset>
         {userNeeded && !owner && <p>Войдите в профиль, чтобы использовать личные списки</p>}
         <button className='workspace-primary' disabled={busy || userNeeded && !owner} onClick={() => send('create')}>Создать комнату</button>
-        {!userNeeded && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('practice')}>Попробовать одному</button>}
-        {sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('create', { local: true })}>На одном экране</button>}
+        {!userNeeded && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('practice')}>Играть одному</button>}
+        {!userNeeded && sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('create', { local: true })}>На одном экране</button>}
         {mode === 'vote' && settings.size === 2 && settings.duration === 'any' && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => setLocalVote(true)}>Быстрый выбор вдвоём без комнаты</button>}
         <form onSubmit={event => { event.preventDefault(); send('join') }}>
           <label className='choice-label'>Код комнаты<input value={joinCode} maxLength={8} onChange={event => { setJoinCode(event.target.value.toUpperCase()); setInvitePreferences(undefined) }} placeholder='8 символов' /></label>

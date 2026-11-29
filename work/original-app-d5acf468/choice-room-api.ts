@@ -1,4 +1,6 @@
-import { randomBytes, randomInt } from 'node:crypto'
+// Web Crypto works in Node 20+ and browsers. Local games share the same rules.
+function randomInt(min:number,max?:number){const lower=max===undefined?0:min;const upper=max??min;const range=upper-lower;if(range<=0)throw new RangeError('Invalid random range');const limit=Math.floor(4294967296/range)*range;const values=new Uint32Array(1);do{crypto.getRandomValues(values)}while(values[0]>=limit);return lower+values[0]%range}
+function randomRoomCode(){return Array.from(crypto.getRandomValues(new Uint8Array(4)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()}
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { chainSteps, choiceGames, defaultRoomSettings, genres, groupGames, moods, reactions, sharedScreenGames, vetoes,
@@ -133,7 +135,7 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   return value as Record<string, unknown>
 }
 
-export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (request: IncomingMessage) => Promise<string | undefined>) {
+export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (request: IncomingMessage) => Promise<string | undefined>, resolveCandidates?: (ids:number[])=>Promise<CatalogFilm[]>) {
   const films = catalog.filter(film => !/^(true|1)$/i.test(String(film.adult ?? '')) && !hasGenre(film, 'Adult'))
   const byId = new Map(films.map(film => [film.id, film]))
   const plots = new Map(films.map(film => [film.id, shortPlot(film)]))
@@ -510,7 +512,7 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
         if (privateLists && !account) return send(401, { error: 'Войдите в аккаунт, чтобы сравнить личные списки.' })
         if (rooms.size >= 128) return send(409, { error: 'Все комнаты заняты. Попробуйте позже.' })
         let roomCode: string
-        do { roomCode = randomBytes(4).toString('hex').toUpperCase() } while (rooms.has(roomCode))
+        do { roomCode = randomRoomCode() } while (rooms.has(roomCode))
         room = { code: roomCode, mode, practice, local, settings, practiceVotes: 0, attempts: 0,
           players: practice ? [player, practicePartner] : local ? [player, sameScreenPartner] : [player],
           playerData: new Map(), accounts: new Map(), replay: new Set(), round: 1, startedAt: Date.now(),
@@ -553,6 +555,10 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
           }
           const actor = currentActor(room, player)
           if (room.local && body.seat !== room.players.indexOf(actor) + 1) return send(409, { error: 'Сначала передайте устройство следующему игроку.' })
+          if(resolveCandidates&&action==='submit'&&(room.mode==='envelopes'||room.mode==='tournament')){
+            const missing=readIds(body.ids,8).filter(id=>!byId.has(id))
+            if(missing.length)for(const item of await resolveCandidates(missing))if(missing.includes(item.id)&&!hasGenre(item,'Adult')&&!/^(true|1)$/i.test(String(item.adult??'')))byId.set(item.id,item)
+          }
           act(room, actor, action, body)
           if (room.practice) advancePractice(room, player)
         }
