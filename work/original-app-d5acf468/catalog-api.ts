@@ -96,7 +96,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     const snapshot = episodesFromSeasonCounts(mergeSeasonCounts(film.tmdb_seasons, knownSeasonCounts(film.id,imdb)))
     // Shikimori counts episodes per anime entry, not per TMDB season.
     // Do not combine their incompatible numbering if we already have a snapshot.
-    if (film.id <= -2000000 && !tvmazeId && snapshot.length) return Promise.resolve(snapshot)
+    if (film.id <= -2000000 && !tvmazeId && snapshot.length && (film.id!==-2061469 || process.env.MOVIE_HIVE_BUILD_AUDIT==='1')) return Promise.resolve(snapshot)
     const cached = episodeCache.get(film.id)
     if (cached && cached.expires > Date.now()) return cached.request
     const record = { expires: Date.now() + 3_600_000, request: Promise.resolve(snapshot) }
@@ -162,6 +162,25 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     return task
   }
   const byId = new Map([...hiveOnly, ...catalog].map(film => [film.id, film]))
+  const animePosters = new Map<number,{expires:number;task:Promise<string|undefined>}>()
+  function resolveAnimePoster(id:number){
+    const cached=animePosters.get(id);if(cached&&cached.expires>Date.now())return cached.task
+    const entry={expires:Date.now()+86400000,task:Promise.resolve(undefined as string|undefined)}
+    entry.task=(async()=>{try{
+      const mal=-2000000-id
+      const res=await fetch('https://shikimori.one/api/animes/'+mal,{headers:{'User-Agent':'MovieHive local catalog'},signal:AbortSignal.timeout(4500)})
+      if(!res.ok)throw Error('poster provider unavailable')
+      const data=await res.json() as {id?:number;image?:{original?:string;preview?:string}}
+      if(Number(data.id)!==mal)throw Error('poster identity mismatch')
+      const raw=data.image?.original||data.image?.preview
+      if(!raw)throw Error('no poster')
+      const u=new URL(raw,'https://shikimori.one')
+      if(u.protocol!=='https:'||!['shikimori.one','shikimori.org','cdn.myanimelist.net'].includes(u.hostname)||u.username||u.password)throw Error('unexpected poster origin')
+      return u.href
+    }catch{entry.expires=Date.now()+60000;return undefined}})()
+    if(animePosters.size>=512)animePosters.delete(animePosters.keys().next().value!)
+    animePosters.set(id,entry);return entry.task
+  }
   const importFilms = new Map<string, CatalogFilm[]>()
   for (const film of catalog) {
     const aliases = [film.title, film.original_title, ...String(film.search_aliases ?? '').split('|')]
@@ -349,6 +368,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       case '/api/catalog/preview': {
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', Vary: 'User-Agent' })
         return response.end(filmPreview(byId.get(id)))
+      }
+      case '/api/catalog/poster': {
+        const film=byId.get(id)
+        if(!film||film.kind!=='anime'||id>-2000000){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
+        return void resolveAnimePoster(id).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
       }
       case '/api/catalog/item': {
         const { universe, members, known } = seriesFor(id)

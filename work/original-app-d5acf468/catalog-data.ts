@@ -264,6 +264,7 @@ export function loadCatalogData(workRoot: URL) {
     // Do not delete the alias: existing library entries and direct links still resolve.
     alias.catalog_duplicate_of=canonicalId
   }
+  for(const film of localCatalog)if(film.kind==='anime'&&film.id<=-2000000&&!film.poster_url&&!film.poster_path)film.poster_url='/api/catalog/poster?id='+film.id
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt2632424: 'Древние|Первородные|The Originals',

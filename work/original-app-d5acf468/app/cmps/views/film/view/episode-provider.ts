@@ -86,8 +86,8 @@ async function providerJson<T>(url: string, signal: AbortSignal): Promise<T | un
 export async function fetchProviderEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, explicitTvmazeId?: number): Promise<CatalogEpisode[]> {
   const trustedTvmazeId = Number.isSafeInteger(explicitTvmazeId) && explicitTvmazeId! > 0 ? explicitTvmazeId : undefined
   if (id <= -2000000 && !trustedTvmazeId) {
-    const anime = await providerJson<{ episodes?: number }>(`https://shikimori.one/api/animes/${-2000000 - id}`, signal)
-    const total = Math.min(10000, Math.max(0, Math.floor(Number(anime?.episodes) || 0)))
+    const anime = await providerJson<{ episodes?: number; episodes_aired?:number; status?:string }>(`https://shikimori.one/api/animes/${-2000000 - id}`, signal)
+    const total = Math.min(10000, Math.max(0, Math.floor(Number(anime?.status==='ongoing'||anime?.status==='anons'?anime.episodes_aired:anime?.episodes) || 0)))
     return Array.from({ length: total }, (_, index) => ({ season: 1, episode: index + 1 }))
   }
   let tvmazeId = trustedTvmazeId ?? (id <= -1000000 && id > -2000000 ? -1000000 - id : curatedShowIds.get(id))

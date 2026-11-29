@@ -597,7 +597,7 @@ export const animeSeriesRegistry: CatalogFilm[] = [
     "tmdb_seasons": "[[1,12]]"
   },
   {
-    "id": -2057768,
+    "id": -2057907,
     "kind": "anime",
     "tmdb_type": "tv",
     "title": "Восхождение героя щита: 4",
@@ -1493,7 +1493,7 @@ export const animeStoryGroups: {key:string;title:string;english:string;members:{
         "role": "3"
       },
       {
-        "id": -2057768,
+        "id": -2057907,
         "role": "4"
       }
     ]
