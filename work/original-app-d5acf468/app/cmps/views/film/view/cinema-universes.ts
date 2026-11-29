@@ -53,7 +53,8 @@ const explicitUniverses: readonly Universe[] = [
   { key:'sonic-paramount', title:'Киновселенная Соника', ids:[454626,675353,939243], imdbIds:['tt18291136'] },
   { key:'witcher-netflix', title:'Вселенная Ведьмака · Netflix', ids:[666243,1206029], imdbIds:['tt5180504','tt12785720'] },
   { key:'karate-kid', title:'Вселенная Парня-каратиста', ids:[1885,8856,10495,11231,38575,1011477], imdbIds:['tt7221388'] },
-  { key:'avatar-airbender', title:'Аватар: Легенды Аанга и Корры', ids:[], imdbIds:['tt0417299','tt1695360'] },
+  { key:'avatar-airbender', title:'Вселенная Аватара · маги стихий', ids:[980431,10196], seriesIds:[1000000246,1000033880,-1083073,-1038753], imdbIds:['tt0417299','tt1695360','tt35854736','tt9018736','tt18259538','tt0938283'] },
+  { key:'ben-10', title:'Вселенная Бен 10', ids:[15403,16000,25642,96826,724475], seriesIds:[-1000951,-1001301,-1001263,-1001264,-1022084], imdbIds:['tt0760437','tt1192169','tt1622696','tt2293002','tt6148376','tt1146431','tt1037011','tt1327701','tt2290147','tt13186528'] },
   { key:'x-files', title:'Вселенная Секретных материалов', ids:[846,8836], imdbIds:['tt0106179','tt0243069','tt0115270'] },
   { key:'prison-break', title:'Вселенная Побега', ids:[], imdbIds:['tt0455275','tt1131743'] },
   { key:'power', title:'Вселенная Власть в ночном городе', ids:[], imdbIds:['tt3281796','tt10732104','tt11761194','tt11761176'] },
@@ -90,3 +91,11 @@ export const cinemaUniverseFor = (id: number, imdbId?: unknown, mediaType?: unkn
   return exact ?? cinemaUniverses.find(group => (mediaType !== 'tv' && group.ids.includes(id)) || group.seriesIds?.includes(id))
 }
 
+
+const worldRelations: Record<string,string> = {
+  tt0417299:'Оригинальный мультсериал',tt18259538:'Продолжение истории Аанга',tt1695360:'Продолжение · Корра',tt35854736:'Продолжение · новый Аватар',
+  tt0938283:'Игровая экранизация · отдельная версия',tt9018736:'Игровой сериал Netflix · отдельная версия',
+  tt0760437:'Оригинальный мультсериал',tt1192169:'Продолжение',tt1622696:'Продолжение',tt2293002:'Продолжение',
+  tt6148376:'Перезапуск 2016',tt1146431:'Анимационный фильм',tt1037011:'Игровой фильм',tt1327701:'Игровой фильм',tt2290147:'Анимационный фильм',tt13186528:'Фильм перезапуска',
+}
+export function cinemaWorldRelation(imdb:unknown){return typeof imdb==='string'?worldRelations[imdb]:undefined}
