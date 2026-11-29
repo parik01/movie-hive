@@ -53,7 +53,7 @@ function LinkActions({ token, onRevoke, status, busy }: {
   </>
 }
 
-export function ShowcaseSettings({ userId }: { userId: string }) {
+export function ShowcaseSettings({ userId, inline = false }: { userId: string; inline?: boolean }) {
   const [token, setToken] = useState<string | null>()
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -103,6 +103,17 @@ export function ShowcaseSettings({ userId }: { userId: string }) {
     finally { setBusy(false) }
   }
 
+  const fields = <>
+        <p>По активной ссылке видны имя, закреплённый билет и до пяти любимых тайтлов. Билет и тайтлы обновляются после синхронизации.</p>
+        <label><input type='checkbox' checked={showAvatar} onChange={event => setShowAvatar(event.target.checked)} /> Показать фото профиля</label>
+        <label><input type='checkbox' checked={showStats} onChange={event => setShowStats(event.target.checked)} /> Показать число просмотров и билетов</label>
+        <div className='shared-library-actions'>
+          <button type='button' disabled={busy || token === undefined} onClick={() => void change()}>{token ? 'Сохранить настройки' : 'Создать ссылку'}</button>
+          {token && <LinkActions token={token} busy={busy} status={setStatus} onRevoke={() => void change(true)} />}
+        </div>
+        {status && <p role='status'>{status}</p>}
+  </>
+  if(inline) return <section className='profile-settings-form'>{fields}</section>
   return <Dialog.Root>
     <Dialog.Trigger type='button' className='friends-button'>Поделиться витриной</Dialog.Trigger>
     <Dialog.Portal>
@@ -112,14 +123,7 @@ export function ShowcaseSettings({ userId }: { userId: string }) {
         <Dialog.Close type='button' className='workspace-settings-close' aria-label='Закрыть витрину'>
           <X size={20} aria-hidden='true' />
         </Dialog.Close>
-        <Dialog.Description>По активной ссылке видны имя, закреплённый билет и до пяти любимых тайтлов. Билет и тайтлы обновляются после синхронизации.</Dialog.Description>
-        <label><input type='checkbox' checked={showAvatar} onChange={event => setShowAvatar(event.target.checked)} /> Показать фото профиля</label>
-        <label><input type='checkbox' checked={showStats} onChange={event => setShowStats(event.target.checked)} /> Показать число просмотров и билетов</label>
-        <div className='shared-library-actions'>
-          <button type='button' disabled={busy || token === undefined} onClick={() => void change()}>{token ? 'Сохранить настройки' : 'Создать ссылку'}</button>
-          {token && <LinkActions token={token} busy={busy} status={setStatus} onRevoke={() => void change(true)} />}
-        </div>
-        {status && <p role='status'>{status}</p>}
+        {fields}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
