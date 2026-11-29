@@ -15,10 +15,19 @@ export const catalogAdditions: CatalogFilm[] = [{
 // Source: https://www.tvmaze.com/shows/{tvmaze_id}; Russian synopses are original summaries.
 export const historicalSeriesAdditions: CatalogFilm[] = [
   {
+    id:1000000246, tmdb_id:246, tmdb_type:'tv', kind:'cartoon',
+    title:'Аватар: Легенда об Аанге', original_title:'Avatar: The Last Airbender',
+    imdb_id:'tt0417299', tvmaze_id:555, release_year:2005, release_date:'2005-02-21',
+    genres:'Animation, Action, Adventure, Fantasy', runtime:23,
+    cast:'Зак Тайлер|Мэй Уитман|Джек Де Сена|Данте Баско',
+    overview:'Аанг и его друзья отправляются в путешествие, чтобы освоить четыре стихии и остановить войну.',
+    tmdb_seasons:'[[1,20],[2,20],[3,21]]',
+    search_aliases:'Аватар Легенда об Аанге|Легенда об Аанге|Аанг|Avatar The Last Airbender|ATLA',
+  },
+  {
     id: 1000033880, tmdb_id: 33880, tmdb_type: 'tv', kind: 'cartoon',
     title: 'Аватар: Легенда о Корре', original_title: 'The Legend of Korra',
     imdb_id: 'tt1695360', tvmaze_id: 178, release_year: 2012, release_date: '2012-04-14',
-    poster_url: 'https://static.tvmaze.com/uploads/images/medium_portrait/260/650489.jpg',
     genres: 'Animation, Action, Adventure, Fantasy', runtime: 23,
     cast: 'Джанет Вэрни|Дэвид Фаустино|П. Дж. Бирн|Дж. К. Симмонс',
     overview: 'Спустя десятилетия после приключений Аанга новый Аватар Корра отправляется в Республиканский город, где ей предстоит защитить равновесие между людьми и духами.',
