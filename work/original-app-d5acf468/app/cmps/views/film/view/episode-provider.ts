@@ -1,3 +1,4 @@
+import { animeSeriesRegistry } from './anime-series-registry'
 import { jojoSeries,jojoCombinedId,jojoCombinedSeasons } from './jojo-series'
 import type { EpisodeProgress } from '../../../../store/library'
 export interface CatalogEpisode extends EpisodeProgress {
@@ -60,6 +61,8 @@ export function mergeEpisodeLists(...lists: unknown[]): CatalogEpisode[] {
 }
 
 export function knownSeasonCounts(id: number, imdbId?: string): string | undefined {
+  const curatedAnime=animeSeriesRegistry.find(item=>item.id===id&&item.tmdb_type==='tv')
+  if(curatedAnime?.tmdb_seasons)return String(curatedAnime.tmdb_seasons)
   if(id===jojoCombinedId)return jojoCombinedSeasons
   const jojo=jojoSeries.find(item=>item.id===id)
   if(jojo)return String(jojo.tmdb_seasons)

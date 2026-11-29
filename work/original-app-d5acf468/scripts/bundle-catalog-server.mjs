@@ -67,6 +67,19 @@ try {
   assert.ok(gamePool.length>=8&&gamePool.length<=1200,'local game candidate pool')
   assert.ok(gamePool.every(f=>f.tmdb_type==='movie'||f.kind==='movie'),'wrong game pool media type')
   console.log('Local game pool:',gamePool.length)
+  const animeExpected=[[-2022319,"tv",12],[-2027899,"tv",12],[-2036511,"tv",12],[-2037799,"tv",12],[-2030458,"tv",1],[-2030459,"tv",1],[-2037521,"tv",24],[-2049387,"tv",24],[-2031964,"tv",13],[-2033486,"tv",25],[-2036456,"tv",25],[-2038408,"tv",25],[-2041587,"tv",25],[-2049918,"tv",25],[-2054789,"tv",21],[-2060098,"tv",11],[-2029803,"tv",13],[-2035073,"tv",13],[-2037675,"tv",13],[-2048895,"tv",13],[-2020583,"tv",25],[-2028891,"tv",25],[-2032935,"tv",10],[-2038883,"tv",13],[-2040776,"tv",12],[-2031478,"tv",12],[-2032867,"tv",12],[-2038003,"tv",12],[-2050330,"tv",13],[-2054898,"tv",11],[-2038691,"tv",24],[-2040852,"tv",11],[-2050612,"tv",1],[-2048549,"tv",11],[-2055644,"tv",11],[-2057592,"tv",12],[-2061322,"tv",12],[-2062568,"tv",13],[-2013601,"tv",22],[-2023281,"tv",11],[-2021339,"movie",0],[-2037440,"movie",0],[-2037441,"movie",0],[-2037442,"movie",0],[-2039491,"tv",8],[-2040858,"tv",3],[-2053131,"movie",0],[-2035790,"tv",25],[-2040356,"tv",13],[-2040357,"tv",12],[-2057768,"tv",12],[-2023755,"tv",24],[-2031722,"tv",4],[-2034577,"tv",24],[-2039701,"tv",24],[-2041491,"tv",24],[-2043697,"movie",0],[-2051474,"tv",24],[-2006702,"tv",175],[-2012049,"movie",0],[-2022043,"tv",102],[-2030778,"movie",0],[-2035972,"tv",51],[-2000356,"tv",24],[-2010087,"tv",13],[-2011741,"tv",12],[-2022297,"tv",12],[-2028701,"tv",13],[-2025537,"movie",0],[-2033049,"movie",0],[-2033050,"movie",0],[-2034662,"tv",25],[-2038084,"tv",21],[-2030276,"tv",12],[-2034134,"tv",12],[-2052807,"tv",12],[-2031240,"tv",25],[-2039587,"tv",13],[-2042203,"tv",12],[-2054857,"tv",16],[-2061316,"tv",19],[-2037430,"tv",24],[-2039551,"tv",12],[-2041487,"tv",12],[-2049877,"movie",0],[-2053580,"tv",24],[-2016498,"tv",25],[-2025777,"tv",12],[-2035760,"tv",12],[-2038524,"tv",10],[-2040028,"tv",16],[-2048583,"tv",12],[-2051535,"tv",2],[-2011757,"tv",25],[-2021881,"tv",24],[-2031765,"movie",0],[-2036474,"tv",24],[-2039597,"tv",12],[-2040540,"tv",11],[-2034566,"tv",293],[-2051958,"tv",12]]
+  for(const [id,type,count] of animeExpected){
+    const item=data.localCatalog.find(f=>f.id===id)
+    assert.ok(item,'missing anime release '+id)
+    assert.equal(item.tmdb_type,type,'wrong anime media type '+id)
+    if(count){const eps=await(await fetch(base+'/api/catalog/episodes?id='+id)).json();assert.equal(eps.length,count,'anime episode count '+id);assert.ok(eps.every((e,i)=>e.season===1&&e.episode===i+1),'anime episode numbering '+id)}
+  }
+  for(const [alias,canonical] of [[-2048561,810693],[-2040456,635302],[-2000030,-1001925]]){
+    assert.equal(data.localCatalog.find(f=>f.id===alias)?.catalog_duplicate_of,canonical,'duplicate suppression')
+    const detail=await(await fetch(base+'/api/catalog/item?id='+alias+'&basic=1')).json()
+    assert.ok(detail.film,'legacy duplicate direct lookup lost')
+  }
+  console.log('Anime release audit:',animeExpected.length,'verified catalog IDs and episode lists')
   const jojo=await(await fetch(base+'/api/catalog?kind=anime&q='+encodeURIComponent('ДжоДжо'))).json()
   const jojoExpected=[[-2014719,26],[-2020899,24],[-2026055,24],[-2031933,39],[-2037991,39],[-2048661,12],[-2051367,12],[-2053273,14],[-2061469,11],[-2033191,4]]
   for(const [id,count] of jojoExpected){

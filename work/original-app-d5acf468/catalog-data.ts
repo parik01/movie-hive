@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
 import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } from './app/cmps/views/film/view/curated-franchises'
+import { animeSeriesRegistry, animeStoryGroups, duplicateAnimeIds } from './app/cmps/views/film/view/anime-series-registry'
 import { jojoSeries, jojoCombinedId, jojoCombinedSeasons } from './app/cmps/views/film/view/jojo-series'
 import { narutoMovies } from './app/cmps/views/film/view/naruto-movies'
 import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
@@ -242,6 +243,27 @@ export function loadCatalogData(workRoot: URL) {
   }
   const jojoCombined=rowsById.get(jojoCombinedId)
   if(jojoCombined){jojoCombined.title='Невероятные приключения ДжоДжо · все сезоны';jojoCombined.tmdb_seasons=jojoCombinedSeasons;jojoCombined.search_aliases='ДжоДжо|JoJo|JoJo’s Bizarre Adventure|ДжоДжо все сезоны'}
+  // Restore complete anime release chains without resetting existing IDs or metadata.
+  for(const item of animeSeriesRegistry){
+    const row=rowsById.get(item.id)
+    if(row){
+      if(Math.abs(Number(row.release_year)-Number(item.release_year))>1)throw Error('Anime identity mismatch: '+item.id+' '+row.title+' / '+item.title)
+      Object.assign(row,{tmdb_type:item.tmdb_type,kind:'anime',tmdb_seasons:item.tmdb_seasons,search_aliases:[row.search_aliases,item.title,item.original_title,item.search_aliases].filter(Boolean).join('|')})
+      if(!row.poster_url&&!row.poster_path&&item.poster_url)row.poster_url=item.poster_url
+    }else{const added={...item};localCatalog.push(added);rowsById.set(added.id,added)}
+  }
+  for(const group of animeStoryGroups)for(const member of group.members){
+    const row=rowsById.get(member.id)
+    if(row)row.search_aliases=[...new Set([String(row.search_aliases||''),group.title,group.english].filter(Boolean))].join('|')
+  }
+  for(const [aliasId,canonicalId] of duplicateAnimeIds){
+    const alias=rowsById.get(aliasId),canonical=rowsById.get(canonicalId)
+    if(!alias||!canonical)continue
+    canonical.search_aliases=[canonical.search_aliases,alias.title,alias.original_title,alias.search_aliases].filter(Boolean).join('|')
+    if(!canonical.poster_path&&!canonical.poster_url&&alias.poster_url)canonical.poster_url=alias.poster_url
+    // Do not delete the alias: existing library entries and direct links still resolve.
+    alias.catalog_duplicate_of=canonicalId
+  }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt2632424: 'Древние|Первородные|The Originals',

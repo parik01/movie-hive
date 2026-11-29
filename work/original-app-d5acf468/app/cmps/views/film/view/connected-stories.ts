@@ -1,4 +1,5 @@
 // Cross-media relationships are separate from the sequential collection/achievement index.
+import { animeStoryGroups } from './anime-series-registry'
 import { jojoMainIds,jojoCombinedId,jojoSpinoffId } from './jojo-series'
 import type { CatalogSummary } from './local-catalog'
 type Story = { id?: number; aliases?: readonly number[]; imdb?: string; role: string }
@@ -6,6 +7,7 @@ type Group = { key: string; title: string; members: Story[] }
 const movie = (id: number, role = 'Фильм'): Story => ({ id, role })
 const show = (imdb: string, role = 'Сериал'): Story => ({ imdb, role })
 export const connectedStories: Group[] = [
+  ...animeStoryGroups.map(group=>({key:group.key,title:group.title,members:group.members})),
   {key:'jojo',title:'Невероятные приключения ДжоДжо',members:[...jojoMainIds.map((id,i)=>({id,role:['Части 1–2','Часть 3 · начало','Часть 3 · Египет','Часть 4','Часть 5','Часть 6 · выпуск 1','Часть 6 · выпуск 2','Часть 6 · выпуск 3','Часть 7'][i]})),{id:jojoSpinoffId,role:'Спин-офф'},{id:jojoCombinedId,role:'Объединённая версия'}]},
   // Disney explicitly describes these three miniseries as one trilogy.
   {key:'wandavision-trilogy',title:'Трилогия Ванды и Вижна',members:[{id:1000085271,aliases:[-1041748],imdb:'tt9140560',role:'Первая часть'},{id:1000138501,aliases:[-1058948],imdb:'tt15571732',role:'Вторая часть · спин-офф'},{id:1000213375,aliases:[-1064950],imdb:'tt23112594',role:'Заключительная часть'}]},
