@@ -267,7 +267,6 @@ export function Workspace() {
   const [profileQuery, setProfileQuery] = useState('')
   const [profileKind, setProfileKind] = useState('all')
   const [profileSort, setProfileSort] = useState('auto')
-  const [transferOpen, setTransferOpen] = useState(false)
   const readyTickets = useMemo(() => profile ? readyAchievementTickets(library) : [],
     [profile, library.films, library.collections, library.togetherResults, library.earnedTickets])
   const { query, kind, genre, actor, director, pageNumber, sort, decade, minRating, hideWatched, includeAdult, beforeYear, maxRuntime } = catalogFilters
@@ -643,7 +642,7 @@ export function Workspace() {
               <div>
                 <h1 id='workspace-profile-title'>Мой профиль</h1>
                 <div className='profile-diary-identity'>
-                  <Suspense fallback={<SectionLoading />}><AccountProfile key={profileUserId} userId={profileUserId} transferOpen={transferOpen} onTransfer={()=>setTransferOpen(value=>!value)} actions={<Suspense fallback={null}><ShowcaseSettings key={profileUserId} userId={profileUserId} inline /></Suspense>} /></Suspense>
+                  <Suspense fallback={<SectionLoading />}><AccountProfile key={profileUserId} userId={profileUserId} transfer={<Suspense fallback={<SectionLoading/>}><LibraryTransfer key={profileUserId}/></Suspense>} actions={<Suspense fallback={null}><ShowcaseSettings key={profileUserId} userId={profileUserId} inline /></Suspense>} /></Suspense>
                   <div className='profile-club-stats' aria-label='Статистика библиотеки'><div><strong>{watchedFilms.length}</strong><span>Просмотрено</span></div><div><strong>{Object.values(library.films).filter(item => item.review?.trim()).length}</strong><span>Рецензии</span></div><div><strong>{library.collections.length}</strong><span>Кассеты</span></div></div>
                 </div>
               </div>
@@ -681,7 +680,6 @@ export function Workspace() {
                 </button>
               </li>)}</ul>
             </section>}
-            {transferOpen && <Suspense fallback={null}><LibraryTransfer key={profileUserId} /></Suspense>}
             {profileSection === 'library' && !showingCollections && <div className='profile-library-tools'>
               <label className='workspace-search'><Search size={16} aria-hidden='true' /><input type='search' aria-label='Поиск в библиотеке'
                 placeholder='Название или год' value={profileQuery} maxLength={120} onChange={event => setProfileQuery(event.target.value)} /></label>
