@@ -38,6 +38,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
   const [firstLikes, setFirstLikes] = useState<number[]>([])
   const [matches, setMatches] = useState<CatalogSummary[]>([])
   const [done, setDone] = useState(false)
+  const [selected, setSelected] = useState<CatalogSummary>()
 
   const swipeStart = useRef<number>(undefined)
   const swipeTarget = useRef<HTMLDivElement>(null)
@@ -52,6 +53,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
     setFirstLikes([])
     setMatches([])
     setDone(false)
+    setSelected(undefined)
 
     const seed = String(crypto.getRandomValues(new Uint32Array(1))[0])
     const maxRuntime = settings.duration === 'short' ? '100' : ''
@@ -102,9 +104,11 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
   const finishWithMatch = (matched: CatalogSummary[]) => {
     setMatches(matched)
     setDone(true)
-    if (matched.length) {
-      recordGame({ id: 'vote', date: Date.now(), firstTry: matched.length === 1 && index === 0 }, owner)
-    }
+  }
+
+  const chooseWinner = (film: CatalogSummary) => {
+    setSelected(film)
+    recordGame({ id: 'vote', date: Date.now(), firstTry: matches.length === 1 }, owner)
   }
 
   const vote = (choice: 'yes' | 'skip') => {
@@ -129,10 +133,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
 
     const likedByFirst = firstLikes.includes(currentFilm.id)
     const nextMatches = choice === 'yes' && likedByFirst ? [...matches, currentFilm] : matches
-    if (choice === 'yes' && likedByFirst) {
-      finishWithMatch(nextMatches)
-      return
-    }
+    setMatches(nextMatches)
     if (index + 1 >= deck.length) {
       finishWithMatch(nextMatches)
       return
@@ -147,7 +148,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
     vote(event.clientX > start ? 'yes' : 'skip')
   }
 
-  const winner = matches[0]
+  const winner = selected
   const filmObj = currentFilm ? new Film(currentFilm) : null
   const currentPoster = filmObj ? posterUrl(filmObj) : ''
 
@@ -186,16 +187,30 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
         <div className='choice-curtain'>
           <h2>Передайте устройство игроку 2</h2>
           <p>
-            Игрок 1 закончил выбор ({firstLikes.length} отмечено). Первый же фильм, который понравится обоим, станет победителем.
+            Игрок 1 закончил выбор. Теперь игрок 2 оценивает всю подборку, не зная ответов первого. В конце откроются общие варианты.
           </p>
           <button type='button' className='workspace-primary' onClick={() => setCurtain(false)}>
             Я игрок 2 — начать
           </button>
         </div>
       ) : done ? (
-        winner ? (
+        !winner && matches.length ? (
+          <div className='choice-final-stage'>
+            <span className='choice-stage-label'>ФИНАЛ · {matches.length} совпадений</span>
+            <h2>Ваш общий шорт-лист</h2>
+            <p>Вы оба выбрали эти тайтлы. Обсудите варианты и решите, что посмотреть.</p>
+            <div className='choice-candidates' data-count={matches.length}>
+              {matches.map(film=><button type='button' className='choice-film' key={film.id} onClick={()=>chooseWinner(film)}>
+                <span className='choice-poster'>{posterUrl(new Film(film))?<img src={posterUrl(new Film(film))} alt=''/>:<FilmIcon aria-hidden='true'/>}</span>
+                <strong>{film.title}</strong><span>Выбрать</span>
+              </button>)}
+            </div>
+            {matches.length>1&&<button type='button' className='workspace-muted-action' onClick={()=>chooseWinner(matches[Math.floor(Math.random()*matches.length)])}>Довериться случайности</button>}
+            <button type='button' className='workspace-muted-action' onClick={()=>setRound(value=>value+1)}>Новая подборка</button>
+          </div>
+        ) : winner ? (
           <>
-            <p role='status'>Совпали! Фильм на вечер выбран.</p>
+            <p role='status'>Ваш финальный выбор</p>
             <button type='button' className='choice-film choice-winner' onClick={() => openFilm(new Film(winner))}>
               <span className='choice-poster'>
                 {posterUrl(new Film(winner)) ? <img src={posterUrl(new Film(winner))} alt='' /> : <FilmIcon aria-hidden='true' />}
@@ -230,7 +245,9 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
             <span>Ход игрока {seat} · карточка {index + 1} из {deck.length}</span>
             <span>Свайп или клавиши ← / →</span>
           </div>
+          <progress className='choice-stage-progress' max={deck.length} value={index+1} aria-label='Прогресс просмотра карточек'/>
           <div
+            key={`${seat}:${index}`}
             className='choice-swiper'
             tabIndex={0}
             ref={swipeTarget}
