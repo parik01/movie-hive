@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 // Read-only catalog metadata snapshot for all deployments. Playback, accounts and rooms remain on the existing VPS.
 const upstream = 'https://lampac.48-102-181-54.sslip.io/movie-hive-api'
 const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview','game-pool','poster'])
-let catalog: ReturnType<typeof CreateCatalogApi> | undefined
+let catalog: ReturnType<CreateCatalogApi> | undefined
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://localhost')
@@ -27,8 +27,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     try {
       if (!catalog) {
         // Load the bundled CommonJS engine inside the guarded block, not at module startup.
-        const { loadCatalogData, createCatalogApi } = createRequire(resolve(process.cwd(), 'api/catalog-preview.js'))('../work/catalog-runtime/catalog.cjs') as { loadCatalogData: typeof LoadCatalogData; createCatalogApi: typeof CreateCatalogApi }
-        let data: ReturnType<typeof LoadCatalogData>
+        const { loadCatalogData, createCatalogApi } = createRequire(resolve(process.cwd(), 'api/catalog-preview.js'))('../work/catalog-runtime/catalog.cjs') as { loadCatalogData: LoadCatalogData; createCatalogApi: CreateCatalogApi }
+        let data: ReturnType<LoadCatalogData>
         try { data = JSON.parse(readFileSync(resolve(process.cwd(),'work/catalog-runtime/snapshot.json'),'utf8')) } catch { data=loadCatalogData(pathToFileURL(resolve(process.cwd(),'work') + sep)) }
         catalog = createCatalogApi(data.localCatalog, data.collectionByFilm, data.hiveOnly)
       }
