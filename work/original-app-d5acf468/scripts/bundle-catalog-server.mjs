@@ -8,13 +8,13 @@ const app = new URL('../', import.meta.url)
 const target = new URL('../../catalog-runtime/catalog.cjs', import.meta.url)
 await build({
   absWorkingDir: fileURLToPath(app),
-  stdin: { contents: "export { loadCatalogData } from './catalog-data'; export { createCatalogApi } from './catalog-api'; export { curatedFranchises, curatedFranchiseIds } from './app/cmps/views/film/view/curated-franchises';", resolveDir: fileURLToPath(app), loader: 'ts' },
+  stdin: { contents: "export { loadCatalogData } from './catalog-data'; export { createCatalogApi } from './catalog-api'; export { curatedFranchises, curatedFranchiseIds } from './app/cmps/views/film/view/curated-franchises'; export { cinemaUniverses } from './app/cmps/views/film/view/cinema-universes';", resolveDir: fileURLToPath(app), loader: 'ts' },
   outfile: fileURLToPath(target), bundle: true, platform: 'node', format: 'cjs', target: 'node20',
   define: { 'import.meta.env': '{}' },
   logLevel: 'info'
 })
 // Exercise the actual deploy artifact, not Vite's development middleware.
-const { loadCatalogData, createCatalogApi, curatedFranchises, curatedFranchiseIds } = createRequire(import.meta.url)(fileURLToPath(target))
+const { loadCatalogData, createCatalogApi, curatedFranchises, curatedFranchiseIds, cinemaUniverses } = createRequire(import.meta.url)(fileURLToPath(target))
 const data = loadCatalogData(new URL('../../', import.meta.url))
 // Build the merged snapshot once, instead of reparsing and reconciling many files on cold starts.
 writeFileSync(new URL('../../catalog-runtime/snapshot.json',import.meta.url),JSON.stringify({localCatalog:data.localCatalog,collectionByFilm:data.collectionByFilm,hiveOnly:data.hiveOnly}))
@@ -56,6 +56,34 @@ try {
     assert.equal(result.related.filter(f=>group.ids.includes(f.id)).length,group.ids.length-1,group.title+' incomplete links')
     console.log('Franchise audit:',group.title,known.length+'/'+group.ids.length,'posters:',known.filter(f=>f.poster_path||f.poster_url).length)
   }
+  // Report every known universe, distinguishing alternative IDs from real missing identities.
+  const active=data.localCatalog.filter(f=>!f.catalog_duplicate_of)
+  const byId=new Map(active.map(f=>[f.id,f]))
+  const byImdb=new Map(active.filter(f=>f.imdb_id).map(f=>[f.imdb_id,f]))
+  const universeGaps=[]
+  for(const group of cinemaUniverses){
+    const expected=[...new Set(group.ids)]
+    const absentMovies=expected.filter(id=>!byId.has(id))
+    const absentImdb=(group.imdbIds??[]).filter(id=>!byImdb.has(id))
+    const present=[...new Map([...expected,...(group.seriesIds??[])].map(id=>byId.get(id)).concat((group.imdbIds??[]).map(id=>byImdb.get(id))).filter(Boolean).map(f=>[f.id,f])).values()]
+    const missingPosters=present.filter(f=>!f.poster_url&&!f.poster_path).map(f=>({id:f.id,title:f.title}))
+    const missingSeasons=present.filter(f=>f.tmdb_type==='tv'&&!f.tmdb_seasons).map(f=>({id:f.id,title:f.title}))
+    if(absentMovies.length||absentImdb.length||missingPosters.length||missingSeasons.length)universeGaps.push({key:group.key,title:group.title,absentMovies,absentImdb,missingPosters,missingSeasons})
+  }
+  writeFileSync(new URL('../../catalog-runtime/universe-audit.json',import.meta.url),JSON.stringify(universeGaps,null,2))
+  console.log('Universe coverage audit:',cinemaUniverses.length,'groups,',universeGaps.length,'with gaps')
+  // Mandatory identities and exact season counts for the Avatar original animated universe.
+  for(const [imdb,tmdb,counts,query] of [['tt0417299',246,[[1,20],[2,20],[3,21]],'Легенда об Аанге'],['tt1695360',33880,[[1,12],[2,14],[3,13],[4,13]],'Легенда о Корре']]){
+    const f=byImdb.get(imdb)
+    assert.ok(f,'Missing mandatory animated series '+imdb)
+    assert.equal(f.tmdb_id,tmdb)
+    assert.equal(f.tmdb_type,'tv')
+    assert.equal(f.kind,'cartoon')
+    assert.deepEqual(JSON.parse(f.tmdb_seasons),counts)
+    assert.ok(f.poster_path||f.poster_url,'Missing poster source '+imdb)
+    const search=await(await fetch(base+'/api/catalog?kind=cartoon&q='+encodeURIComponent(query))).json()
+    assert.ok(search.items.some(item=>item.id===f.id),'Mandatory series not searchable '+imdb)
+  }
   for(const id of [951491,695721,1687,871,1685,1688,1705,49018]){
     const item=data.localCatalog.find(f=>f.id===id)
     assert.ok(item,'missing protected film '+id)
@@ -93,6 +121,7 @@ try {
   const features=naruto.items.filter(item=>item.tmdb_type==='movie')
   assert.equal(features.length,11,'Naruto feature film coverage')
   assert.deepEqual(new Set(features.map(f=>Number(f.tmdb_id))),new Set([16907,16910,18861,20982,17581,36728,50723,75624,118406,317442,347201]))
+  assert.equal(features.filter(f=>f.poster_path||f.poster_url).length,11,'Naruto movies missing poster source')
   const basic=await (await fetch(base+'/api/catalog/item?id=-2000020&basic=1')).json()
   assert.equal(basic.film.title,'Наруто')
   console.log('Naruto feature films:',features.map(f=>f.title).join(' | '),'posters:',features.filter(f=>f.poster_path||f.poster_url).length)
