@@ -2,6 +2,11 @@ import type { CatalogFilm } from './local-catalog'
 // Eleven theatrical releases, in release order. Preserve the existing Shikimori ID for The Last.
 // TMDB and IMDb identities cross-checked against the film records; no fabricated ratings.
 export const narutoMovieIds = [16907,16910,18861,20982,17581,36728,50723,75624,118406,-2016870,347201] as const
+// MAL identity is independent of the Movie Hive / TMDB local ID.
+export const narutoMovieMalIds: Readonly<Record<number,number>> = {
+  16907:442,16910:936,18861:2144,20982:2472,17581:4437,36728:6325,
+  50723:8246,75624:10589,118406:13667,317442:16870,347201:28755,
+}
 export const narutoMovies: CatalogFilm[] = [
   {
     "id": 16907,
