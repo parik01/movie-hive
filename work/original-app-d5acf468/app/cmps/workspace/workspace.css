@@ -987,3 +987,55 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 :root .workspace-genre-menu.cinema-game-menu [data-state=checked]{color:var(--cinema-accent)}
 
 [data-film-preview]:not([data-preview-static]){width:max-content;max-width:calc(100vw - 24px)}[data-film-preview]:not([data-preview-static]) .hive-preview-card{max-width:min(560px,calc(100vw - 24px))}.workspace-film-tile:not(:hover):not(:focus-within) .workspace-tile-actions button[aria-pressed=false]{opacity:.45}.profile-collection-tools{margin:0}.profile-collection-tools>label,.profile-collection-tools>.profile-collection-search{flex:1 0 100%}.profile-collection-tools .profile-collection-actions>summary{padding:0;width:36px;min-width:36px;min-height:36px}.profile-shared-diary-shelf .workspace-vhs-shelf{padding-inline:0}.profile-collection-grid .workspace-film-tile[data-collection-item] h3{font-family:inherit;font-weight:600;font-size:13px;line-height:1.35}.profile-shared-tile .workspace-tile-meta{margin-top:3px}
+
+/* Profile collection shelves share identical geometry. No nested section edge offsets. */
+.profile-collection-shelves{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.profile-collection-shelves>.profile-collection-shelf,.profile-collection-shelves>.profile-shared-collections>.profile-collection-shelf{box-sizing:border-box;min-width:0;width:100%;padding:clamp(12px,2vw,20px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);align-self:start;display:grid;align-content:start;gap:10px}
+.profile-collection-shelves>.profile-shared-collections{display:contents}
+.profile-collection-shelves .profile-collection-shelf h3{margin:0;font:600 clamp(18px,2.2vw,23px)/1.25 var(--cinema-heading)}
+.profile-collection-shelves .profile-collection-shelf>.workspace-vhs-shelf{box-sizing:border-box;min-width:0;max-width:100%;padding:10px 10px 16px;gap:10px;overflow-x:auto;overflow-y:hidden;margin:0;align-items:end;min-height:214px;scrollbar-color:var(--cinema-line) transparent}
+.profile-collection-shelves .profile-collection-shelf .workspace-vhs{width:clamp(44px,5vw,64px);height:190px;max-height:none}
+.profile-collection-shelves .profile-collection-shelf li .workspace-vhs:not(.workspace-vhs-new){height:190px;transform:none;margin:0}
+.profile-collection-shelves .profile-collection-shelf .workspace-vhs[aria-pressed=true]{outline-offset:2px}
+.profile-collection-shelves .profile-collection-shelf>.workspace-vhs-shelf::after{inset:auto 0 5px;pointer-events:none}
+.profile-diary-collections{min-width:0;display:grid;gap:10px}
+.profile-diary-collections .profile-diary-section-link{margin-bottom:0}
+.profile-diary-collections .profile-collection-shelf{min-width:0;width:100%;display:grid;gap:6px;padding:0;margin:0;background:transparent;border:0}
+.profile-diary-collections .profile-collection-shelf h3{font:600 12px/1.4 inherit;font-family:inherit;color:var(--cinema-muted);margin:0}
+.profile-diary-collections .profile-shared-diary-shelf{padding:10px 0 0;margin:0;border:0;border-top:1px solid var(--cinema-line)}
+.profile-diary-collections .profile-collection-shelf .workspace-vhs-shelf{box-sizing:border-box;display:flex;flex-wrap:nowrap;align-items:end;gap:8px;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;padding:8px 8px 15px;margin:0;min-height:164px;scrollbar-color:var(--cinema-line) transparent}
+.profile-diary-collections .profile-collection-shelf .workspace-vhs-shelf:empty{display:none}
+.profile-diary-collections .profile-collection-shelf .workspace-vhs-shelf::after{inset:auto 0 5px;pointer-events:none}
+.profile-diary-collections .profile-collection-shelf li .workspace-vhs{width:36px;height:148px;max-height:none;transform:none;margin:0}
+.profile-diary-shelf{min-width:0}
+@media(max-width:760px){.profile-collection-shelves{grid-template-columns:minmax(0,1fr)}.profile-collection-shelves .profile-collection-shelf>.workspace-vhs-shelf{min-height:174px}.profile-collection-shelves .profile-collection-shelf li .workspace-vhs{height:150px}}
+/* Searches, filters and pagination now use the same controls in every section. */
+:root .workspace-page :is(.workspace-search,.workspace-genre-trigger,.workspace-pagination button:not([aria-current=page])),:root .workspace-settings-panel .workspace-genre-trigger{background:var(--cinema-control-bg);color:var(--cinema-control-text);border-color:var(--cinema-control-border);box-shadow:none}
+:root .workspace-page .workspace-search{min-height:40px;color:var(--cinema-muted)}
+:root .workspace-page .workspace-search input{background:transparent;border:0;box-shadow:none;color:var(--cinema-control-text)}
+:root .workspace-page .workspace-search input::placeholder{color:var(--cinema-muted)}
+:root .workspace-page .workspace-search:focus-within,:root .workspace-page .workspace-genre-trigger:is(:hover,[data-state=open]){border-color:var(--cinema-accent)}
+:root .workspace-page :is(.workspace-search-suggestions,.workspace-genre-options,.workspace-catalog-filter-panel){background:var(--cinema-surface);color:var(--cinema-control-text);border-color:var(--cinema-control-border)}
+:root .workspace-page :is(.workspace-search-suggestions,.workspace-genre-options) button:hover,:root .workspace-page .workspace-genre-options button[aria-pressed=true]{background:var(--cinema-control-hover);color:var(--cinema-control-text)}
+:root .workspace-page .workspace-pagination button[aria-current=page]{background:var(--cinema-accent);color:var(--cinema-accent-ink);border-color:var(--cinema-accent)}
+:root .workspace-page .profile-library-tools .workspace-search,:root .workspace-page .profile-library-tools .workspace-genre-trigger{height:40px;min-height:40px}
+:root .workspace-genre-menu.cinema-select-menu{z-index:120;background:var(--cinema-surface);color:var(--cinema-control-text);border-color:var(--cinema-control-border)}
+:root .workspace-genre-menu.cinema-select-menu .cinema-select-item[data-highlighted]{background:var(--cinema-control-hover);color:var(--cinema-control-text)}
+/* Account settings portal: never clipped by the profile grid or scroll container. */
+.account-profile .account-profile-settings-trigger{display:grid;place-items:center;flex-shrink:0;width:38px;height:38px;padding:0;border-radius:50%;background:var(--cinema-control-bg);border:1px solid var(--cinema-control-border);color:var(--cinema-muted)}
+.account-profile .account-profile-settings-trigger:is(:hover,[data-state=open],:focus-visible){color:var(--cinema-accent);border-color:var(--cinema-accent)}
+.profile-settings-overlay{z-index:90}
+.account-profile-modal{position:fixed;z-index:91;top:50%;left:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 28px);display:flex;flex-direction:column;gap:0;overflow:hidden;box-sizing:border-box;background:var(--cinema-surface);color:var(--cinema-ink);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);box-shadow:0 24px 80px #0005}
+.account-profile-modal-heading{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--cinema-line)}
+.account-profile-modal-heading h2{font:600 20px/1.25 var(--cinema-heading);margin:0}
+.account-profile-modal .account-profile-modal-close{display:grid;place-items:center;width:34px;height:34px;flex:none;padding:0;border-radius:8px;background:transparent;border-color:transparent;color:var(--cinema-muted)}
+.account-profile-modal .account-profile-modal-close:hover{background:var(--cinema-raised);color:var(--cinema-ink)}
+.account-profile-modal-body{min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;gap:14px;padding:16px 18px}
+.account-profile-modal-body .account-profile-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.account-profile-modal :is(.friends-button,summary){min-height:38px;padding:9px 12px;text-align:left;border:1px solid var(--cinema-line);border-radius:8px;background:var(--cinema-raised);color:var(--cinema-ink);cursor:pointer}
+.account-profile-modal summary{display:list-item;list-style-position:inside}
+.account-profile-modal :is(.friends-button,summary):hover{border-color:var(--cinema-accent)}
+.account-profile-modal :is(input:not([type=checkbox]),textarea){width:100%;min-width:0;background:var(--cinema-control-bg);color:var(--cinema-control-text);border-color:var(--cinema-control-border)}
+.account-profile-modal :is(p,small){font-size:13px;line-height:1.5}
+.account-profile-modal :is(button,summary,input):focus-visible{outline:2px solid var(--cinema-accent);outline-offset:2px}
+.account-profile-modal details[open]>summary{margin-bottom:8px}

@@ -103,7 +103,7 @@ export function SharedCollections({ userId, showDetail, onOpen, shelfOnly=false,
   if (!accountClient) return null
   const db = accountClient
   return <section className={'shared-library profile-shared-collections'+(shelfOnly?' profile-shared-diary-shelf':'')} aria-label='Общие коллекции'>
-    <div className='profile-collection-shelf'>
+    <div className='profile-collection-shelf profile-shared-shelf'>
     <h3>{shelfOnly?'Общие':'Общие коллекции'}</h3>
     {error && <p role='alert'>{error}</p>}
     {notice && <p role='status'>{notice}</p>}
@@ -136,6 +136,7 @@ export function SharedCollections({ userId, showDetail, onOpen, shelfOnly=false,
       {!shelfOnly&&<li><button className='workspace-vhs workspace-vhs-new' type='button' aria-expanded={creating}
         onClick={() => setCreating(value => !value)}><Plus aria-hidden='true' />Новая коллекция</button></li>}
     </ul>
+    {shelfOnly&&rows?.length===0&&<p>Пока нет общих коллекций.</p>}
     </div>
     {showDetail && active && <div className='shared-library-detail profile-collection-cover'>
       <div className='shared-library-actions profile-collection-cover-heading'>

@@ -175,3 +175,14 @@ test('library action displays a non-blocking confirmation', async ({page}) => {
   await expect(page.locator('.workspace-toast')).toContainText('Добавлено')
   await expect(page.getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveAttribute('aria-pressed','true')
 })
+
+
+test('catalog search and dropdown use the same cinema control colors',async({page})=>{
+  const search=page.locator('.workspace-search').first(),sort=page.getByRole('combobox',{name:'Сортировка',exact:true})
+  const bg=await search.evaluate(el=>getComputedStyle(el).backgroundColor)
+  await expect(sort).toHaveCSS('background-color',bg)
+  await sort.click()
+  await expect(page.getByRole('option',{name:'Актуальное',exact:true})).toBeVisible()
+  await expect(page.locator('.cinema-select-menu')).toHaveCSS('background-color',await page.evaluate(()=>{const el=document.createElement('span');el.style.backgroundColor='var(--cinema-surface)';document.body.append(el);const color=getComputedStyle(el).backgroundColor;el.remove();return color}))
+  await page.keyboard.press('Escape')
+})

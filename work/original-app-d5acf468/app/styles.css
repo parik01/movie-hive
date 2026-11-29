@@ -185,3 +185,29 @@
     @apply !top-auto !right-auto left-4 bottom-4 z-50 !w-sm;
   }
 }
+
+/* One control palette, including menus rendered in a portal outside the workspace. */
+:root {
+  --cinema-control-bg: var(--cinema-raised);
+  --cinema-control-border: var(--cinema-line);
+  --cinema-control-text: var(--cinema-ink);
+  --cinema-control-hover: color-mix(in srgb,var(--cinema-raised) 78%,var(--cinema-accent) 22%);
+}
+:root .cinema-select-trigger {
+  background:var(--cinema-control-bg);color:var(--cinema-control-text);border-color:var(--cinema-control-border);
+  box-shadow:none;
+}
+:root .cinema-select-trigger:is(:hover,[data-state=open]) {border-color:var(--cinema-accent)}
+:root .cinema-select-trigger:focus-visible {outline:2px solid var(--cinema-accent);outline-offset:2px;box-shadow:none}
+:root .cinema-select-menu {
+  background:var(--cinema-surface);color:var(--cinema-control-text);border-color:var(--cinema-control-border);
+  z-index:120;
+}
+:root .cinema-select-menu .cinema-select-item {color:var(--cinema-control-text);background:transparent}
+:root .cinema-select-menu .cinema-select-item:is([data-highlighted],:focus) {background:var(--cinema-control-hover);color:var(--cinema-control-text)}
+:root .cinema-select-menu .cinema-select-item[data-state=checked] {color:var(--cinema-accent)}
+:root .cinema-select-menu .cinema-select-item[data-disabled] {opacity:.45}
+:root :is(.workspace-page,.workspace-settings-panel,.account-profile-modal,.profile-showcase-dialog,.hive-search-dialog,.film-card-dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),textarea,select) {color:var(--cinema-control-text);accent-color:var(--cinema-accent)}
+:root :is(.workspace-page,.workspace-settings-panel,.account-profile-modal,.profile-showcase-dialog,.hive-search-dialog) :is(select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden])) {background-color:var(--cinema-control-bg);border-color:var(--cinema-control-border)}
+:root :is(.workspace-page,.workspace-settings-panel,.account-profile-modal,.profile-showcase-dialog,.hive-search-dialog) :is(input,textarea)::placeholder {color:var(--cinema-muted)}
+:root :is(.workspace-page,.workspace-settings-panel,.account-profile-modal,.profile-showcase-dialog) :is(input[type=checkbox],input[type=radio]){accent-color:var(--cinema-accent)}

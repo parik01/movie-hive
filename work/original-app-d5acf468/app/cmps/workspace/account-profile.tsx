@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Settings } from 'lucide-react'
+import { Settings, X } from 'lucide-react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { accountClient } from '@/store/account'
 import { hasGuestLibrary, importGuestLibrary, useLibrarySync } from '@/store/library-sync'
 import { useWorkspace } from '@/store/workspace'
@@ -82,13 +83,14 @@ export function AccountSignIn() {
   </section>
 }
 
-export function AccountProfile({ userId, actions }: { userId: string; actions?: ReactNode }) {
+export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { userId: string; actions?: ReactNode; onTransfer?:()=>void; transferOpen?:boolean }) {
   const syncStatus = useLibrarySync(state => state.status)
   const [canImport] = useState(hasGuestLibrary)
   const [imported, setImported] = useState(false)
   const [profile, setProfile] = useState<Profile | null>()
   const [avatar, setAvatar] = useState('')
   const [editing, setEditing] = useState(false)
+  const [settingsOpen,setSettingsOpen]=useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -182,19 +184,20 @@ export function AccountProfile({ userId, actions }: { userId: string; actions?: 
         {avatar ? <img src={avatar} alt='' onError={() => setAvatar('')} /> : profile?.display_name[0]?.toUpperCase() ?? 'Я'}
       </div>
       {profile && <strong>{profile.display_name}</strong>}
-      <details className='account-profile-settings' onKeyDown={event => {
-        if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return
-        event.currentTarget.open = false
-        event.currentTarget.querySelector('summary')?.focus()
-      }}>
-        <summary aria-label='Настройки профиля' title='Настройки профиля'><Settings size={18} aria-hidden='true' /></summary>
-        <div className='account-profile-settings-panel'>
+      <Dialog.Root open={settingsOpen} onOpenChange={open=>{setSettingsOpen(open);if(!open)setEditing(false)}}>
+        <Dialog.Trigger type='button' className='account-profile-settings-trigger' aria-label='Настройки профиля' title='Настройки профиля'><Settings size={18} aria-hidden='true' /></Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className='workspace-settings-overlay profile-settings-overlay'/>
+          <Dialog.Content className='account-profile account-profile-modal' aria-describedby={undefined}>
+            <header className='account-profile-modal-heading'><Dialog.Title>Настройки профиля</Dialog.Title><Dialog.Close type='button' className='account-profile-modal-close' aria-label='Закрыть настройки профиля'><X size={20} aria-hidden='true'/></Dialog.Close></header>
+            <div className='account-profile-modal-body'>
           <div className='account-profile-actions'>
             {profile !== undefined && <button type='button' className='friends-button' disabled={busy}
               aria-expanded={editing} onClick={() => { setError(''); setEditing(value => !value) }}>
               {profile ? 'Редактировать профиль' : 'Настроить профиль'}
             </button>}
             {actions}
+            {onTransfer&&<button type='button' className='friends-button' aria-expanded={!!transferOpen} onClick={()=>{setSettingsOpen(false);setEditing(false);onTransfer()}}>Перенос библиотеки</button>}
             <button type='button' className='friends-button' disabled={busy} onClick={() => void signOut()}>Выйти</button>
             {error && profile === undefined && <button type='button' className='friends-button' onClick={() => setRetry(value => value + 1)}>Повторить</button>}
           </div>
@@ -216,8 +219,10 @@ export function AccountProfile({ userId, actions }: { userId: string; actions?: 
           {imported && <p role='status'>Данные браузера добавлены в библиотеку.</p>}
           <FriendProfilePrivacy userId={userId} />
           <OwnerInvites />
-        </div>
-      </details>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   </div>
 }

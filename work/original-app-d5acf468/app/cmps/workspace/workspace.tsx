@@ -643,11 +643,7 @@ export function Workspace() {
               <div>
                 <h1 id='workspace-profile-title'>Мой профиль</h1>
                 <div className='profile-diary-identity'>
-                  <Suspense fallback={<SectionLoading />}><AccountProfile key={profileUserId} userId={profileUserId} actions={<>
-                    <Suspense fallback={null}><ShowcaseSettings key={profileUserId} userId={profileUserId} /></Suspense>
-                    <button type='button' className='friends-button' aria-expanded={transferOpen}
-                      onClick={() => setTransferOpen(value => !value)}>Перенос библиотеки</button>
-                  </>} /></Suspense>
+                  <Suspense fallback={<SectionLoading />}><AccountProfile key={profileUserId} userId={profileUserId} transferOpen={transferOpen} onTransfer={()=>setTransferOpen(value=>!value)} actions={<Suspense fallback={null}><ShowcaseSettings key={profileUserId} userId={profileUserId} /></Suspense>} /></Suspense>
                   <div className='profile-club-stats' aria-label='Статистика библиотеки'><div><strong>{watchedFilms.length}</strong><span>Просмотрено</span></div><div><strong>{Object.values(library.films).filter(item => item.review?.trim()).length}</strong><span>Рецензии</span></div><div><strong>{library.collections.length}</strong><span>Кассеты</span></div></div>
                 </div>
               </div>
@@ -811,9 +807,9 @@ export function Workspace() {
             </section>
             <aside className='profile-diary-shelf'>
               <Suspense fallback={null}><ProfileCalendar titles={Object.fromEntries(saved.map(item => [item.id, item.title]))} /></Suspense>
-              <section>
+              <section className='profile-diary-collections'>
                 <button type='button' className='profile-diary-section-link' onClick={() => openLibrary('collections')}>Коллекции <span aria-hidden='true'>›</span></button>
-                {library.collections.length ? <ul className='workspace-vhs-shelf'>
+                <div className='profile-collection-shelf profile-diary-personal-shelf'><h3>Мои</h3>{library.collections.length ? <ul className='workspace-vhs-shelf'>
                   {library.collections.map((collection, index) => <li key={collection.id}>
                     <button type='button' className='workspace-vhs' data-color={collection.color} title={collection.name} onClick={() => openLibrary('collections', collection.id)}>
                       {(() => {
@@ -827,7 +823,7 @@ export function Workspace() {
                       <span className='workspace-vhs-index' aria-hidden='true'>{String(index + 1).padStart(2, '0')}</span>
                     </button>
                   </li>)}
-                </ul> : <p>Ваши личные подборки появятся на этой полке.</p>}
+                </ul> : <p>Ваши личные подборки появятся на этой полке.</p>}</div>
                 {profileUserId&&<Suspense fallback={null}><SharedCollections key={'diary:'+profileUserId} userId={profileUserId} shelfOnly showDetail={false} onOpen={id=>{setSharedCollectionId(id);openLibrary('collections')}} /></Suspense>}
               </section>
               {!showcaseTicket && <section>
