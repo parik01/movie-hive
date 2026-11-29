@@ -16,7 +16,8 @@ describe('browser choice rooms',()=>{
   it('completes solo voting without a remote room server',async()=>{
     const fetchMock=vi.fn(async()=>new Response(JSON.stringify(catalog)));vi.stubGlobal('fetch',fetchMock)
     let state=await localChoiceRequest(player,'','practice',{mode:'vote',settings:defaultRoomSettings})
-    for(let i=0;i<5&&state.phase==='vote';i++)state=await localChoiceRequest(player,state.code,'vote',{revision:state.revision,value:'yes'})
+    for(let i=0;i<5&&state.phase==='vote'&&!state.voteFinal;i++)state=await localChoiceRequest(player,state.code,'vote',{revision:state.revision,value:'yes'})
+    if(state.voteFinal)state=await localChoiceRequest(player,state.code,'pick',{revision:state.revision,key:state.options[0].key})
     expect(state.phase).toBe('done');expect(state.winner).toBeTruthy()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
