@@ -192,6 +192,24 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     if(animePosters.size>=512)animePosters.delete(animePosters.keys().next().value!)
     animePosters.set(id,entry);return entry.task
   }
+  const tvPosters = new Map<number,{expires:number;task:Promise<string|undefined>}>()
+  function resolveTvPoster(film:CatalogFilm,tvmazeId:number){
+    const cached=tvPosters.get(film.id);if(cached&&cached.expires>Date.now())return cached.task
+    const entry={expires:Date.now()+86400000,task:Promise.resolve(undefined as string|undefined)}
+    entry.task=(async()=>{try{
+      const res=await fetch('https://api.tvmaze.com/shows/'+tvmazeId,{signal:AbortSignal.timeout(4500)})
+      if(!res.ok)throw Error('TVmaze unavailable')
+      const data=await res.json() as {id?:number;externals?:{imdb?:string};image?:{original?:string;medium?:string}}
+      if(Number(data.id)!==tvmazeId||(film.imdb_id&&data.externals?.imdb!==film.imdb_id))throw Error('Poster identity mismatch')
+      const raw=data.image?.original||data.image?.medium
+      if(!raw)throw Error('No poster')
+      const u=new URL(raw)
+      if(u.protocol!=='https:'||u.hostname!=='static.tvmaze.com'||u.username||u.password)throw Error('Unexpected poster origin')
+      return u.href
+    }catch{entry.expires=Date.now()+60000;return undefined}})()
+    if(tvPosters.size>=512)tvPosters.delete(tvPosters.keys().next().value!)
+    tvPosters.set(film.id,entry);return entry.task
+  }
   const importFilms = new Map<string, CatalogFilm[]>()
   for (const film of catalog) {
     const aliases = [film.title, film.original_title, ...String(film.search_aliases ?? '').split('|')]
@@ -383,8 +401,9 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       case '/api/catalog/poster': {
         const film=byId.get(id)
         const mal=film?.kind==='anime'?(id<=-2000000?-2000000-id:narutoMovieMalIds[Number(film.tmdb_id)]):undefined
-        if(!film||!mal){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
-        return void resolveAnimePoster(id,mal).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
+        const tvmazeId=film?.tmdb_type==='tv'?Number(film.tvmaze_id):0
+        if(!film||(!mal&&!(Number.isSafeInteger(tvmazeId)&&tvmazeId>0))){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
+        return void (mal?resolveAnimePoster(id,mal):resolveTvPoster(film,tvmazeId)).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
       }
       case '/api/catalog/item': {
         const { universe, members, known } = seriesFor(id)
