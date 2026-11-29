@@ -4,7 +4,7 @@ import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } fro
 import { animeSeriesRegistry, animeStoryGroups, duplicateAnimeIds } from './app/cmps/views/film/view/anime-series-registry'
 import { jojoSeries, jojoCombinedId, jojoCombinedSeasons } from './app/cmps/views/film/view/jojo-series'
 import { narutoMovies, narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
-import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
+import { catalogAdditions, familyUniverseAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
 
@@ -265,6 +265,17 @@ export function loadCatalogData(workRoot: URL) {
     alias.catalog_duplicate_of=canonicalId
   }
   for(const film of localCatalog)if(film.kind==='anime'&&(film.id<=-2000000||narutoMovieMalIds[Number(film.tmdb_id)])&&!film.poster_url&&!film.poster_path)film.poster_url='/api/catalog/poster?id='+film.id
+  // Normalize franchise metadata after all imports; do not replace the user's existing local IDs.
+  for(const item of familyUniverseAdditions){
+    const row=localCatalog.find(f=>f.imdb_id===item.imdb_id||(f.tmdb_type===item.tmdb_type&&item.tmdb_id&&Number(f.tmdb_id||f.id)===Number(item.tmdb_id))) 
+    if(!row)continue
+    const source=item.tmdb_type==='movie'?metadataById.get(Number(item.tmdb_id)):undefined
+    if(source&&Number(source.release_year)===Number(item.release_year)&&(!source.imdb_id||source.imdb_id===item.imdb_id)){
+      for(const key of ['poster_path','backdrop_path','vote_average','vote_count','popularity','runtime','overview'] as const)if(!row[key]&&source[key])row[key]=source[key]
+    }
+    Object.assign(row,{title:item.title,original_title:item.original_title,kind:item.kind,tmdb_type:item.tmdb_type,imdb_id:item.imdb_id,...(item.tmdb_id&&{tmdb_id:item.tmdb_id}),...(item.tvmaze_id&&{tvmaze_id:item.tvmaze_id}),search_aliases:[row.search_aliases,item.search_aliases].filter(Boolean).join('|')})
+    if(item.tmdb_seasons)row.tmdb_seasons=mergeSeasonCounts(row.tmdb_seasons,item.tmdb_seasons)
+  }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt0417299: 'Аватар: Легенда об Аанге|Легенда об Аанге|Аанг|Avatar The Last Airbender|ATLA',
