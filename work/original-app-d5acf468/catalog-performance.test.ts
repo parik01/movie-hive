@@ -9,7 +9,7 @@ function fixture(id: number, overrides: Partial<CatalogFilm> = {}): CatalogFilm 
   return {
     id, title: `Фильм ${id}`, original_title: `Film ${id}`, kind: 'movie',
     genres: 'Drama', cast: 'Actor', director: 'Director', release_year: 2020,
-    vote_average: 8, popularity: id, ...overrides,
+    vote_average: 8, vote_count: 500, popularity: id, ...overrides,
   } as CatalogFilm
 }
 
@@ -93,24 +93,30 @@ describe('catalog performance regression', () => {
   })
 })
 
-it('archives pre-1950 movies before pagination while preserving classics, collection members and all other media', async () => {
+it('curates films before pagination, preserves other media and archived direct lookup', async () => {
   const catalog = [
-    fixture(775, { release_year: 1902 }),
-    fixture(5698, { release_year: 1903 }),
-    fixture(400001, { release_year: 1947 }),
-    fixture(400002, { release_year: 1951 }),
-    fixture(400003, { release_year: 1950 }),
-    fixture(400004, { release_year: 1949, kind: 'cartoon' }),
-    fixture(400005, { release_year: 0 }),
+    fixture(5698, { release_year: 1903, vote_count: 10000 }),
+    fixture(539, { release_year: 1960, vote_count: 12000 }),
+    fixture(400001, { release_year: 1975, vote_count: 1999 }),
+    fixture(400002, { release_year: 1975, vote_count: 2000 }),
+    fixture(400003, { release_year: 2020, vote_count: 149 }),
+    fixture(400004, { release_year: 2020, vote_count: 150 }),
+    fixture(400005, { release_year: 2020, genres: 'Documentary', vote_count: 299 }),
+    fixture(400006, { release_year: 2020, genres: 'Documentary', vote_count: 300 }),
+    fixture(400007, { title: 'Unlocalized', vote_count: 499 }),
+    fixture(400008, { title: 'Unlocalized hit', vote_count: 500 }),
+    fixture(400009, { kind: 'cartoon', release_year: 1949, vote_count: 5 }),
+    fixture(400010, { kind: 'tv', release_year: 1965, vote_count: 10 }),
+    fixture(400011, { vote_count: '' }),
   ]
   const api = createCatalogApi(catalog, { '400001': 100, '400002': 100 })
   const page = await requestPage(api, 'kind=all&sort=oldest')
-  expect(page.eraPolicy).toBe('1950-classics-v1')
+  expect(page.eraPolicy).toBe('1970-curated-movies-v2')
   expect(page.total).toBe(6)
   expect(page.allTotal).toBe(6)
-  expect(page.items.map(f => f.id)).toEqual(expect.arrayContaining([775, 400001, 400002, 400003, 400004, 400005]))
-  expect(page.items.some(f => f.id === 5698)).toBe(false)
-  expect((await requestPage(api, 'kind=movie&beforeYear=1950')).items.map(f => f.id)).toEqual(expect.arrayContaining([775, 400001]))
+  expect(page.items.map(f => f.id).sort((a,b)=>a-b)).toEqual([400002,400004,400006,400008,400009,400010])
+  expect((await requestPage(api, 'kind=movie&beforeYear=1970')).total).toBe(0)
+  expect((await requestPage(api, 'kind=movie&q=Unlocalized')).items.map(f=>f.id)).toEqual([400008])
   const lookup = await new Promise<{ id: number }[]>((resolve, reject) => {
     const request = Object.assign(Readable.from([]), { method: 'GET', url: '/api/catalog/lookup?ids=5698' }) as unknown as IncomingMessage
     const response = { destroyed: false, writeHead(status: number) { expect(status).toBe(200) }, end(body: string) { resolve(JSON.parse(body)) } } as unknown as ServerResponse

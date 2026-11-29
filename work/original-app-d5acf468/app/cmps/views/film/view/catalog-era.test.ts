@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { loadCatalogPage } from './local-catalog'
-import { legacyArchivedMovieIds, ERA_POLICY } from './catalog-era'
+import { legacyArchivedMovieIds, ERA_POLICY, publicMovieVisible } from './catalog-era'
 afterEach(() => vi.unstubAllGlobals())
 it('uses complete filtered pages from legacy VPS and restores GET when server policy is available', async () => {
   const filters = { query: '', kind: 'movie', genre: '', actor: '', director: '', pageNumber: 1 }
@@ -20,4 +20,19 @@ it('uses complete filtered pages from legacy VPS and restores GET when server po
   await loadCatalogPage(filters)
   await loadCatalogPage(filters)
   expect(mock.mock.calls.at(-1)?.[1]?.method).toBeUndefined()
+})
+
+it('filters the movie category without reducing series coverage',()=>{
+  const base={id:42,kind:'movie',title:'Фильм',release_year:2020,vote_count:150}
+  expect(publicMovieVisible(base)).toBe(true)
+  expect(publicMovieVisible({...base,vote_count:149})).toBe(false)
+  expect(publicMovieVisible({...base,release_year:1969,vote_count:20000})).toBe(false)
+  expect(publicMovieVisible({...base,release_year:1975,vote_count:1999})).toBe(false)
+  expect(publicMovieVisible({...base,release_year:1975,vote_count:2000})).toBe(true)
+  expect(publicMovieVisible({...base,genres:'Documentary',vote_count:299})).toBe(false)
+  expect(publicMovieVisible({...base,genres:'Documentary',vote_count:300})).toBe(true)
+  expect(publicMovieVisible({...base,title:'English only',vote_count:499})).toBe(false)
+  expect(publicMovieVisible({...base,title:'English only',vote_count:500})).toBe(true)
+  expect(publicMovieVisible({...base,vote_count:undefined})).toBe(false)
+  expect(publicMovieVisible({...base,kind:'tv',vote_count:1,release_year:1960})).toBe(true)
 })

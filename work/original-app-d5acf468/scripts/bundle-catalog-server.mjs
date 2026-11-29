@@ -16,6 +16,7 @@ await build({
 const { loadCatalogData, createCatalogApi } = createRequire(import.meta.url)(fileURLToPath(target))
 const data = loadCatalogData(new URL('../../', import.meta.url))
 const api = createCatalogApi(data.localCatalog, data.collectionByFilm, data.hiveOnly)
+const rawMovies = data.localCatalog.filter(f=>f.kind==='movie' && f.tmdb_type!=='tv').length
 const server = createServer((req,res) => api(req,res,()=>{res.writeHead(404);res.end()}))
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
 try {
@@ -29,6 +30,11 @@ try {
       const key = item => String(item.release_year || 0).padStart(4,'0') + ':' + (item.release_date || '')
       assert.ok(json.items.every((item,i,items)=>i===0 || key(items[i-1])>=key(item)), 'newest order')
 
+    }
+    if (kind === 'movie') {
+      assert.ok(json.items.every(item=>!(Number(item.release_year)>0 && Number(item.release_year)<1970)),'old films leaked into curated listing')
+      assert.ok(json.items.every(item=>Number(item.vote_count)>=Math.max(150,Number(item.release_year)>=1970&&Number(item.release_year)<1980?2000:0,/[А-Яа-яЁё]/.test(item.title)?0:500,String(item.genres||'').split(/,\\s*/).includes('Documentary')?300:0)),'low-evidence films leaked into listing')
+      if (sort==='default') console.log('Movie curation:',JSON.stringify({before:rawMovies,after:json.total,hidden:rawMovies-json.total}))
     }
     if (kind === 'movie' && sort === 'default') {
       const recognized = json.items.slice(0,16).filter(item=>Number(item.vote_count)>=150).length

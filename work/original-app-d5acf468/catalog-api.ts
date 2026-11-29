@@ -1,5 +1,5 @@
 import { compareByRating, compareCurrentPopularity, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
-import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
+import { ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
@@ -85,8 +85,7 @@ async function excludedCatalogIds(request: IncomingMessage) {
 }
 
 export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Record<string, number>, hiveOnly: CatalogFilm[] = []) {
-  const preservedParts = collectionPartIds(collectionByFilm)
-  const visible = (film: CatalogFilm) => publicMovieVisible(film, preservedParts) || !!knownFilmSeriesFor(film.id)
+  const visible = (film: CatalogFilm) => publicMovieVisible(film)
   const publicCatalog = catalog.every(visible) ? catalog : catalog.filter(visible)
   const decades = [...new Set(publicCatalog.map(film => Math.floor(Number(film.release_year) / 10) * 10)
     .filter(year => Number.isInteger(year) && year >= 1880))].sort((a, b) => b - a)

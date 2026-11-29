@@ -1,15 +1,28 @@
 // Public discovery policy. Never delete archived entries or personal library data.
-export const EARLIEST_MOVIE_YEAR = 1950
-export const ERA_POLICY = '1950-classics-v1'
+export const EARLIEST_MOVIE_YEAR = 1970
+export const ERA_POLICY = '1970-curated-movies-v2'
 // Editorial exceptions, verified against the current catalog.
 export const classicMovieIds = new Set([775,234,10098,653,962,643,961,19,780,26317,143,832,901,3035,138,136,244,10787,229,3082,630,770,914,223,15,963,289,996,1585,5156,1092])
 // Existing live catalog records excluded by this policy (legacy VPS compatibility).
 // Do not use these as a permanent substitute for the server-side year policy.
 export const legacyArchivedMovieIds = [5698,618,992,631,28978,626,779,3063,3078,260,37719,777,900,940,10907,3083,995,776,596,981,3085,20334,11462,16305,198,31997,21734,212,1939,22584,13321,4174,851,28580,303,910,887,648,3767,11881,678,3766,16391,1580,3090,19542,11016,11898,15794] as const
-type MovieRecord = { id: number; kind?: string | number; release_year?: string | number }
-export function publicMovieVisible(film: MovieRecord, collectionParts: ReadonlySet<number>) {
+type MovieRecord = { id: number; kind?: string | number; tmdb_type?: string | number; release_year?: string | number; title?: string | number; vote_count?: string | number; genres?: string | number }
+// Only the film category is curated. Preserve TV/anime/cartoon coverage.
+// Archived records remain accessible by ID, import, franchise and personal shelves.
+export function publicMovieVisible(film: MovieRecord) {
+  if (film.tmdb_type === 'tv' || (film.kind !== 'movie' && (film.kind || film.tmdb_type !== 'movie'))) return true
   const year = Number(film.release_year)
-  return film.kind !== 'movie' || !Number.isFinite(year) || year <= 0 || year >= EARLIEST_MOVIE_YEAR || classicMovieIds.has(film.id) || collectionParts.has(film.id)
+  if (Number.isFinite(year) && year > 0 && year < EARLIEST_MOVIE_YEAR) return false
+  const votes = Number(film.vote_count)
+  const hasVotes = film.vote_count !== undefined && film.vote_count !== '' && Number.isFinite(votes) && votes >= 0
+  // Unknown counts are not evidence of popularity. Keep such records in the
+  // archive, rather than treating missing data as a positive popularity signal.
+  if (!hasVotes) return false
+  const russianTitle = /[А-Яа-яЁё]/.test(String(film.title || ''))
+  const documentary = String(film.genres || '').split(/,\s*/).some(g => g.trim().toLowerCase() === 'documentary' || g.trim().toLowerCase() === 'документальный')
+  const minimum = Math.max(150, documentary ? 300 : 0, russianTitle ? 0 : 500,
+    year >= 1970 && year < 1980 ? 2000 : 0)
+  return votes >= minimum
 }
 export function collectionPartIds(collectionByFilm: Record<string, number>) {
   const groups = new Map<number, number[]>()
