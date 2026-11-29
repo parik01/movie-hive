@@ -35,8 +35,8 @@ export function currentPopularityScore(film: CatalogSummary, now = new Date()) {
   const year = Number(film.release_year) || 0
   const date = String(film.release_date ?? '')
   const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : year ? Date.UTC(year, 0, 1) : NaN
-  const age = Number.isFinite(timestamp) ? Math.max(0, (now.getTime()-timestamp)/86400000) : 36500
-  if (Number.isFinite(timestamp) && timestamp > now.getTime()) return -1 + Math.min(.9, Math.log1p(positive(film.vote_count))/20)
+  const distance = Number.isFinite(timestamp) ? (now.getTime()-timestamp)/86400000 : 36500
+  const age = Math.max(0,distance)
   const tvmaze = film.rating_source === 'tvmaze' || (film.id <= -1000000 && film.id > -2000000)
   const votes = positive(film.vote_count)
   const popularity = positive(film.popularity)
@@ -44,8 +44,12 @@ export function currentPopularityScore(film: CatalogSummary, now = new Date()) {
   const audience = Math.log1p(votes / (tvmaze ? 5 : 40))
   const activity = Math.log1p(popularity) + (tvmaze ? weight / 35 : 0)
   const evidence = Math.min(1, (audience + activity) / 5)
-  const recent = 15 * Math.exp(-age / 540) * evidence
-  return 1.15 * audience + 2.8 * activity + recent
+  // Recent releases and near-term anticipated releases, not lifetime fame.
+  // Unknown dates and old hits cannot outrank current titles by votes alone.
+  if (distance < -120) return -1
+  const recency = distance < 0 ? .75 * Math.exp(distance / 90) : Math.exp(-age / 180)
+  const freshness = Math.exp(-age / 730)
+  return (1.15 * audience + 2.8 * activity) * freshness + 28 * recency * evidence
 }
 export function compareCurrentPopularity(a: CatalogSummary,b: CatalogSummary,now = new Date()) {
   return currentPopularityScore(b,now)-currentPopularityScore(a,now) || compareByPopularity(a,b)
@@ -64,31 +68,17 @@ export function isUpcoming(film: CatalogSummary, now = new Date()) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date > now.toISOString().slice(0,10) : Number(film.release_year) > now.getUTCFullYear()
 }
 export function rankDiscoveryGroup<T extends CatalogSummary>(items: T[], now = new Date()): T[] {
-  const released = items.filter(f => !isUpcoming(f,now))
-  const recognized = released.filter(discoveryAudience)
-  const today = now.toISOString().slice(0,10)
   const cutoff = new Date(now); cutoff.setUTCFullYear(cutoff.getUTCFullYear()-2)
-  const recent = recognized.filter(f => {
-    const date = String(f.release_date ?? '')
-    return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= cutoff.toISOString().slice(0,10) && date <= today
-  }).sort((a,b)=>compareCurrentPopularity(a,b,now))
-  const ranked = [...recognized].sort(compareByPopularity)
-  const shown = new Set<number>(), result:T[]=[]
-  let r=0,p=0
-  const take = (list:T[], index:number) => {
-    while(index<list.length && shown.has(list[index].id)) index++
-    return { item:list[index],next:index+1 }
+  const upcomingLimit = new Date(now.getTime()+120*86400000).toISOString().slice(0,10)
+  const recent = (film:T) => {
+    const date = String(film.release_date ?? '')
+    return /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? date >= cutoff.toISOString().slice(0,10) && date <= upcomingLimit
+      : Number(film.release_year)>=cutoff.getUTCFullYear() && Number(film.release_year)<=now.getUTCFullYear()
   }
-  while(result.length<recognized.length) {
-    let next:T|undefined
-    // Two current hits followed by an established favorite. Never fill the
-    // front of the catalog with low-evidence titles just because they are new.
-    if(result.length%3!==2 && r<recent.length) {const pick=take(recent,r);next=pick.item;r=pick.next}
-    if(!next){const pick=take(ranked,p);next=pick.item;p=pick.next}
-    if(!next)break
-    shown.add(next.id);result.push(next)
-  }
-  result.push(...released.filter(f=>!shown.has(f.id)).sort((a,b)=>compareByPopularity(a,b)))
-  result.push(...items.filter(f=>isUpcoming(f,now)).sort(compareByPopularity))
-  return result
+  const tier = (film:T) => recent(film) && discoveryAudience(film) ? 0 : recent(film) ? 1 : isUpcoming(film,now) ? 3 : 2
+  const scores = new Map(items.map(f => [f.id,currentPopularityScore(f,now)]))
+  // No forced classic-film slots; keep all titles accessible on later pages,
+  // explicit rating/oldest sorts and search.
+  return [...items].sort((a,b)=>tier(a)-tier(b) || scores.get(b.id)!-scores.get(a.id)! || compareByPopularity(a,b))
 }

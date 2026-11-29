@@ -742,7 +742,7 @@ export function Workspace() {
               })}>
                 <SelectTrigger aria-label='Сортировка' className='workspace-genre-trigger'><SelectValue /></SelectTrigger>
                 <SelectContent className='workspace-genre-menu cinema-catalog-menu'>
-                  <SelectItem value='default'>Подборка</SelectItem>
+                  <SelectItem value='default'>Актуальное</SelectItem>
                   <SelectItem value='newest'>Новое</SelectItem>
                   <SelectItem value='popular'>По популярности</SelectItem>
                   <SelectItem value='rating'>По рейтингу</SelectItem>

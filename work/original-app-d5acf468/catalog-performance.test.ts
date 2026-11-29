@@ -130,7 +130,7 @@ it('defaults to recognized releases while preserving explicit chronological sort
   for (const sort of ['newest', 'new']) {
     expect((await requestPage(api, 'kind=all&sort='+sort)).items.map(f=>f.id)).toEqual([3,2,4,1])
   }
-  expect((await requestPage(api, 'kind=all')).items[0].id).toBe(1)
+  expect((await requestPage(api, 'kind=all')).items[0].id).not.toBe(1)
   expect((await requestPage(api, 'kind=all&sort=default')).total).toBe(4)
   expect((await requestPage(api, 'kind=all&sort=rating')).items[0].id).toBe(1)
   expect((await requestPage(api, 'kind=all&sort=oldest')).items[0].id).toBe(1)

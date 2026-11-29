@@ -33,6 +33,7 @@ try {
     if (kind === 'movie' && sort === 'default') {
       const recognized = json.items.slice(0,16).filter(item=>Number(item.vote_count)>=150).length
       assert.ok(recognized>=10,'default movie selection lacks audience evidence: '+recognized)
+      assert.ok(json.items.slice(0,16).every(item=>Number(item.release_year)>=new Date().getUTCFullYear()-2),'old films in first 16 current movies')
     }
     console.log('Catalog smoke:',kind,sort,json.total,json.items.length,json.items.slice(0,5).map(item=>item.title+' ('+item.release_year+')').join(', '))
   }

@@ -31,14 +31,14 @@ describe('historical catalog recovery', () => {
   })
 })
 
-it('mixes current releases and established films on the default catalog',()=>{
+it('prioritizes current releases without forcing classic films into the default catalog',()=>{
   const entries=[
     {id:1,title:'Classic movie',vote_count:18000,vote_average:8.6,release_date:'1999-01-01',popularity:40},
     {id:2,title:'Classic show',vote_count:12000,vote_average:8.8,release_date:'2008-01-01',popularity:35},
     {id:3,title:'New show',vote_count:250,vote_average:9,release_date:'2026-09-01',popularity:100},
     {id:4,title:'Classic movie 2',vote_count:9000,vote_average:8.1,release_date:'2000-01-01',popularity:20},
   ]
-  expect(rankDiscoveryGroup(entries,new Date('2026-11-27')).map(f=>f.id)).toEqual([3,1,2,4])
+  expect(rankDiscoveryGroup(entries,new Date('2026-11-27')).map(f=>f.id)[0]).toBe(3)
 })
 
 it('prioritizes current audience interest over lifetime votes in popular sort',()=>{
@@ -50,12 +50,22 @@ it('prioritizes current audience interest over lifetime votes in popular sort',(
   expect([current,classic].sort(compareByPopularity)[0].id).toBe(1)
 })
 
-it('puts recognizable films ahead of obscure new titles and upcoming releases',()=>{
+it('keeps major near-term releases ahead of obscure titles and old classics',()=>{
   const now=new Date('2026-11-29T12:00:00Z')
   const classic={id:11,title:'Classic',release_year:1994,release_date:'1994-09-01',vote_count:30000,popularity:50}
   const hit={id:12,title:'Recent hit',release_year:2026,release_date:'2026-10-01',vote_count:800,popularity:75}
   const unknown={id:13,title:'Unknown',release_year:2026,release_date:'2026-11-28',vote_count:12,popularity:5}
   const future={id:14,title:'Upcoming',release_year:2026,release_date:'2026-12-18',vote_count:5000,popularity:500}
   const ranked=rankDiscoveryGroup([unknown,future,classic,hit],now)
-  expect(ranked.map(f=>f.id)).toEqual([12,11,13,14])
+  expect(ranked.slice(0,2).map(f=>f.id).sort()).toEqual([12,14])
+  expect(ranked.slice(2).map(f=>f.id)).toEqual([13,11])
+})
+
+it('does not insert an old blockbuster ahead of an established recent franchise release',()=>{
+  const now=new Date('2026-11-29T12:00:00Z')
+  const old={id:157336,title:'Интерстеллар',release_year:2014,vote_count:32571,popularity:1000}
+  const latest={id:1300968,title:'Голодные игры: Рассвет жатвы',release_year:2026,release_date:'2026-11-18',vote_count:255,popularity:30}
+  const obscure={id:99,title:'Unknown',release_year:2026,release_date:'2026-11-28',vote_count:12,popularity:1}
+  expect(rankDiscoveryGroup([old,obscure,latest],now).map(f=>f.id)).toEqual([1300968,99,157336])
+  expect([old,latest].sort((a,b)=>compareCurrentPopularity(a,b,now))[0].id).toBe(1300968)
 })
