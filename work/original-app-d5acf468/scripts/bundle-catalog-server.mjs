@@ -68,10 +68,33 @@ try {
     const present=[...new Map([...expected,...(group.seriesIds??[])].map(id=>byId.get(id)).concat((group.imdbIds??[]).map(id=>byImdb.get(id))).filter(Boolean).map(f=>[f.id,f])).values()]
     const missingPosters=present.filter(f=>!f.poster_url&&!f.poster_path).map(f=>({id:f.id,title:f.title}))
     const missingSeasons=present.filter(f=>f.tmdb_type==='tv'&&!f.tmdb_seasons).map(f=>({id:f.id,title:f.title}))
-    if(absentMovies.length||absentImdb.length||missingPosters.length||missingSeasons.length)universeGaps.push({key:group.key,title:group.title,absentMovies,absentImdb,missingPosters,missingSeasons})
+    const missingLinks=[]
+    for(const member of present){
+      const response=await fetch(base+'/api/catalog/item?id='+member.id+'&basic=1')
+      const detail=await response.json()
+      const linked=new Set((detail.cinematicUniverse?.items??[]).flatMap(item=>[String(item.id),item.imdb_id].filter(Boolean)))
+      const missing=present.filter(item=>item.id!==member.id&&!(item.imdb_id&&item.imdb_id===member.imdb_id)&&!linked.has(String(item.id))&&!(item.imdb_id&&linked.has(item.imdb_id))).map(item=>({id:item.id,title:item.title}))
+      if(missing.length&&detail.cinematicUniverse?.key===group.key)missingLinks.push({id:member.id,missing})
+    }
+    if(absentMovies.length||absentImdb.length||missingPosters.length||missingSeasons.length||missingLinks.length)universeGaps.push({key:group.key,title:group.title,absentMovies,absentImdb,missingPosters,missingSeasons,missingLinks})
   }
   writeFileSync(new URL('../../catalog-runtime/universe-audit.json',import.meta.url),JSON.stringify(universeGaps,null,2))
   console.log('Universe coverage audit:',cinemaUniverses.length,'groups,',universeGaps.length,'with gaps')
+  // Every core entry must resolve the same franchise, without duplicates or unrelated adaptations.
+  for(const key of ['avatar-airbender','ben-10']){
+    const group=cinemaUniverses.find(g=>g.key===key)
+    const expected=new Set(group.imdbIds)
+    for(const imdb of expected){
+      const member=byImdb.get(imdb)
+      assert.ok(member,'Missing '+key+' member '+imdb)
+      const detail=await(await fetch(base+'/api/catalog/item?id='+member.id+'&basic=1')).json()
+      assert.equal(detail.cinematicUniverse?.key,key,'Wrong universe for '+imdb)
+      const ids=detail.cinematicUniverse.items.map(item=>item.imdb_id)
+      assert.equal(ids.length,expected.size-1,'Duplicate or missing links for '+imdb)
+      assert.deepEqual(new Set(ids),new Set([...expected].filter(other=>other!==imdb)),'Incorrect universe membership for '+imdb)
+    }
+    console.log('Complete reciprocal universe:',key,expected.size)
+  }
   // Mandatory identities and exact season counts for the Avatar original animated universe.
   for(const [imdb,tmdb,counts,query] of [['tt0417299',246,[[1,20],[2,20],[3,21]],'Легенда об Аанге'],['tt1695360',33880,[[1,12],[2,14],[3,13],[4,13]],'Легенда о Корре']]){
     const f=byImdb.get(imdb)
