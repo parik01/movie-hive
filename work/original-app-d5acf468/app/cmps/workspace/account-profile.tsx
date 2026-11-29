@@ -83,14 +83,21 @@ export function AccountSignIn() {
   </section>
 }
 
-export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { userId: string; actions?: ReactNode; onTransfer?:()=>void; transferOpen?:boolean }) {
+export function AccountProfile({ userId, actions, transfer }: { userId: string; actions?: ReactNode; transfer?: ReactNode }) {
   const syncStatus = useLibrarySync(state => state.status)
   const [canImport] = useState(hasGuestLibrary)
   const [imported, setImported] = useState(false)
   const [profile, setProfile] = useState<Profile | null>()
   const [avatar, setAvatar] = useState('')
-  const [screen, setScreen] = useState<'menu'|'edit'|'privacy'|'showcase'>('menu')
+  const [screen, setScreen] = useState<'menu'|'edit'|'privacy'|'showcase'|'transfer'|'invites'>('menu')
   const [settingsOpen,setSettingsOpen]=useState(false)
+  const [canInvite,setCanInvite]=useState(false)
+  useEffect(()=>{
+    if(!settingsOpen||!accountClient)return
+    const controller=new AbortController()
+    void accountClient.rpc('movie_hive_can_issue_invites').abortSignal(controller.signal).then(({data})=>{if(!controller.signal.aborted)setCanInvite(data===true)})
+    return()=>controller.abort()
+  },[settingsOpen,userId])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -191,7 +198,7 @@ export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { 
           <Dialog.Content className='account-profile account-profile-modal' aria-describedby={undefined}>
             <header className='account-profile-modal-heading'>
               {screen !== 'menu' && <button type='button' className='account-profile-modal-close' aria-label='Назад к настройкам' disabled={busy} onClick={()=>{setScreen('menu');setError('')}}><ArrowLeft size={20}/></button>}
-              <Dialog.Title>{({menu:'Настройки профиля',edit:'Редактирование профиля',privacy:'Приватность',showcase:'Публичная витрина'})[screen]}</Dialog.Title>
+              <Dialog.Title>{({menu:'Настройки профиля',edit:'Редактирование профиля',privacy:'Приватность',showcase:'Публичная витрина',transfer:'Перенос библиотеки',invites:'Приглашения'})[screen]}</Dialog.Title>
               <Dialog.Close type='button' className='account-profile-modal-close' aria-label='Закрыть настройки профиля'><X size={20} aria-hidden='true'/></Dialog.Close>
             </header>
             <div className='account-profile-modal-body' key={screen}>
@@ -201,8 +208,8 @@ export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { 
                   {profile !== undefined && <button type='button' disabled={busy} onClick={()=>{setError('');setScreen('edit')}}><UserRound size={19}/><span><strong>{profile?'Редактировать профиль':'Настроить профиль'}</strong><small>Имя и фотография</small></span><ChevronRight size={16}/></button>}
                   <button type='button' onClick={()=>setScreen('privacy')}><Shield size={19}/><span><strong>Приватность</strong><small>Что видят ваши друзья</small></span><ChevronRight size={16}/></button>
                   {actions&&<button type='button' onClick={()=>setScreen('showcase')}><Share2 size={19}/><span><strong>Публичная витрина</strong><small>Профиль по ссылке</small></span><ChevronRight size={16}/></button>}
-                  {onTransfer&&<button type='button' aria-expanded={!!transferOpen} onClick={()=>{setSettingsOpen(false);onTransfer()}}><HardDrive size={19}/><span><strong>Перенос библиотеки</strong><small>Импорт и экспорт данных</small></span><ChevronRight size={16}/></button>}
-                  <OwnerInvites />
+                  {transfer&&<button type='button' onClick={()=>setScreen('transfer')}><HardDrive size={19}/><span><strong>Перенос библиотеки</strong><small>Импорт и экспорт данных</small></span><ChevronRight size={16}/></button>}
+                  {canInvite&&<button type='button' onClick={()=>setScreen('invites')}><Share2 size={19}/><span><strong>Приглашения</strong><small>Создание кода доступа</small></span><ChevronRight size={16}/></button>}
                   <button type='button' className='profile-settings-signout' disabled={busy} onClick={()=>void signOut()}><LogOut size={19}/><span><strong>Выйти из аккаунта</strong></span></button>
                 </div>
                 {error&&profile===undefined&&<button type='button' className='friends-button' onClick={()=>setRetry(value=>value+1)}>Повторить</button>}
@@ -219,6 +226,8 @@ export function AccountProfile({ userId, actions, onTransfer, transferOpen }: { 
               </form>}
               {screen==='privacy'&&<FriendProfilePrivacy userId={userId}/>}
               {screen==='showcase'&&actions}
+              {screen==='transfer'&&transfer}
+              {screen==='invites'&&canInvite&&<OwnerInvites/>}
               {error&&<p role='alert'>{error}</p>}
             </div>
           </Dialog.Content>
