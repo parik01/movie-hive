@@ -267,6 +267,7 @@ export function loadCatalogData(workRoot: URL) {
   for(const film of localCatalog)if(film.kind==='anime'&&film.id<=-2000000&&!film.poster_url&&!film.poster_path)film.poster_url='/api/catalog/poster?id='+film.id
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
+    tt1695360: 'Аватар: Легенда о Корре|Легенда о Корре|Корра|The Legend of Korra',
     tt2632424: 'Древние|Первородные|The Originals',
     tt0118480: 'Звёздные врата: ЗВ-1|Звездные врата ЗВ1|Stargate SG-1',
     tt0407362: 'Звёздный крейсер Галактика 2004|Battlestar Galactica 2004',
@@ -277,6 +278,9 @@ export function loadCatalogData(workRoot: URL) {
   for (const film of localCatalog) {
     const aliases = seriesSearchAliases[String(film.imdb_id)]
     if (aliases) film.search_aliases = [...new Set([String(film.search_aliases || ''), ...aliases.split('|')].filter(Boolean))].join('|')
+    if(film.imdb_id==='tt1695360'||(film.tmdb_type==='tv'&&Number(film.tmdb_id)===33880)){
+      film.title='Аватар: Легенда о Корре';film.kind='cartoon';film.tmdb_type='tv';film.tmdb_id=33880;film.tvmaze_id=178;film.imdb_id='tt1695360';film.tmdb_seasons='[[1,12],[2,14],[3,13],[4,13]]'
+    }
     // Confirmed Western animation; preserve the existing catalog ID and personal history.
     if (film.imdb_id === 'tt6718170' || (film.tmdb_type === 'movie' && Number(film.tmdb_id || film.id) === 502356)) film.kind = 'cartoon'
     const localized = localizedDetails[film.id]
