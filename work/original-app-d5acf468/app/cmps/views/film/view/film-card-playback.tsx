@@ -372,7 +372,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       setSessionId(id => id + 1)
       const savedEntry = library.films[film.tmdbId]
       if (savedEntry?.resumeHidden) library.updateFilm(film.tmdbId, { resumeHidden: false })
-      resume.current = previousPosition ?? { time: savedEntry?.playback?.[positionKey(target)]?.time ?? 0, play: true }
+      resume.current = previousPosition ?? (fallback && sameTarget && resume.current.time > 0 ? resume.current : { time: savedEntry?.playback?.[positionKey(target)]?.time ?? 0, play: true })
       lastSaved.current = Date.now()
       const quality = rememberedQuality() ?? currentSettings.playbackQuality ?? 'auto'
       const automatic = sources.findIndex(item => /^(авто|auto)$/i.test(item.label))

@@ -112,10 +112,10 @@ it('curates films before pagination, preserves other media and archived direct l
   const api = createCatalogApi(catalog, { '400001': 100, '400002': 100 })
   const page = await requestPage(api, 'kind=all&sort=oldest')
   expect(page.eraPolicy).toBe('1970-curated-movies-v2')
-  expect(page.total).toBe(6)
-  expect(page.allTotal).toBe(6)
-  expect(page.items.map(f => f.id).sort((a,b)=>a-b)).toEqual([400002,400004,400006,400008,400009,400010])
-  expect((await requestPage(api, 'kind=movie&beforeYear=1970')).total).toBe(0)
+  expect(page.total).toBe(7)
+  expect(page.allTotal).toBe(7)
+  expect(page.items.map(f => f.id).sort((a,b)=>a-b)).toEqual([539,400002,400004,400006,400008,400009,400010])
+  expect((await requestPage(api, 'kind=movie&beforeYear=1970')).items.map(f=>f.id)).toEqual([539])
   expect((await requestPage(api, 'kind=movie&q=Unlocalized')).items.map(f=>f.id)).toEqual([400008])
   const lookup = await new Promise<{ id: number }[]>((resolve, reject) => {
     const request = Object.assign(Readable.from([]), { method: 'GET', url: '/api/catalog/lookup?ids=5698' }) as unknown as IncomingMessage

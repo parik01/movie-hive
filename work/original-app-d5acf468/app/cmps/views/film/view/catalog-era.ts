@@ -1,6 +1,8 @@
 // Public discovery policy. Never delete archived entries or personal library data.
 export const EARLIEST_MOVIE_YEAR = 1970
 export const ERA_POLICY = '1970-curated-movies-v2'
+// Small explicit cultural exceptions, not a return to the pre-1970 mass catalog.
+export const preservedClassicIds = new Set([539,389,426,12493,311,62,935,567,213,37247,433,872,239,1092,118,654,947,1955,422,5156])
 // Editorial exceptions, verified against the current catalog.
 export const classicMovieIds = new Set([775,234,10098,653,962,643,961,19,780,26317,143,832,901,3035,138,136,244,10787,229,3082,630,770,914,223,15,963,289,996,1585,5156,1092])
 // Existing live catalog records excluded by this policy (legacy VPS compatibility).
@@ -12,7 +14,7 @@ type MovieRecord = { id: number; kind?: string | number; tmdb_type?: string | nu
 export function publicMovieVisible(film: MovieRecord) {
   if (film.tmdb_type === 'tv' || (film.kind !== 'movie' && (film.kind || film.tmdb_type !== 'movie'))) return true
   const year = Number(film.release_year)
-  if (Number.isFinite(year) && year > 0 && year < EARLIEST_MOVIE_YEAR) return false
+  if (Number.isFinite(year) && year > 0 && year < EARLIEST_MOVIE_YEAR) return preservedClassicIds.has(film.id)
   const votes = Number(film.vote_count)
   const hasVotes = film.vote_count !== undefined && film.vote_count !== '' && Number.isFinite(votes) && votes >= 0
   // Unknown counts are not evidence of popularity. Keep such records in the

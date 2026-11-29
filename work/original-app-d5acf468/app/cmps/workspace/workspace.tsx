@@ -627,7 +627,7 @@ export function Workspace() {
         <DrapeBackground className='workspace-drape' wind={0.55} interactionRef={contentRef} paused={!!selectedFilm || catalogCovered}>{null}</DrapeBackground>
       </Suspense>}
       <header className='workspace-header'>
-        <a href='#hive' className='workspace-brand' onClick={event => { event.preventDefault(); navigate('hive') }}>Что смотреть <strong>будем?</strong></a>
+        <a href='/catalog' className='workspace-brand' onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('catalog') }}>Что смотреть <strong>будем?</strong></a>
         <SlidingNavigation />
         <WorkspaceSettings />
       </header>

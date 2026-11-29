@@ -1,4 +1,4 @@
-import { compareByRating, compareCurrentPopularity, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
+import { compareByRating, currentPopularityScore, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
 import { ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
@@ -15,7 +15,7 @@ const universes = [
 
 function summarize(film: CatalogFilm): CatalogSummary {
   const { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres } = film
-  return { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres, ...(film.imdb_id && { imdb_id: film.imdb_id }), ...(film.tvmaze_id && { tvmaze_id: film.tvmaze_id }) }
+  return { id, title, kind, release_year, release_date, poster_path, poster_url, vote_average, vote_count, tmdb_type, tmdb_id, genres, ...(film.cast && {cast:film.cast.split('|').slice(0,8).join('|')}), ...(film.director && {director:film.director}), ...(film.imdb_id && { imdb_id: film.imdb_id }), ...(film.tvmaze_id && { tvmaze_id: film.tvmaze_id }) }
 }
 
 const matchTitle = (title: string) => title.normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -319,7 +319,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             if (sort === 'oldest') results.sort((a, b) => (Number(a.release_year) || Infinity) - (Number(b.release_year) || Infinity))
             if (sort === 'popular') {
               const now = new Date()
-              results.sort((a,b)=>compareCurrentPopularity(a,b,now))
+              const scores = new Map(results.map(f=>[f.id,currentPopularityScore(f,now)]))
+              results.sort((a,b)=>scores.get(b.id)!-scores.get(a.id)! || compareByPopularity(a,b))
             }
             if (sort === 'shuffle') {
               results.sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed) || a.id - b.id)

@@ -56,6 +56,10 @@ export function ProfileTaste() {
     })
     return { watched, recordedSeconds, calendar, calendarMonth: monthLabel.format(now), calendarOffset: (new Date(now.getFullYear(), now.getMonth(), 1).getDay() + 6) % 7, ratings, genres: rank(genres).slice(0, 3), director: rank(directors)[0], decade: rank(decades)[0], recent, hasDates: months.size > 0 }
   }, [films])
+  const [topLimit,setTopLimit] = useState(10)
+  const topRated=useMemo(()=>Object.entries(films).filter(([,e])=>e.details&&Number(e.rating)>0).sort((a,b)=>Number(b[1].rating)-Number(a[1].rating)||Number(b[1].watchedAt||0)-Number(a[1].watchedAt||0)).slice(0,100),[films])
+  const yearMonths=useMemo(()=>{const totals=Array(12).fill(0) as number[];for(const entry of Object.values(films))for(const [day,sessions] of Object.entries(entry.watchSessions??{})){if(!day.startsWith(year+'-'))continue;const month=Number(day.slice(5,7))-1;if(month<0||month>11)continue;for(const session of Object.values(sessions??{}))if(Number.isFinite(session.seconds)&&session.seconds>0)totals[month]+=session.seconds}return totals},[films,year])
+  const yearPeak=Math.max(1,...yearMonths)
   const ratingPeak = Math.max(1, ...stats.ratings)
   const monthPeak = Math.max(1, ...stats.recent.map(month => month.count))
   return <section className='profile-taste' aria-labelledby='profile-taste-title'>
@@ -69,7 +73,7 @@ export function ProfileTaste() {
       <section><h3>Повторные просмотры</h3><strong>{insights.repeats}</strong><p>Повторные дни просмотра фильмов</p></section>
     </div>
     <section className='profile-year-review'><div className='profile-franchise-filters'><h3>Мой киногод · {year}</h3><button type='button' onClick={() => setYear(value => value - 1)}>←</button><button type='button' disabled={year >= new Date().getFullYear()} onClick={() => setYear(value => value + 1)}>→</button></div>
-      <p>{insights.yearTitleCount} тайтлов · {duration(insights.yearSeconds)} · {insights.yearDays} активных дней</p>
+      <p>{insights.yearTitleCount} тайтлов · {duration(insights.yearSeconds)} · {insights.yearDays} активных дней</p><div className='hive-year-chart' aria-label='Фактическое время по месяцам'>{yearMonths.map((seconds,i)=><div key={i} title={duration(seconds)} aria-label={['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][i]+': '+duration(seconds)}><small>{Math.round(seconds/3600)} ч</small><i style={{height:Math.max(2,seconds/yearPeak*80)}}/><small>{['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'][i]}</small></div>)}</div>
       {insights.topActor && <p>Актёр года · {insights.topActor}</p>}{insights.topGenre && <p>Жанр года · {genreNames[insights.topGenre] || insights.topGenre}</p>}
       {!!insights.yearTitles.length && <ol>{insights.yearTitles.map(item => <li key={item.id}>{item.title}{item.rating ? ' · ★ ' + item.rating : ''}</li>)}</ol>}
       {!insights.yearTitleCount && <p>Итоги появятся после реальных просмотров.</p>}
@@ -93,6 +97,7 @@ export function ProfileTaste() {
           </span><strong>{month.count}</strong>
         </li>)}</ol> : <p>График заполнится после фактического воспроизведения на сайте</p>}</section>
     </div>
+    <section className='profile-year-review'><div className='profile-franchise-filters'><h3>Мой топ по оценкам</h3>{[10,50,100].map(limit=><button type='button' key={limit} aria-pressed={topLimit===limit} onClick={()=>setTopLimit(limit)}>Топ-{limit}</button>)}</div>{topRated.length?<div className='hive-profile-top'>{topRated.slice(0,topLimit).map(([id,e],index)=><a key={id} href={'/film/'+id}><span>{index+1}. {String(e.details?.title||id)}</span><strong>★ {e.rating}</strong></a>)}</div>:<p>Поставьте оценки, чтобы собрать личный топ.</p>}</section>
     <ProfileCalendar />
   </section>
 }

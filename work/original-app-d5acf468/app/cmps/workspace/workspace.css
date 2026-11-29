@@ -931,3 +931,27 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 
 @media(max-width:570px){.hive-preview-card{padding:10px 14px;max-width:calc(100vw - 32px);border-radius:16px;backdrop-filter:blur(12px) brightness(.65);-webkit-backdrop-filter:blur(12px) brightness(.65)}.light .hive-preview-card{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}}
 @media(prefers-reduced-motion:reduce){[data-film-preview]{transition:none!important}}
+
+/* Release: franchise pages, visual awards, mobile navigation and profile metrics. */
+.hive-franchise-page .workspace-content{max-width:1180px;margin:auto;padding:24px 20px 60px}
+.hive-franchise-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--cinema-line);background:var(--cinema-surface)}
+.hive-franchise-nav a,.hive-franchise-link{display:inline-flex;align-items:center;gap:7px;color:var(--cinema-accent);font-weight:600;text-decoration:none}
+.hive-franchise-hero{display:flex;align-items:center;gap:clamp(16px,4vw,36px);padding:clamp(16px,4vw,36px);background:var(--cinema-surface);border:1px solid var(--cinema-line);border-radius:20px;margin-bottom:20px}
+.hive-franchise-hero>img{width:clamp(84px,17vw,170px);height:auto;aspect-ratio:2/3;object-fit:cover;border-radius:12px}
+.hive-franchise-hero>div{flex:1;min-width:0;display:grid;gap:10px}.hive-franchise-hero h1{font-size:clamp(24px,4vw,42px);line-height:1.12;margin:0;overflow-wrap:anywhere}
+.hive-franchise-hero small,.hive-franchise-tile small{color:var(--cinema-muted)}
+.hive-franchise-hero progress,.hive-award-copy progress{width:100%;height:7px;accent-color:var(--cinema-accent)}
+.hive-franchise-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:18px;margin-top:16px}
+.hive-franchise-tile{display:grid;align-content:start;gap:6px;text-decoration:none;color:var(--cinema-ink);min-width:0}.hive-franchise-art{position:relative;display:grid;place-items:center;aspect-ratio:2/3;overflow:hidden;border-radius:12px;background:var(--cinema-raised)}.hive-franchise-art img{width:100%;height:100%;object-fit:cover}.hive-franchise-watched{position:absolute;bottom:7px;right:7px;background:#151511dc;color:#fff;padding:4px 6px;border-radius:6px;font-size:11px;display:flex;align-items:center;gap:4px}
+.hive-franchise-tile:hover strong,.hive-award-copy a:hover{color:var(--cinema-accent)}
+.profile-franchise-achievements li:has(.hive-award-medal){display:flex;align-items:center;gap:12px;min-height:94px}
+.hive-award-medal{position:relative;width:62px;height:78px;flex-shrink:0;display:grid;place-items:center;border:2px solid var(--cinema-line);border-radius:14px;background:var(--cinema-raised);overflow:visible;color:var(--cinema-accent)}
+.hive-award-medal>img{width:100%;height:100%;object-fit:cover;border-radius:11px;filter:saturate(.45) brightness(.75)}
+[data-earned=true] .hive-award-medal{border-color:#c9a66b;box-shadow:0 0 18px #d9ad5740}[data-earned=true] .hive-award-medal>img{filter:none}
+.hive-award-medal>span{position:absolute;bottom:-6px;right:-5px;border-radius:50%;background:var(--cinema-surface);border:1px solid var(--cinema-line);display:grid;place-items:center;width:30px;height:30px}
+.hive-award-copy{display:grid;flex:1;min-width:0;gap:6px}.hive-award-copy a{text-decoration:none;color:inherit}.hive-award-copy span{color:var(--cinema-muted)}
+.hive-recommendation-reason{font-size:11px;color:var(--cinema-muted);line-height:1.35;margin-top:3px}
+.hive-year-chart{display:flex;align-items:end;gap:5px;min-height:112px;margin:12px 0}.hive-year-chart>div{flex:1;min-width:0;display:grid;justify-items:center;gap:5px}.hive-year-chart i{width:70%;min-height:2px;background:var(--cinema-accent);border-radius:4px 4px 0 0}.hive-year-chart small{font-size:10px;color:var(--cinema-muted)}
+.hive-profile-top{display:grid;gap:5px;margin:12px 0}.hive-profile-top a{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--cinema-line);color:var(--cinema-ink);text-decoration:none}
+@media(max-width:600px){.workspace-page:not([data-page=franchise]) .workspace-tab-scroll{position:fixed;bottom:0;left:0;right:0;top:auto;z-index:20;background:var(--cinema-bg);border-top:1px solid var(--cinema-line);padding:5px 8px max(5px,env(safe-area-inset-bottom));width:100%;max-width:none;overflow:auto}.workspace-page:not([data-page=franchise]) .workspace-tabs{width:100%;display:flex;justify-content:space-between;gap:0;border:0;background:transparent}.workspace-page:not([data-page=franchise]) .workspace-tabs a{flex:1;text-align:center;white-space:normal;font-size:11px;padding:8px 4px;min-height:44px;display:grid;place-items:center}.workspace-page:not([data-page=franchise]) .workspace-content{padding-bottom:calc(82px + env(safe-area-inset-bottom))}.hive-franchise-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.hive-franchise-hero{align-items:flex-start}.hive-franchise-nav{padding:12px}.hive-year-chart{gap:2px}.hive-year-chart small{font-size:9px}}
+.hive-franchise-page a:focus-visible,.hive-award-copy a:focus-visible{outline:2px solid var(--cinema-accent);outline-offset:3px;border-radius:4px}

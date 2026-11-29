@@ -21,6 +21,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [state, setState] = useState({ time: 0, duration: 0, volume: 1, muted: false, paused: true })
   const [visible, setVisible] = useState(true)
+  const [buffered, setBuffered] = useState<{start:number;end:number}[]>([])
+  const [hoverTime, setHoverTime] = useState<number>()
+  const [optionsOpen,setOptionsOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [notice, setNotice] = useState('')
@@ -46,7 +49,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   }
   useEffect(() => {
     const video = videoRef.current
-    if (!video) { setState(old => ({ ...old, time: 0, duration: 0, paused: true })); setVisible(true); return }
+    if (!video) { setState(old => ({ ...old, time: 0, duration: 0, paused: true })); setBuffered([]); setVisible(true); return }
     const saved = getPersistentSettings()
     if (typeof saved.playbackVolume === 'number' && Number.isFinite(saved.playbackVolume)) video.volume = Math.min(1, Math.max(0, saved.playbackVolume))
     if (typeof saved.playbackMuted === 'boolean') video.muted = saved.playbackMuted
@@ -67,6 +70,8 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     const play = () => { sync(); reveal() }
     const pause = () => { sync(); clearTimeout(hideTimer.current); setVisible(true) }
     const nativeEnd = () => { video.controls = false; setNative(false); reveal() }
+    const syncBuffer = () => { const duration=video.duration; if(!Number.isFinite(duration)||duration<=0){setBuffered([]);return} const ranges=Array.from({length:video.buffered.length},(_,i)=>({start:Math.max(0,video.buffered.start(i)/duration*100),end:Math.min(100,video.buffered.end(i)/duration*100)}));setBuffered(old=>JSON.stringify(old)===JSON.stringify(ranges)?old:ranges) }
+    video.addEventListener('progress',syncBuffer);video.addEventListener('durationchange',syncBuffer);syncBuffer()
     const events = ['timeupdate', 'durationchange', 'loadedmetadata', 'volumechange', 'seeking'] as const
     for (const event of events) video.addEventListener(event, sync)
     video.addEventListener('play', play)
@@ -81,6 +86,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     sync(); syncPip(); syncRate(); reveal()
     return () => {
       video.removeEventListener('volumechange', rememberVolume)
+      video.removeEventListener('progress',syncBuffer);video.removeEventListener('durationchange',syncBuffer)
       list.removeEventListener?.('addtrack', refreshTracks); list.removeEventListener?.('removetrack', refreshTracks)
       video.removeEventListener('enterpictureinpicture', syncPip); video.removeEventListener('leavepictureinpicture', syncPip); video.removeEventListener('ratechange', syncRate)
       for (const event of events) video.removeEventListener(event, sync)
@@ -198,8 +204,8 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       {!!error && !available && <p className='hive-player-wait' role='status'>{error}</p>}
     </div>
     {!native && (available || loading || fullscreen || expanded) && <div className='hive-player-controls'>
-      <input className='hive-player-timeline' aria-label='Позиция воспроизведения' type='range' min={0} max={state.duration || 1} step={0.1}
-        value={Math.min(state.time, state.duration || 1)} disabled={!available || !state.duration} onChange={event => seek(Number(event.target.value))} />
+      <div className='hive-player-timeline-wrap' onPointerMove={event=>{if(!state.duration)return;const r=event.currentTarget.getBoundingClientRect();setHoverTime(Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(1,r.width)))*state.duration)}} onPointerLeave={()=>setHoverTime(undefined)}><div className='hive-player-buffer' aria-hidden='true'>{buffered.map((range,i)=><span key={i} style={{left:range.start+'%',width:(range.end-range.start)+'%'}}/>)}</div>{hoverTime!==undefined&&state.duration>0&&<span className='hive-player-hover-time' style={{left:Math.max(5,Math.min(95,hoverTime/state.duration*100))+'%'}}>{formatTime(hoverTime)}</span>}<input className='hive-player-timeline' aria-label='Позиция воспроизведения' type='range' min={0} max={state.duration || 1} step={0.1}
+        value={Math.min(state.time, state.duration || 1)} disabled={!available || !state.duration} onChange={event => seek(Number(event.target.value))} /></div>
       <div className='hive-player-controls-row'>
         <button type='button' aria-label={state.paused ? 'Воспроизвести' : 'Пауза'} disabled={!available} onClick={toggle}>{state.paused ? <Play size={22} fill='currentColor'/> : <Pause size={22} fill='currentColor'/>}</button>
         <button type='button' aria-label='Назад на 10 секунд' disabled={!available} onClick={() => seek(state.time - 10)}><RotateCcw size={18}/><small>10</small></button>
@@ -208,7 +214,8 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         <div className='hive-player-spacer'/>
         <button type='button' aria-label={state.muted ? 'Включить звук' : 'Выключить звук'} disabled={!available} onClick={() => { if (videoRef.current) videoRef.current.muted = !videoRef.current.muted }}>{state.muted || !state.volume ? <VolumeX size={19}/> : <Volume2 size={19}/>}</button>
         <input className='hive-player-volume' type='range' min={0} max={1} step={0.05} value={state.muted ? 0 : state.volume} aria-label='Громкость' disabled={!available} onChange={event => { if (videoRef.current) { videoRef.current.muted = false; videoRef.current.volume = Number(event.target.value) } }}/>
-        {settings.map(setting => <label key={setting.label} className='hive-player-setting'><span>{setting.label}</span><select aria-label={setting.label} value={setting.value} onChange={event => { setting.change(event.target.value); reveal() }}>
+        <button type='button' aria-label='Настройки плеера' aria-expanded={optionsOpen} onClick={()=>{setOptionsOpen(v=>!v);reveal()}}>⚙</button>
+        <div className='hive-player-extra-settings' data-open={optionsOpen||undefined}>{settings.map(setting => <label key={setting.label} className='hive-player-setting'><span>{setting.label}</span><select aria-label={setting.label} value={setting.value} onChange={event => { setting.change(event.target.value); reveal() }}>
           {setting.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select></label>)}
         {!!tracks.length && <label className='hive-player-setting'><span>Субтитры</span><select aria-label='Субтитры' value={subtitle} onChange={event => {
@@ -219,7 +226,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         <button type='button' aria-label='Заполнить экран' aria-pressed={fill} disabled={!available} onClick={() => { setFill(!fill); updatePersistentSetting('playbackFill', !fill) }}>▣</button>
         <label className='hive-player-setting'><span>Скорость</span><select aria-label='Скорость' value={String(rate)} onChange={event => { if (videoRef.current) videoRef.current.playbackRate = Number(event.target.value) }}>
           {[.5,.75,1,1.25,1.5,1.75,2].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
-        {document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
+        </div>{document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
         <button type='button' aria-pressed={theater} aria-label='Кинотеатральный режим' disabled={!available} onClick={() => setTheater(value => !value)}><Monitor size={19}/></button>
         <button type='button' aria-label={fullscreen || expanded ? 'Выйти из полноэкранного режима' : 'Полноэкранный режим'} disabled={!available && !fullscreen && !expanded} onClick={() => void toggleFullscreen()}>{fullscreen || expanded ? <Minimize size={20}/> : <Maximize size={20}/>}</button>
       </div>

@@ -32,8 +32,9 @@ try {
 
     }
     if (kind === 'movie') {
-      assert.ok(json.items.every(item=>!(Number(item.release_year)>0 && Number(item.release_year)<1970)),'old films leaked into curated listing')
-      assert.ok(json.items.every(item=>Number(item.vote_count)>=Math.max(150,Number(item.release_year)>=1970&&Number(item.release_year)<1980?2000:0,/[А-Яа-яЁё]/.test(item.title)?0:500,String(item.genres||'').split(/,\\s*/).includes('Documentary')?300:0)),'low-evidence films leaked into listing')
+      const classics=new Set([539,389,426,12493,311,62,935,567,213,37247,433,872,239,1092,118,654,947,1955,422,5156])
+      assert.ok(json.items.every(item=>!(Number(item.release_year)>0 && Number(item.release_year)<1970)||classics.has(item.id)),'old films leaked into curated listing')
+      assert.ok(json.items.every(item=>classics.has(item.id)&&Number(item.release_year)<1970||Number(item.vote_count)>=Math.max(150,Number(item.release_year)>=1970&&Number(item.release_year)<1980?2000:0,/[А-Яа-яЁё]/.test(item.title)?0:500,String(item.genres||'').split(/,\\s*/).includes('Documentary')?300:0)),'low-evidence films leaked into listing')
       if (sort==='default') console.log('Movie curation:',JSON.stringify({before:rawMovies,after:json.total,hidden:rawMovies-json.total}))
     }
     if (kind === 'movie' && sort === 'default') {

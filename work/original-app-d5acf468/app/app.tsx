@@ -14,6 +14,7 @@ const PrimaryViews = lazy(() => import('./cmps/views'))
 const Intro = lazy(() => import('./cmps/views/intro').then(module => ({ default: module.Intro })))
 const Voroforce = lazy(() => import('./voroforce').then(module => ({ default: module.Voroforce })))
 const FilmCardDialog = lazy(() => import('./cmps/views/film/view/film-card-dialog').then(module => ({ default: module.FilmCardDialog })))
+const FranchisePage = lazy(() => import('./cmps/workspace/franchise-page'))
 const PublicShowcase = lazy(() => import('./cmps/workspace/profile-showcase').then(module => ({ default: module.PublicShowcase })))
 const ProfileTicketNotice = lazy(() => import('./cmps/workspace/profile-ticket-notice'))
 
@@ -149,6 +150,8 @@ function MovieHive() {
 }
 
 const App = () => {
+  const franchise = /^\/franchise\/(-?\d+)\/(series|world|story)\/?$/.exec(location.pathname)
+  if (franchise && Number.isSafeInteger(Number(franchise[1]))) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем франшизу…</p>}><FranchisePage id={Number(franchise[1])} scope={franchise[2] as 'series'|'world'|'story'} /></Suspense>{accountConfigured && <Suspense fallback={null}><AccountSession /></Suspense>}</ThemeProvider>
   const showcaseToken = /^\/showcase\/([a-f0-9-]{36})$/iu.exec(location.pathname)?.[1]
   return showcaseToken
     ? <ThemeProvider><Suspense fallback={null}><PublicShowcase token={showcaseToken} /></Suspense></ThemeProvider>

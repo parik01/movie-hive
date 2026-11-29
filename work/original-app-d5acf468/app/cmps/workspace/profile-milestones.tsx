@@ -45,6 +45,7 @@ function FranchiseAchievements() {
   const [registry, setRegistry] = useState<FranchiseDefinition[]>([])
   const [groups, setGroups] = useState<CatalogSeries[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
+  const [artwork, setArtwork] = useState<Record<string,string>>({})
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [filter, setFilter] = useState<'all' | 'active' | 'earned' | 'locked'>('all')
   const [page, setPage] = useState(1)
@@ -95,12 +96,12 @@ function FranchiseAchievements() {
   const pages = Math.max(1, Math.ceil(filtered.length / perPage))
   const currentPage = Math.min(page, pages)
   const shown = filtered.slice((currentPage - 1) * perPage, currentPage * perPage)
-  const nameIds = shown.filter(item => item.title.startsWith('Киносерия №') && item.ids.length).map(item => item.key).join(',')
+  const nameIds = shown.filter(item => item.ids.length && (!artwork[item.key] || item.title.startsWith('Киносерия №'))).map(item => item.key).join(',')
   useEffect(() => {
     if (!nameIds) return
     const controller = new AbortController()
     const selected = rows.filter(row => nameIds.split(',').includes(row.key))
-    const ids = [...new Set(selected.flatMap(row => row.ids))]
+    const ids = [...new Set(selected.flatMap(row => row.ids.slice(0,2)))]
     const batches = Array.from({length: Math.ceil(ids.length / CATALOG_PAGE_SIZE)}, (_, index) => ids.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE))
     void Promise.all(batches.map(batch => lookupCatalog(batch.join(','), AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])))).then(values => {
       if (controller.signal.aborted) return
@@ -110,6 +111,8 @@ function FranchiseAchievements() {
         return first ? [[row.key, first.title]] : []
       }))
       setNames(old => ({...old, ...resolved}))
+      const covers = Object.fromEntries(selected.map(row => { const item = row.ids.map(id=>byId.get(id)).find(Boolean); return [row.key, item ? posterUrl(new Film(item)) || '-' : '-'] }))
+      setArtwork(old=>({...old,...covers}))
     }).catch(() => {})
     return () => controller.abort()
   }, [nameIds]) 
@@ -121,7 +124,7 @@ function FranchiseAchievements() {
     </div>
     {status === 'loading' && <p role='status'>Загружаем полный индекс франшиз…</p>}
     {status === 'error' && <p role='status'>Не удалось загрузить полный индекс франшиз.</p>}
-    {!!shown.length && <ul>{shown.map(item => <li key={item.key} data-earned={item.earned || undefined}><strong>{item.title}</strong><span>{item.earned ? 'Получено' : item.count + ' / ' + item.total + ' частей'}</span></li>)}</ul>}
+    {!!shown.length && <ul>{shown.map(item => <li key={item.key} data-earned={item.earned || undefined}><div className='hive-award-medal'>{artwork[item.key] && artwork[item.key]!=='-' ? <img src={artwork[item.key]} alt='' loading='lazy' decoding='async'/> : <FilmIcon size={26}/>}<span><Trophy size={17}/></span></div><div className='hive-award-copy'>{item.ids.length ? <a href={'/franchise/'+item.ids[0]+'/series'}><strong>{item.title}</strong></a> : <strong>{item.title}</strong>}<span>{item.earned ? 'Получено' : item.count + ' / ' + item.total + ' частей'}</span><progress aria-label={'Прогресс: '+item.title} value={item.earned?item.total:item.count} max={Math.max(1,item.total)}/></div></li>)}</ul>}
     {status === 'ready' && !shown.length && <p>В этой категории пока нет достижений.</p>}
     {pages > 1 && <div className='profile-franchise-filters'><button type='button' disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Назад</button><span>{currentPage} / {pages}</span><button type='button' disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Далее</button></div>}
   </section>

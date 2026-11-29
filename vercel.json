@@ -111,6 +111,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/franchise/:id(-?[0-9]+)/:scope(series|world|story)",
+      "destination": "/index.html"
+    },
+    {
       "source": "/showcase/:token([a-fA-F0-9-]{36})",
       "destination": "/index.html"
     }

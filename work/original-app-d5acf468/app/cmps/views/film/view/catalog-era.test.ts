@@ -27,6 +27,7 @@ it('filters the movie category without reducing series coverage',()=>{
   expect(publicMovieVisible(base)).toBe(true)
   expect(publicMovieVisible({...base,vote_count:149})).toBe(false)
   expect(publicMovieVisible({...base,release_year:1969,vote_count:20000})).toBe(false)
+  expect(publicMovieVisible({...base,id:539,release_year:1960,vote_count:20000})).toBe(true)
   expect(publicMovieVisible({...base,release_year:1975,vote_count:1999})).toBe(false)
   expect(publicMovieVisible({...base,release_year:1975,vote_count:2000})).toBe(true)
   expect(publicMovieVisible({...base,genres:'Documentary',vote_count:299})).toBe(false)

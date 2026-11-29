@@ -12,7 +12,7 @@ describe('personal recommendations', () => {
   }
   const item = (id: number, genres: string, vote_average = 7): CatalogSummary => ({ id, title: String(id), genres, vote_average })
   it('weights favorites and positive ratings without duplicate genres', () => {
-    expect(buildTaste(films)).toEqual({ kind: 'movie', genres: [['Drama', 8], ['Crime', 5], ['Mystery', 3]] })
+    expect(buildTaste(films)).toMatchObject({ kind: 'movie', genres: [['Drama', 8], ['Crime', 5], ['Mystery', 3]], disliked: [['Horror',2]] })
   })
   it('excludes known titles, adult content and unmatched genres, deduplicates and ranks', () => {
     const items = [item(1, 'Drama'), item(4, 'Drama'), item(5, 'Horror'), item(6, 'Drama, Crime'),
@@ -24,3 +24,5 @@ describe('personal recommendations', () => {
     expect(rankTasteCandidates([item(1, 'Drama')], {}, buildTaste({}))).toEqual([])
   })
 })
+
+it('learns directors, actors and negative ratings',()=>{const library:Record<string,FilmEntry>={'1':{favorite:true,details:{kind:'movie',genres:'Drama',cast:'Actor A',director:'Director A'}},'2':{rating:1,details:{kind:'movie',genres:'Horror'}}};const taste=buildTaste(library);expect(rankTasteCandidates([{id:3,title:'Match',director:'Director A',genres:'Drama'},{id:4,title:'Other',genres:'Drama, Horror'}],library,taste).map(x=>x.id)).toEqual([3,4])})
