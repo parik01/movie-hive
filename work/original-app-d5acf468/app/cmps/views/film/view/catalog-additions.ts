@@ -1,4 +1,5 @@
 import type { CatalogFilm } from './local-catalog'
+import { narutoMovies } from './naruto-movies'
 // Confirmed missing catalog metadata. Keep IDs consistent with TMDB, never synthesize playable sources.
 export const catalogAdditions: CatalogFilm[] = [{
   id: 76600, tmdb_id: 76600, tmdb_type: 'movie', kind: 'movie',
@@ -312,3 +313,5 @@ historicalSeriesAdditions.push(...[
   }
 ])
 catalogAdditions.push(...historicalSeriesAdditions)
+
+catalogAdditions.push(...narutoMovies)

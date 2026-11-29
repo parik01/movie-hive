@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
+import { narutoMovies } from './app/cmps/views/film/view/naruto-movies'
 import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
@@ -189,6 +190,16 @@ export function loadCatalogData(workRoot: URL) {
       if (item.imdb_id) existingImdb.set(imdbKey(item), item)
       keys.forEach(key => existingTitles.add(key))
     }
+  }
+  // Restore exact feature film identities; preserve local IDs and enrich from reference metadata.
+  for (const item of narutoMovies) {
+    const row = localCatalog.find(f=>f.id===item.id || (f.tmdb_type==='movie' && (Number(f.tmdb_id)===Number(item.tmdb_id) || f.imdb_id===item.imdb_id)))
+    if (!row) continue
+    const metadata = metadataById.get(Number(item.tmdb_id))
+    if (metadata && Number(metadata.release_year)===Number(item.release_year) && (!metadata.imdb_id || metadata.imdb_id===item.imdb_id)) {
+      for (const key of ['poster_path','backdrop_path','vote_count','vote_average','popularity'] as const) if (!row[key] && metadata[key]) row[key]=metadata[key]
+    }
+    Object.assign(row,{kind:'anime',tmdb_type:'movie',tmdb_id:item.tmdb_id,imdb_id:item.imdb_id,title:item.title,original_title:item.original_title,search_aliases:item.search_aliases,release_year:item.release_year,release_date:item.release_date,source_wikipedia:item.source_wikipedia})
   }
   const recognition = restoreRecognizedMovies(localCatalog, originalMetadata, russianLabels, wikiData, new Set([423204]))
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))

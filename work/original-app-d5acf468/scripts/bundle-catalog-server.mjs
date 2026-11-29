@@ -2,6 +2,7 @@ import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
+import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const app = new URL('../', import.meta.url)
 const target = new URL('../../catalog-runtime/catalog.cjs', import.meta.url)
@@ -15,6 +16,8 @@ await build({
 // Exercise the actual deploy artifact, not Vite's development middleware.
 const { loadCatalogData, createCatalogApi } = createRequire(import.meta.url)(fileURLToPath(target))
 const data = loadCatalogData(new URL('../../', import.meta.url))
+// Build the merged snapshot once, instead of reparsing and reconciling many files on cold starts.
+writeFileSync(new URL('../../catalog-runtime/snapshot.json',import.meta.url),JSON.stringify({localCatalog:data.localCatalog,collectionByFilm:data.collectionByFilm,hiveOnly:data.hiveOnly}))
 const api = createCatalogApi(data.localCatalog, data.collectionByFilm, data.hiveOnly)
 const rawMovies = data.localCatalog.filter(f=>f.kind==='movie' && f.tmdb_type!=='tv').length
 const server = createServer((req,res) => api(req,res,()=>{res.writeHead(404);res.end()}))
@@ -44,4 +47,11 @@ try {
     }
     console.log('Catalog smoke:',kind,sort,json.total,json.items.length,json.items.slice(0,5).map(item=>item.title+' ('+item.release_year+')').join(', '))
   }
+  const naruto=await (await fetch(base+'/api/catalog?kind=anime&q='+encodeURIComponent('Наруто'))).json()
+  const features=naruto.items.filter(item=>item.tmdb_type==='movie')
+  assert.equal(features.length,11,'Naruto feature film coverage')
+  assert.deepEqual(new Set(features.map(f=>Number(f.tmdb_id))),new Set([16907,16910,18861,20982,17581,36728,50723,75624,118406,317442,347201]))
+  const basic=await (await fetch(base+'/api/catalog/item?id=-2000020&basic=1')).json()
+  assert.equal(basic.film.title,'Наруто')
+  console.log('Naruto feature films:',features.map(f=>f.title).join(' | '),'posters:',features.filter(f=>f.poster_path||f.poster_url).length)
 } finally { await new Promise(resolve=>server.close(resolve)) }

@@ -14,7 +14,7 @@ import { EpisodeProgress } from './episode-progress'
 import { ProgressPill } from './episode-count'
 import { FilmCardPlayback } from './film-card-playback'
 import { FilmSharedCollections } from './film-shared-collections'
-import { loadCatalogDetails, loadSimilarShelf, type CatalogDetails, type CatalogFilters, type CatalogSummary } from './local-catalog'
+import { getCachedCatalogDetails, loadCatalogBasic, loadCatalogDetails, loadSimilarShelf, type CatalogDetails, type CatalogFilters, type CatalogSummary } from './local-catalog'
 import { knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import './film-card.css'
 
@@ -63,6 +63,7 @@ export function FilmCardDialog() {
   const [selection, setSelection] = useState<Film>()
   const captured = useRef(false)
   const [details, setDetails] = useState<{ id: number; data: CatalogDetails }>()
+  const [basicDetails,setBasicDetails] = useState<{id:number;data:CatalogDetails}>()
   const [retry, setRetry] = useState(0)
   const [failedId, setFailedId] = useState<number>()
   const [similarLoading, setSimilarLoading] = useState(false)
@@ -87,9 +88,10 @@ export function FilmCardDialog() {
   const filmId = isCatalogPage ? filmPageId : summary?.tmdbId
   const currentDetails = details && details.id === filmId ? details.data : undefined
   const film = useMemo(() => {
-    if (!currentDetails?.film) return summary
-    return new Film(summary ? { ...snapshotFilm(summary), ...currentDetails.film } : currentDetails.film)
-  }, [summary, currentDetails])
+    const record=currentDetails?.film ?? (basicDetails?.id===filmId ? basicDetails?.data.film : undefined)
+    if (!record) return summary
+    return new Film(summary ? {...snapshotFilm(summary),...record}:record)
+  }, [summary, currentDetails, basicDetails, filmId])
   const catalogError = filmId !== undefined && failedId === filmId
   const loading = filmId !== undefined && !currentDetails && !catalogError
   const entry = film ? library.films[film.tmdbId] ?? {} : {}
@@ -124,7 +126,7 @@ export function FilmCardDialog() {
   }
 
   useEffect(() => {
-    if (!open) { captured.current = false; setSelection(undefined); setDetails(undefined); return }
+    if (!open) { captured.current = false; setSelection(undefined); setDetails(undefined); setBasicDetails(undefined); return }
     if (filmPageId !== undefined) {
       if (!captured.current) shown.current = new Set()
       captured.current = true
@@ -140,8 +142,11 @@ export function FilmCardDialog() {
     if (!open || filmId === undefined) return
     const request = new AbortController()
     const id = filmId
-    setDetails(undefined)
+    const cached=getCachedCatalogDetails(id)
+    setDetails(cached?{id,data:cached}:undefined)
+    setBasicDetails(undefined)
     setFailedId(undefined)
+    if(!cached) void loadCatalogBasic(id,AbortSignal.any([request.signal,AbortSignal.timeout(10000)])).then(data=>{if(!request.signal.aborted&&data.film)setBasicDetails({id,data})}).catch(()=>{})
     loadCatalogDetails(id, request.signal)
       .then(data => {
         if (request.signal.aborted) return
@@ -187,7 +192,7 @@ export function FilmCardDialog() {
 
   const cast = film?.cast?.slice(0, 8) ?? []
   const directors = (film?.director?.split('|').map(name => name.trim()).filter(Boolean) ?? []).slice(0, 6)
-  const runtime = Number(currentDetails?.film?.runtime)
+  const runtime = Number(currentDetails?.film?.runtime ?? (basicDetails?.id===filmId ? basicDetails?.data.film?.runtime : undefined))
   const sourceTrailer = String(currentDetails?.film?.trailer_url ?? '')
   const verifiedTrailer = /^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com|rutube\.ru)\//i.test(sourceTrailer) ? sourceTrailer : ''
   const backdropPath = film?.backdrop ?? ''

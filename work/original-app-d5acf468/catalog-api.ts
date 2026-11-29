@@ -231,7 +231,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     const send = (value: unknown, status = 200) => {
       const cache = request.method === 'GET' && status === 200 && (route === '/api/catalog' || route === '/api/catalog/item')
       response.writeHead(status, {
-        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache ? 'no-cache' : 'private, no-store',
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache ? 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400' : 'private, no-store',
         ...(cache && { 'Vercel-CDN-Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400', 'Vercel-Cache-Tag': 'movie-hive-catalog' }),
       })
       response.end(JSON.stringify(value))
@@ -354,6 +354,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const { universe, members, known } = seriesFor(id)
         const film = byId.get(id)
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }) })
+        if (param('basic') === '1') return send({ film, related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         return void loadExtra(film).then(async extra => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)

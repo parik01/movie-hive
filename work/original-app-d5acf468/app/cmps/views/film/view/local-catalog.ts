@@ -84,6 +84,10 @@ export function getCachedCatalogDetails(id: number) {
   return cached.value
 }
 
+export async function loadCatalogBasic(id:number,signal?:AbortSignal) {
+  return catalogRequest<CatalogDetails>('/item',{id:String(id),basic:'1'},signal)
+}
+
 export async function loadCatalogDetails(id: number, signal?: AbortSignal): Promise<CatalogDetails> {
   signal?.throwIfAborted()
   const cached = getCachedCatalogDetails(id)

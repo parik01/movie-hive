@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { createCatalogApi as CreateCatalogApi } from '../work/original-app-d5acf468/catalog-api'
 import type { loadCatalogData as LoadCatalogData } from '../work/original-app-d5acf468/catalog-data'
 import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
 
 // Read-only catalog metadata snapshot for all deployments. Playback, accounts and rooms remain on the existing VPS.
 const upstream = 'https://lampac.48-102-181-54.sslip.io/movie-hive-api'
@@ -26,7 +27,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       if (!catalog) {
         // Load the bundled CommonJS engine inside the guarded block, not at module startup.
         const { loadCatalogData, createCatalogApi } = createRequire(resolve(process.cwd(), 'api/catalog-preview.js'))('../work/catalog-runtime/catalog.cjs') as { loadCatalogData: typeof LoadCatalogData; createCatalogApi: typeof CreateCatalogApi }
-        const data = loadCatalogData(pathToFileURL(resolve(process.cwd(),'work') + sep))
+        let data: ReturnType<typeof LoadCatalogData>
+        try { data = JSON.parse(readFileSync(resolve(process.cwd(),'work/catalog-runtime/snapshot.json'),'utf8')) } catch { data=loadCatalogData(pathToFileURL(resolve(process.cwd(),'work') + sep)) }
         catalog = createCatalogApi(data.localCatalog, data.collectionByFilm, data.hiveOnly)
       }
     } catch (error) {
