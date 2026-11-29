@@ -1,7 +1,6 @@
 import { Play } from 'lucide-react'
 import { createWatchActivityTracker, localWatchDay } from '@/store/watch-history'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import type { Film } from '@/vf/utils/films'
 import { episodeKey, isEpisodeComplete, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
@@ -10,7 +9,7 @@ import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings
 import { loadCatalogEpisodes } from './local-catalog'
 import { mergeEpisodeLists, type CatalogEpisode } from './episode-provider'
 import { EpisodeGrid } from './episode-grid'
-import { PlayerChrome, type PartNavigation } from './player-chrome'
+import { PlayerChrome, type PartNavigation, type PlayerSetting } from './player-chrome'
 import type Hls from 'hls.js'
 import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
@@ -424,10 +423,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     return { title: (offset < 0 ? 'Предыдущая серия' : 'Следующая серия') + ' · С' + target.season + ' Э' + target.episode,
       open: () => { void start(provider, { season: target.season, episode: target.episode }) } }
   }
-  const playerSettings = [
+  const playerSettings: PlayerSetting[] = [
     { label: 'Источник', value: provider,
     options: [{ value: 'auto', label: 'Автоматически' }, ...Object.entries(providerNames).map(([value, label]) => ({ value, label }))],
-    change: (value: string) => { setProvider(value); rememberPreference({ provider: value }); void start(value) },
+    change: (value: string) => { setProvider(value); rememberPreference({ provider: value }); if(source || error || loading) void start(value) },
+    note: provider === 'auto' && activeProvider ? providerNames[activeProvider] ?? activeProvider : undefined,
   }]
   if (episodic) playerSettings.push({ label: 'Автопереход', value: settings.autoplayNextEpisode ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('autoplayNextEpisode', value === 'on')) } })
   if (episodic) playerSettings.push({ label: 'Вы ещё смотрите?', value: settings.playbackCheckIn ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('playbackCheckIn', value === 'on')) } })
@@ -452,8 +452,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       if (hlsRef.current) hlsRef.current.nextLevel = level
     },
   })
-  if (audioOptions.length > 1) playerSettings.push({
-    label: 'Озвучка', value: String(audioIndex), options: audioOptions.map(option => ({ value: String(option.index), label: option.label })),
+  if (audioOptions.length > 0) playerSettings.push({
+    label: 'Озвучка', disabled:audioOptions.length===1, value: String(audioOptions.some(option=>option.index===audioIndex)?audioIndex:audioOptions[0].index), options: audioOptions.map(option => ({ value: String(option.index), label: option.label })),
     change: value => {
       const option = audioOptions.find(item => item.index === Number(value))
       const hls = hlsRef.current
@@ -465,23 +465,12 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     },
   })
 
+  if (!playerSettings.some(s=>s.label==='Качество видео')) playerSettings.push({label:'Качество видео',value:'current',options:[{value:'current',label:source?.label||'Авто'}],change:()=>{},disabled:true})
+  if (!playerSettings.some(s=>s.label==='Озвучка')) playerSettings.push({label:'Озвучка',value:'current',options:[{value:'current',label:source?'По умолчанию':'После запуска'}],change:()=>{},disabled:true})
+  const settingOrder=['Источник','Качество видео','Озвучка','Автопереход','Вы ещё смотрите?']
+  playerSettings.sort((a,b)=>settingOrder.indexOf(a.label)-settingOrder.indexOf(b.label))
   return <section className='film-card-playback' aria-label='Плеер'>
     {fallbackNote && <p className='film-card-hint' role='status'>{fallbackNote}</p>}
-    {!source && <div className='film-card-playback-quality'>
-      <span>Источник</span>
-      <Select value={provider} onValueChange={value => {
-        setProvider(value)
-        rememberPreference({ provider: value })
-        if (source || error || loading) void start(value)
-      }}>
-        <SelectTrigger aria-label='Источник видео' className='film-card-quality-trigger'><SelectValue /></SelectTrigger>
-        <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>
-          <SelectItem value='auto' className='workspace-genre-option'>Автоматически</SelectItem>
-          {Object.entries(providerNames).map(([id, name]) => <SelectItem key={id} value={id} className='workspace-genre-option'>{name}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      {provider === 'auto' && activeProvider && <span>{providerNames[activeProvider] ?? activeProvider}</span>}
-    </div>}
     {episodic && episodes === undefined && <div role='status'>
       <span className='sr-only'>Загружаем список серий.</span>
       <div className='film-card-skeleton film-card-skeleton-episodes' aria-hidden='true'><span /><span /><span /></div>

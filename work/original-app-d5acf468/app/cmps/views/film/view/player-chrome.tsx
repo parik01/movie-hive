@@ -5,7 +5,10 @@ import { ChevronLeft, ChevronRight, Maximize, Minimize, PictureInPicture2, Monit
 
 export type PartNavigation = { title: string; open: () => void }
 type Option = { value: string; label: string }
-type Setting = { label: string; value: string; options: Option[]; change: (value: string) => void }
+export type PlayerSetting = { label: string; value: string; options: Option[]; change: (value: string) => void; note?:string; disabled?:boolean }
+function SettingFields({settings,onChange}:{settings:PlayerSetting[];onChange?:()=>void}){
+ return <>{settings.map(setting=><label key={setting.label} className='hive-player-external-setting' data-setting={setting.label}><span>{setting.label==='Качество видео'?'Качество':setting.label}</span><select aria-label={setting.label} value={setting.value} disabled={setting.disabled} onChange={event=>{setting.change(event.target.value);onChange?.()}}>{setting.options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>{setting.note&&<strong className='hive-player-provider-note'>{setting.note}</strong>}</label>)}</>
+}
 function formatTime(seconds: number) {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0))
   const hours = Math.floor(total / 3600)
@@ -14,7 +17,7 @@ function formatTime(seconds: number) {
 }
 export function PlayerChrome({ children, videoRef, session, available, loading, previous, next, settings, error, segments, upNext }: {
   children: ReactNode; videoRef: RefObject<HTMLVideoElement | null>; session: string; available: boolean; loading: boolean;
-  previous?: PartNavigation; next?: PartNavigation; settings: Setting[]; error?: string; segments?: Pick<PlaybackSource, 'intro' | 'credits'>;
+  previous?: PartNavigation; next?: PartNavigation; settings: PlayerSetting[]; error?: string; segments?: Pick<PlaybackSource, 'intro' | 'credits'>;
   upNext?: { label: string; seconds?: number; open: () => void; cancel: () => void }
 }) {
   const surface = useRef<HTMLDivElement>(null)
@@ -167,8 +170,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     // Some browsers block the fullscreen API. Still enlarge the actual video to the viewport.
     setExpanded(true)
   }
-  return <div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined} data-fill={fill || undefined}
-    data-controls={visible || state.paused || loading || !available || !!error || !!upNext ? 'visible' : 'hidden'}
+  const immersive=fullscreen||expanded||theater
+  return <><div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined} data-fill={fill || undefined}
+    data-controls={visible || (immersive&&optionsOpen) || state.paused || loading || !available || !!error || !!upNext ? 'visible' : 'hidden'}
     onPointerMove={reveal} onPointerDown={reveal} onFocusCapture={reveal}
     onKeyDown={event => {
       reveal()
@@ -214,23 +218,20 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         <div className='hive-player-spacer'/>
         <button type='button' aria-label={state.muted ? 'Включить звук' : 'Выключить звук'} disabled={!available} onClick={() => { if (videoRef.current) videoRef.current.muted = !videoRef.current.muted }}>{state.muted || !state.volume ? <VolumeX size={19}/> : <Volume2 size={19}/>}</button>
         <input className='hive-player-volume' type='range' min={0} max={1} step={0.05} value={state.muted ? 0 : state.volume} aria-label='Громкость' disabled={!available} onChange={event => { if (videoRef.current) { videoRef.current.muted = false; videoRef.current.volume = Number(event.target.value) } }}/>
-        <button type='button' aria-label='Настройки плеера' aria-expanded={optionsOpen} onClick={()=>{setOptionsOpen(v=>!v);reveal()}}>⚙</button>
-        <div className='hive-player-extra-settings' data-open={optionsOpen||undefined}>{settings.map(setting => <label key={setting.label} className='hive-player-setting'><span>{setting.label}</span><select aria-label={setting.label} value={setting.value} onChange={event => { setting.change(event.target.value); reveal() }}>
-          {setting.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select></label>)}
-        {!!tracks.length && <label className='hive-player-setting'><span>Субтитры</span><select aria-label='Субтитры' value={subtitle} onChange={event => {
+        {immersive&&settings.length>0&&<><button type='button' aria-label='Настройки плеера' aria-expanded={optionsOpen} onClick={()=>{setOptionsOpen(v=>!v);reveal()}}>⚙</button><div className='hive-player-extra-settings' data-open={optionsOpen||undefined}><SettingFields settings={settings} onChange={reveal}/></div></>}
+        {!!tracks.length && <label className='hive-player-setting hive-player-inline-setting'><span className='sr-only'>Субтитры</span><select aria-label='Субтитры' value={subtitle} onChange={event => {
           const index = Number(event.target.value); subtitleChoice.current = index < 0 ? '' : tracks[index].language + ':' + tracks[index].label
           tracks.forEach((track,i) => { track.mode = i === index ? 'showing' : 'disabled' }); setSubtitle(index)
-        }}><option value={-1}>Выкл.</option>{tracks.map((track,i) => <option key={i} value={i}>{track.label || track.language || 'Дорожка ' + (i+1)}</option>)}</select></label>}
+        }}><option value={-1}>Субт.: выкл.</option>{tracks.map((track,i) => <option key={i} value={i}>{track.label || track.language || 'Дорожка ' + (i+1)}</option>)}</select></label>}
         {subtitle >= 0 && <label className='hive-player-setting'><span>Задержка субтитров</span><select aria-label='Задержка субтитров' value={delay} onChange={event => setDelay(Number(event.target.value))}>{[-3,-2,-1,-.5,0,.5,1,2,3].map(value => <option key={value} value={value}>{value} с</option>)}</select></label>}
         <button type='button' aria-label='Заполнить экран' aria-pressed={fill} disabled={!available} onClick={() => { setFill(!fill); updatePersistentSetting('playbackFill', !fill) }}>▣</button>
-        <label className='hive-player-setting'><span>Скорость</span><select aria-label='Скорость' value={String(rate)} onChange={event => { if (videoRef.current) videoRef.current.playbackRate = Number(event.target.value) }}>
+        <label className='hive-player-setting hive-player-inline-setting'><span className='sr-only'>Скорость</span><select aria-label='Скорость' value={String(rate)} onChange={event => { if (videoRef.current) videoRef.current.playbackRate = Number(event.target.value) }}>
           {[.5,.75,1,1.25,1.5,1.75,2].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
-        </div>{document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
+        {document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
         <button type='button' aria-pressed={theater} aria-label='Кинотеатральный режим' disabled={!available} onClick={() => setTheater(value => !value)}><Monitor size={19}/></button>
         <button type='button' aria-label={fullscreen || expanded ? 'Выйти из полноэкранного режима' : 'Полноэкранный режим'} disabled={!available && !fullscreen && !expanded} onClick={() => void toggleFullscreen()}>{fullscreen || expanded ? <Minimize size={20}/> : <Maximize size={20}/>}</button>
       </div>
       {notice && <p role='status'>{notice}</p>}
     </div>}
-  </div>
+  </div>{!immersive&&settings.length>0&&<div className='hive-player-external-settings' role='group' aria-label='Настройки воспроизведения'><SettingFields settings={settings}/></div>}</>
 }
