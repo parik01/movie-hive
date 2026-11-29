@@ -1039,3 +1039,23 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 .account-profile-modal :is(p,small){font-size:13px;line-height:1.5}
 .account-profile-modal :is(button,summary,input):focus-visible{outline:2px solid var(--cinema-accent);outline-offset:2px}
 .account-profile-modal details[open]>summary{margin-bottom:8px}
+
+/* Focused profile settings navigation */
+.account-profile-modal-heading h2{flex:1;min-width:0}
+.account-profile-modal-body{gap:18px;padding:20px;min-height:250px}
+.profile-settings-identity{display:flex;align-items:center;gap:14px;padding:8px 0 12px}
+.profile-settings-identity>div:last-child{display:grid;gap:3px}
+.profile-settings-identity .workspace-profile-avatar{width:52px;height:52px;flex:none}
+.profile-settings-identity small,.profile-settings-menu small{color:var(--cinema-muted);font-weight:400}
+.profile-settings-menu{display:grid;gap:6px}
+.profile-settings-menu>button{display:grid;grid-template-columns:22px minmax(0,1fr) 18px;align-items:center;gap:12px;min-height:60px;padding:10px 12px;border:1px solid transparent;border-radius:12px;text-align:left;background:var(--cinema-raised);color:var(--cinema-ink);cursor:pointer}
+.profile-settings-menu>button>span{display:grid;gap:3px}
+.profile-settings-menu>button>svg:last-child{color:var(--cinema-muted)}
+.profile-settings-menu>button:hover{border-color:var(--cinema-line);filter:brightness(1.08)}
+.profile-settings-menu>.profile-settings-signout{margin-top:8px;color:#ee9797}
+.profile-settings-form{display:grid;gap:16px}
+.profile-settings-form label{display:grid;gap:8px;font-size:13px}
+.profile-settings-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}
+.profile-settings-form input:not([type=checkbox]){min-height:42px;border-radius:9px;padding:9px}
+.account-profile-modal .profile-settings-save{margin-top:6px;text-align:center;background:var(--cinema-accent);color:var(--cinema-accent-ink);font-weight:650}
+@media(max-width:480px){.account-profile-modal-body{padding:14px}.account-profile-modal-heading{padding:12px}.account-profile-modal-heading h2{font-size:17px}}
