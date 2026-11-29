@@ -26,6 +26,9 @@ interface Room {
   bracket?: { queue: Candidate[]; entrants: Candidate[]; winners: Candidate[]; history: Candidate[]; round: number; match: number }
   attempts: number
   practiceVotes: number
+  voteRound?: number
+  voteMatches?: Candidate[]
+  voteFinal?: boolean
   mode: ChoiceMode
   players: string[]
   phase: ChoiceState['phase']
@@ -242,10 +245,20 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
     }
   }
 
+  function finishVoteDeck(room: Room) {
+    const matches = room.voteMatches ?? []
+    if (!matches.length) return false
+    if (matches.length===1) reveal(room,matches[0])
+    else {room.options=[...matches];room.votes.clear();room.voteFinal=true;room.phase='vote';room.notice='Общие варианты найдены. Выберите победителя вместе.';room.revision++}
+    return true
+  }
+
   function pickVoteFilm(room: Room) {
     const excluded = new Set(room.used)
     for (const film of films) if (!eligible(room, film)) excluded.add(film.id)
     const chosen = drawVote([...room.playerData.values()].map(data => data.taste), excluded)
+    if(!chosen && finishVoteDeck(room)) return
+    room.voteRound=(room.voteRound??0)+1
     present(room, chosen ? [byId.get(chosen.id)!] : [], 1)
   }
 
@@ -298,6 +311,9 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
     room.vetoed.clear()
     room.replay.clear()
     room.practiceVotes = 0
+    room.voteRound=0
+    room.voteMatches=[]
+    room.voteFinal=false
     if (room.mode === 'veto') room.vetoQuestions = sample([...vetoes], 4).map(([key]) => key)
     startRoom(room)
   }
@@ -368,14 +384,16 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
     } else if (action === 'roll' && room.phase === 'showdown') {
       room.roll = randomInt(1, 7)
       reveal(room, room.options[room.roll <= 3 ? 0 : 1])
-    } else if (action === 'vote' && room.mode === 'vote' && room.phase === 'vote') {
+    } else if (action === 'vote' && room.mode === 'vote' && room.phase === 'vote' && !room.voteFinal) {
       if (room.votes.has(player) || (data.value !== 'yes' && data.value !== 'skip')) return decline('Голос недоступен.')
       room.votes.set(player, data.value === 'yes' ? 1 : 0)
       if (room.votes.size === room.settings.size) {
-        if ([...room.votes.values()].every(value => value === 1)) reveal(room, room.options[0])
-        else { room.attempts++; pickVoteFilm(room) }
+        if ([...room.votes.values()].every(value => value === 1)) (room.voteMatches??=[]).push(room.options[0])
+        else room.attempts++
+        if ((room.voteRound??0)>=5 && finishVoteDeck(room)) return
+        pickVoteFilm(room)
       }
-    } else if (action === 'pick' && room.phase === 'vote' && room.mode !== 'vote') {
+    } else if (action === 'pick' && room.phase === 'vote' && (room.mode !== 'vote'||room.voteFinal)) {
       if (room.votes.has(player)) return decline('Вы уже проголосовали.')
       const key = Number(data.key)
       if (!Number.isInteger(data.key) || !room.options[key]) return decline('Выберите вариант.')
@@ -386,6 +404,10 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
         const highest = Math.max(...counts)
         const leaders = room.options.filter((_, index) => counts[index] === highest)
         if (room.mode === 'tournament') finishMatch(room, leaders[randomInt(leaders.length)])
+        else if (['evening','chain','envelopes','shelves'].includes(room.mode) && room.options.length>2) {
+          const ranked=sample(room.options,room.options.length).sort((x,y)=>counts[room.options.indexOf(y)]-counts[room.options.indexOf(x)])
+          room.options=ranked.slice(0,2);room.votes.clear();room.notice='Два финалиста определены. Последнее голосование!';room.revision++
+        }
         else if (room.settings.size > 2) reveal(room, leaders[randomInt(leaders.length)])
         else if (a === b) reveal(room, room.options[a])
         else if (room.mode === 'blind') {
@@ -427,7 +449,7 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
       mode: room.mode, players: room.players.length, phase: room.phase, revision: room.revision,
       mine: room.players[room.turn % room.settings.size] === actor,
       submitted: room.phase === 'setup' ? room.inputs.has(actor) : room.votes.has(actor),
-      step: room.filters.length, filters: room.filters,
+      step: room.filters.length, filters: room.filters, voteRound:room.voteRound, voteFinal:room.voteFinal,
       matches: room.mode === 'evening' ? sharedPreferences([...room.inputs.values()]) : undefined,
       vetoQuestions: room.vetoQuestions, roll: room.roll,
       options: room.options.map((film, key) => {
@@ -465,11 +487,11 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
     }
     const humanVote = room.votes.get(player)
     if (room.phase === 'vote' && humanVote !== undefined && !room.votes.has(practicePartner)) {
-      if (room.mode === 'vote') {
+      if (room.mode === 'vote' && !room.voteFinal) {
         act(room, practicePartner, 'vote', { value: room.attempts > 0 || randomInt(4) !== 0 ? 'yes' : 'skip', revision: room.revision })
         return
       }
-      const key = room.practiceVotes++ === 0 && room.mode !== 'veto'
+      const key = room.practiceVotes++ === 0 && room.mode !== 'veto' && !room.voteFinal
         ? randomInt(room.options.length) : humanVote
       act(room, practicePartner, 'pick', { key, revision: room.revision })
     }
