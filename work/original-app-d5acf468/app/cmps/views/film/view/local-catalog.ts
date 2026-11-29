@@ -1,6 +1,6 @@
 import { ERA_POLICY, legacyArchivedMovieIds } from './catalog-era'
 import { catalogAdditions } from './catalog-additions'
-import { cinemaUniverseFor } from './cinema-universes'
+import { cinemaUniverseFor, cinemaWorldRelation } from './cinema-universes'
 import { resolveStoryGroup } from './connected-stories'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
@@ -101,7 +101,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     const world = cinemaUniverseFor(id, details.film.imdb_id, isTv ? 'tv' : 'movie')
     const ids: readonly number[] | undefined = isTv ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
     transportSignal.throwIfAborted()
-    const candidates = new Map(details.related.map(item => [item.id, item]))
+    const candidates = new Map([...details.related, ...(details.cinematicUniverse?.items??[])].map(item => [item.id, item]))
     const wanted = [...new Set([...(ids ?? []), ...(world?.ids ?? []), ...(world?.seriesIds ?? [])])].filter(part => part !== id && !candidates.has(part))
     try {
       const pages = await Promise.all(Array.from({ length: Math.ceil(wanted.length / CATALOG_PAGE_SIZE) }, (_, index) =>
@@ -138,7 +138,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     transportSignal.throwIfAborted()
     const sameWorld = !!connected && connected.key === world?.key
     const relationById = new Map(sameWorld ? connected!.items.map(item => [item.id, item.relation] as const) : [])
-    const combinedWorldItems = orderedFilmParts([...universeItems, ...(sameWorld ? connected!.items : [])]).filter((item,index,all) => !sameCatalogIdentity(item, details.film!) && all.findIndex(other => sameCatalogIdentity(item,other)) === index).map(item => ({ ...item, ...(relationById.has(item.id) && { relation: relationById.get(item.id) }) }))
+    const combinedWorldItems = orderedFilmParts([...universeItems, ...(sameWorld ? connected!.items : [])]).filter((item,index,all) => !sameCatalogIdentity(item, details.film!) && all.findIndex(other => sameCatalogIdentity(item,other)) === index).map(item => ({ ...item, ...((relationById.get(item.id)||cinemaWorldRelation(item.imdb_id)) && { relation: relationById.get(item.id)||cinemaWorldRelation(item.imdb_id) }) }))
     const separateStory = !sameWorld && connected?.items.length ? connected : undefined
     // Preserve server-provided TV links without counting them as film installments.
     const fallbackStory = !world && !legacyUniverse && isTv && details.related.length ? { title: 'Связанные произведения', items: details.related.filter(item => item.id !== id).map(item => ({ ...item, relation: 'Связанное произведение' })) } : undefined
