@@ -267,7 +267,7 @@ function FriendProfilePrivacy({ userId }: { userId: string }) {
       if (!request.signal.aborted) setStatus('Не удалось загрузить настройки приватности.')
     })
     return () => request.abort()
-  }, [userId]
+  }, [userId])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
