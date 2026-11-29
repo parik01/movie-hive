@@ -1,4 +1,5 @@
 import { connectedStories } from './connected-stories'
+import { curatedFranchises } from './curated-franchises'
 import { narutoMovieIds, narutoMovies } from './naruto-movies'
 
 // Cross-series worlds, separate from sequential film collections.
@@ -15,6 +16,8 @@ export const wandaVisionCatalogIds = [1000085271, 1000138501, 1000213375, -10417
 interface Universe { key: string; title: string; ids: readonly number[]; seriesIds?: readonly number[]; imdbIds?: readonly string[] }
 
 const explicitUniverses: readonly Universe[] = [
+  ...curatedFranchises.filter(group=>group.seriesIds.length>0).map(group=>({key:group.key,title:group.title.split(' · ')[0]+' · вселенная',ids:group.ids,seriesIds:group.seriesIds})),
+  {key:'evangelion-world',title:'Вселенная Евангелиона',ids:[-2002759,-2003784,75629,-2003786,-2000031,-2000032],seriesIds:[-2000030,-1001925]},
   { key:'naruto', title:'Вселенная Наруто', ids:narutoMovieIds, seriesIds:[-2000020,-2001735], imdbIds:narutoMovies.map(f=>String(f.imdb_id)) },
   { key: 'mcu', title: 'Кинематографическая вселенная Marvel', ids: [1726,1724,10138,10195,1771,24428,68721,76338,100402,118340,99861,102899,271110,284052,283995,315635,284053,284054,299536,363088,299537,299534,429617,497698,566525,524434,634649,453395,616037,505642,640146,447365,609681,533535,822119,986056,617126,969681], seriesIds: [...wandaVisionCatalogIds,1000084958], imdbIds: mcuSeriesImdbIds },
   { key: 'wizarding-world', title: 'Волшебный мир Гарри Поттера', ids: [671,672,673,674,675,767,12444,12445,259316,338952,338953] },

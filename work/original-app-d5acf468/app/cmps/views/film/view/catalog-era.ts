@@ -1,3 +1,4 @@
+import { curatedFranchiseIds } from './curated-franchises'
 // Public discovery policy. Never delete archived entries or personal library data.
 export const EARLIEST_MOVIE_YEAR = 1970
 export const ERA_POLICY = '1970-curated-movies-v2'
@@ -13,6 +14,7 @@ type MovieRecord = { id: number; kind?: string | number; tmdb_type?: string | nu
 // Archived records remain accessible by ID, import, franchise and personal shelves.
 export function publicMovieVisible(film: MovieRecord) {
   if (film.tmdb_type === 'tv' || (film.kind !== 'movie' && (film.kind || film.tmdb_type !== 'movie'))) return true
+  if (curatedFranchiseIds.has(film.id)) return true
   const year = Number(film.release_year)
   if (Number.isFinite(year) && year > 0 && year < EARLIEST_MOVIE_YEAR) return preservedClassicIds.has(film.id)
   const votes = Number(film.vote_count)

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
+import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } from './app/cmps/views/film/view/curated-franchises'
 import { narutoMovies } from './app/cmps/views/film/view/naruto-movies'
 import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
@@ -202,6 +203,35 @@ export function loadCatalogData(workRoot: URL) {
     Object.assign(row,{kind:'anime',tmdb_type:'movie',tmdb_id:item.tmdb_id,imdb_id:item.imdb_id,title:item.title,original_title:item.original_title,search_aliases:item.search_aliases,release_year:item.release_year,release_date:item.release_date,source_wikipedia:item.source_wikipedia})
   }
   const recognition = restoreRecognizedMovies(localCatalog, originalMetadata, russianLabels, wikiData, new Set([423204]))
+  // Fill curated gaps after generic imports. Keep existing IDs and provider metadata.
+  const rowsById = new Map(localCatalog.map(f=>[f.id,f]))
+  for(const item of curatedFranchiseMovies){
+    const metadata = item.tmdb_id ? metadataById.get(Number(item.tmdb_id)) : undefined
+    const existing = rowsById.get(item.id)
+    if(existing && Number(existing.release_year)!==Number(item.release_year)) {
+      console.warn('Curated identity year mismatch:',item.id,existing.title,item.title)
+      continue
+    }
+    const row:CatalogFilm=existing??{...item}
+    if(!existing){localCatalog.push(row);rowsById.set(row.id,row)}
+    if(metadata && Number(metadata.release_year)===Number(item.release_year) && (!item.imdb_id || !metadata.imdb_id || item.imdb_id===metadata.imdb_id)){
+      for(const key of ['poster_path','backdrop_path','vote_count','vote_average','popularity','imdb_id','runtime','overview'] as const)if(!row[key]&&metadata[key])row[key]=metadata[key]
+    }
+    row.kind=item.kind;row.tmdb_type='movie'
+    if(!existing || !/[А-Яа-яЁё]/.test(row.title))row.title=item.title
+    if(!row.original_title)row.original_title=item.original_title
+    if(item.tmdb_id&&!row.tmdb_id)row.tmdb_id=item.tmdb_id
+    if(item.imdb_id&&!row.imdb_id)row.imdb_id=item.imdb_id
+    row.search_aliases=[...new Set([String(row.search_aliases||''),item.title,item.original_title,item.search_aliases].filter(Boolean))].join('|')
+    if(item.source_wikipedia&&!row.source_wikipedia)row.source_wikipedia=item.source_wikipedia
+  }
+  for(const group of curatedFranchises)for(const id of group.ids){
+    const row=rowsById.get(id);if(!row)continue
+    row.search_aliases=[...new Set([String(row.search_aliases||''),group.title.split(' · ')[0],franchiseSearchAliases[id]].filter(Boolean))].join('|')
+  }
+  for(const [id,alias] of Object.entries(franchiseSearchAliases)){const row=rowsById.get(Number(id));if(row)row.search_aliases=[String(row.search_aliases||''),alias].filter(Boolean).join('|')}
+  const hunter=rowsById.get(-1001536);if(hunter){hunter.title='Охотник × Охотник';hunter.search_aliases='Hunter x Hunter|Охотник х Охотник (2011)'}
+  const pokemonSpecial=rowsById.get(36897);if(pokemonSpecial){pokemonSpecial.kind='anime';pokemonSpecial.title='Покемон: Возвращение Мьюту'}
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt2632424: 'Древние|Первородные|The Originals',

@@ -8,13 +8,13 @@ const app = new URL('../', import.meta.url)
 const target = new URL('../../catalog-runtime/catalog.cjs', import.meta.url)
 await build({
   absWorkingDir: fileURLToPath(app),
-  stdin: { contents: "export { loadCatalogData } from './catalog-data'; export { createCatalogApi } from './catalog-api';", resolveDir: fileURLToPath(app), loader: 'ts' },
+  stdin: { contents: "export { loadCatalogData } from './catalog-data'; export { createCatalogApi } from './catalog-api'; export { curatedFranchises, curatedFranchiseIds } from './app/cmps/views/film/view/curated-franchises';", resolveDir: fileURLToPath(app), loader: 'ts' },
   outfile: fileURLToPath(target), bundle: true, platform: 'node', format: 'cjs', target: 'node20',
   define: { 'import.meta.env': '{}' },
   logLevel: 'info'
 })
 // Exercise the actual deploy artifact, not Vite's development middleware.
-const { loadCatalogData, createCatalogApi } = createRequire(import.meta.url)(fileURLToPath(target))
+const { loadCatalogData, createCatalogApi, curatedFranchises, curatedFranchiseIds } = createRequire(import.meta.url)(fileURLToPath(target))
 const data = loadCatalogData(new URL('../../', import.meta.url))
 // Build the merged snapshot once, instead of reparsing and reconciling many files on cold starts.
 writeFileSync(new URL('../../catalog-runtime/snapshot.json',import.meta.url),JSON.stringify({localCatalog:data.localCatalog,collectionByFilm:data.collectionByFilm,hiveOnly:data.hiveOnly}))
@@ -36,8 +36,8 @@ try {
     }
     if (kind === 'movie') {
       const classics=new Set([539,389,426,12493,311,62,935,567,213,37247,433,872,239,1092,118,654,947,1955,422,5156])
-      assert.ok(json.items.every(item=>!(Number(item.release_year)>0 && Number(item.release_year)<1970)||classics.has(item.id)),'old films leaked into curated listing')
-      assert.ok(json.items.every(item=>classics.has(item.id)&&Number(item.release_year)<1970||Number(item.vote_count)>=Math.max(150,Number(item.release_year)>=1970&&Number(item.release_year)<1980?2000:0,/[А-Яа-яЁё]/.test(item.title)?0:500,String(item.genres||'').split(/,\\s*/).includes('Documentary')?300:0)),'low-evidence films leaked into listing')
+      assert.ok(json.items.every(item=>!(Number(item.release_year)>0 && Number(item.release_year)<1970)||classics.has(item.id)||curatedFranchiseIds.has(item.id)),'old films leaked into curated listing')
+      assert.ok(json.items.every(item=>curatedFranchiseIds.has(item.id)||classics.has(item.id)&&Number(item.release_year)<1970||Number(item.vote_count)>=Math.max(150,Number(item.release_year)>=1970&&Number(item.release_year)<1980?2000:0,/[А-Яа-яЁё]/.test(item.title)?0:500,String(item.genres||'').split(/,\\s*/).includes('Documentary')?300:0)),'low-evidence films leaked into listing')
       if (sort==='default') console.log('Movie curation:',JSON.stringify({before:rawMovies,after:json.total,hidden:rawMovies-json.total}))
     }
     if (kind === 'movie' && sort === 'default') {
@@ -46,6 +46,20 @@ try {
       assert.ok(json.items.slice(0,16).every(item=>Number(item.release_year)>=new Date().getUTCFullYear()-2),'old films in first 16 current movies')
     }
     console.log('Catalog smoke:',kind,sort,json.total,json.items.length,json.items.slice(0,5).map(item=>item.title+' ('+item.release_year+')').join(', '))
+  }
+  for(const group of curatedFranchises){
+    const known=data.localCatalog.filter(f=>group.ids.includes(f.id)&&f.tmdb_type!=='tv')
+    const missing=group.ids.filter(id=>!known.some(f=>f.id===id))
+    assert.equal(missing.length,0,group.title+' missing IDs: '+missing.join(','))
+    const result=await (await fetch(base+'/api/catalog/item?id='+group.ids[0]+'&basic=1')).json()
+    assert.equal(result.related.filter(f=>group.ids.includes(f.id)).length,group.ids.length-1,group.title+' incomplete links')
+    console.log('Franchise audit:',group.title,known.length+'/'+group.ids.length,'posters:',known.filter(f=>f.poster_path||f.poster_url).length)
+  }
+  for(const id of [951491,695721,1687,871,1685,1688,1705,49018]){
+    const item=data.localCatalog.find(f=>f.id===id)
+    assert.ok(item,'missing protected film '+id)
+    const q=await(await fetch(base+'/api/catalog?kind=movie&q='+encodeURIComponent(item.title))).json()
+    assert.ok(q.items.some(f=>f.id===id),'protected film not searchable '+id)
   }
   const naruto=await (await fetch(base+'/api/catalog?kind=anime&q='+encodeURIComponent('Наруто'))).json()
   const features=naruto.items.filter(item=>item.tmdb_type==='movie')

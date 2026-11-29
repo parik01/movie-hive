@@ -1,9 +1,11 @@
 import type { CatalogSummary } from './local-catalog'
 import { narutoMovieIds } from './naruto-movies'
+import { curatedFranchises } from './curated-franchises'
 
 // Explicit story continuities for entries missing a collection ID in the catalog.
 // These are catalog/TMDB movie IDs, not title-based guesses. Do not merge reboots.
 const knownFilmSeries = [
+  ...curatedFranchises,
   { key: 'naruto-movies', title: 'Наруто · полнометражные фильмы', ids: narutoMovieIds },
   { key: 'spider-man-holland', title: 'Человек-паук · Том Холланд', ids: [315635, 429617, 634649, 969681] },
   { key: 'spider-man-raimi', title: 'Человек-паук · Тоби Магуайр', ids: [557, 558, 559] },
