@@ -217,6 +217,7 @@ function Setup({ mode, send, busy, questions, settings, local }: {
 export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode; inviteCode?: string; onBack: () => void }) {
   const [player] = useState(getPlayerId)
   const [room, setRoom] = useState<ChoiceState>()
+  const [revealed, setRevealed] = useState('')
   const [joinCode, setJoinCode] = useState(inviteCode)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -338,7 +339,11 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
   const locked = busy || offline || curtain
   const step = room && chainSteps[room.step]
   const winner = room?.winner
-  const canVote = mode === 'vote' && room?.phase === 'vote' && !room.submitted && !locked
+  const revealKey = room?.phase==='done'&&winner ? room.code+':'+room.revision+':'+winner.id : ''
+  const isRevealed = !!revealKey&&revealed===revealKey
+  const canVote = mode === 'vote' && room?.phase === 'vote' && !room.voteFinal && !room.submitted && !locked
+  const stage = !room ? '' : room.phase==='done' ? 'Финал' : room.phase==='setup' ? 'Подготовка' : room.phase==='showdown' ? 'Решающий бросок' : room.phase==='relax' ? 'Новые условия' : mode==='tournament'&&room.bracket ? ['','Четвертьфинал','Полуфинал','Финал'][room.bracket.round] : mode==='vote'&&room.voteFinal ? 'Финальное голосование' : mode==='vote' ? 'Скрытое голосование' : room.phase==='turn' ? 'По очереди' : room.options.length===2 ? 'Два финалиста' : 'Отбор кандидатов'
+  const progress = room?.phase==='done'?100:mode==='chain'&&room?.phase==='turn'?Math.round(room.step/chainSteps.length*100):mode==='elimination'&&room?.phase==='turn'?Math.max(0,Math.round((8-room.options.length)/7*100)):mode==='vote'&&room?.voteRound?Math.min(100,room.voteRound/5*100):mode==='tournament'&&room?.bracket?Math.round(room.bracket.winners.length/7*100):undefined
   const swipe = (event: PointerEvent<HTMLDivElement>) => {
     const start = swipeStart.current
     swipeStart.current = undefined
@@ -413,10 +418,22 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         <h2>Передайте устройство игроку {room.seat}</h2>
         <button type='button' className='workspace-primary' onClick={() => setCurtain(false)}>Я игрок {room.seat}</button>
       </div> : <>
+        <div className='choice-stage' aria-label='Этап игры'>
+          <span className='choice-stage-label'>{stage}</span>
+          <strong>{room.phase==='done'?'Выбор сделан':mode==='vote'&&room.voteFinal?room.options.length+' общих вариантов':mode==='vote'&&room.voteRound?'Карточка '+room.voteRound:mode==='tournament'&&room.bracket?'Пара '+room.bracket.match:room.options.length>0?room.options.length+' вариантов':room.phase==='setup'?'Соберите свои предпочтения':'Обсудите условия'}</strong>
+          {progress!==undefined&&<progress className='choice-stage-progress' value={progress} max={100} aria-label='Прогресс игры'/>}
+        </div>
         {room.notice && <p role='status'>{room.notice}</p>}
-        {!!room.roll && <p role='status' className='choice-dice-result'><Dices size={24} aria-hidden='true' /> На кубике выпало {room.roll}. Выбран вариант {room.roll <= 3 ? 1 : 2}.</p>}
+        {!!room.roll && isRevealed && <p role='status' className='choice-dice-result'><Dices size={24} aria-hidden='true' /> На кубике выпало {room.roll}. Выбран вариант {room.roll <= 3 ? 1 : 2}.</p>}
         {!!room.matches?.length && <p>Совпали пожелания · {room.matches.join(' · ')}</p>}
-        {room.phase === 'done' && winner && <>
+        {room.phase==='done'&&winner&&!isRevealed&&<div className='choice-final-stage choice-reveal'>
+          <Disc3 size={54} aria-hidden='true'/>
+          <span className='choice-stage-label'>РЕЗУЛЬТАТ ИГРЫ</span>
+          <h2>{mode==='blind'?'Какой фильм скрывался за сюжетом?':mode==='envelopes'?'Кинобобина выбрана':mode==='tournament'?'Победитель турнира определён':'Ваш фильм на вечер выбран'}</h2>
+          <p>Откройте результат, когда будете готовы.</p>
+          <button className='workspace-primary' type='button' onClick={()=>setRevealed(revealKey)}>Открыть результат</button>
+        </div>}
+        {room.phase === 'done' && winner && isRevealed && <>
           {mode === 'envelopes' && <Disc3 size={48} className='choice-reel-result' aria-hidden='true' />}
           <button className='choice-film choice-winner' onClick={() => openFilm(new Film(winner))}>
             <FilmTile film={winner} /><span>Открыть карточку</span>
@@ -442,12 +459,12 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
             onClick={() => send('turn', { value })}>{label}</button>)}</div>
         </>}
         {mode === 'elimination' && room.phase === 'turn' && <p role='status'>{room.mine ? 'Вычеркните один фильм' : 'Ход второго игрока'}</p>}
-        {room.bracket && <TournamentBracket bracket={room.bracket} />}
+        {room.bracket && (room.phase!=='done'||isRevealed) && <TournamentBracket bracket={room.bracket} />}
         {room.phase === 'vote' && <p role='status'>{room.submitted ? 'Выбор принят. Ждём остальных игроков.' :
-          mode === 'vote' ? 'Свайп вправо — смотрим, влево — пропускаем' : mode === 'veto' ? 'Примите фильм или используйте вето.' :
+          mode === 'vote' ? room.voteFinal ? 'Выберите один из общих тайтлов.' : 'Свайп вправо — смотрим, влево — пропускаем. Совпадения откроются в финале.' : mode === 'veto' ? 'Примите фильм или используйте вето.' :
             mode === 'tournament' || room.settings.size > 2 ? 'Выберите один вариант. При равенстве голосов решит жребий.' : 'Выберите один вариант. Совпадение определит фильм.'}</p>}
         {room.phase === 'showdown' && <p role='status'>Остались два выбранных сюжета. Кубик решит, что смотреть.</p>}
-        {mode === 'vote' && room.options[0]?.film && <div className='choice-swiper' tabIndex={0} ref={swipeTarget}
+        {mode === 'vote' && !room.voteFinal && room.options[0]?.film && <div key={room.options[0].film.id} className='choice-swiper' tabIndex={0} ref={swipeTarget}
           onPointerDown={event => {
             if (event.pointerType === 'touch' || event.pointerType === 'pen') {
               swipeStart.current = event.clientX
@@ -456,11 +473,11 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
           }} onPointerUp={swipe} onPointerCancel={() => { swipeStart.current = undefined }}>
           <FilmTile key={room.options[0].film.id} film={room.options[0].film} />
         </div>}
-        {mode === 'vote' && room.phase === 'vote' && <div className='choice-options'>
-          <button type='button' disabled={!canVote} onClick={() => send('vote', { value: 'skip' })}>Пропустить ←</button>
-          <button type='button' disabled={!canVote} onClick={() => send('vote', { value: 'yes' })}>Смотрим →</button>
+        {mode === 'vote' && !room.voteFinal && room.phase === 'vote' && <div className='choice-options choice-vote-actions'>
+          <button type='button' className='choice-vote-skip' disabled={!canVote} onClick={() => send('vote', { value: 'skip' })}>Пропустить ←</button>
+          <button type='button' className='choice-vote-yes' disabled={!canVote} onClick={() => send('vote', { value: 'yes' })}>Смотрим →</button>
         </div>}
-        {mode !== 'vote' && room.options.length > 0 && <div className='choice-candidates' data-count={room.options.length} data-game={mode} data-phase={room.phase}>
+        {(mode !== 'vote'||room.voteFinal) && room.options.length > 0 && <div key={room.options.map(option=>option.film?.id??option.key).join(':')} className='choice-candidates' data-count={room.options.length} data-game={mode} data-phase={room.phase}>
           {room.options.map(option => <button key={option.film?.id ?? option.key} className={option.film ? 'choice-film' : mode === 'envelopes' ? 'choice-secret choice-reel' : 'choice-secret'}
             disabled={locked || room.phase === 'showdown' || (room.phase === 'turn' ? !room.mine : room.submitted)} onClick={() => send(room.phase === 'turn' ? 'turn' : 'pick', { key: option.key })}>
             {option.film ? <FilmTile film={option.film} description={mode === 'elimination' ? option.description ?? 'Описание на русском пока недоступно.' : undefined} />
