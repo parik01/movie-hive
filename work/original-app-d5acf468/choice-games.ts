@@ -75,6 +75,8 @@ export interface ChoiceState {
   mine: boolean
   submitted: boolean
   step: number
+  voteRound?: number
+  voteFinal?: boolean
   filters: string[]
   matches?: string[]
   vetoQuestions?: (typeof vetoes)[number][0][]
