@@ -120,16 +120,18 @@ it('archives pre-1950 movies before pagination while preserving classics, collec
 })
 
 
-it('defaults to newest releases across media and preserves explicit sorting', async () => {
+it('defaults to recognized releases while preserving explicit chronological sorting', async () => {
   const api = createCatalogApi([
     fixture(1, { release_year: 1994, release_date: '1994-10-01', vote_average: 9.5, vote_count: 30000 }),
     fixture(2, { release_year: 2026, release_date: '2026-09-03' }),
     fixture(3, { release_year: 2026, release_date: '2026-11-01', kind: 'tv' }),
     fixture(4, { release_year: 2025, release_date: '2025-11-01' }),
   ], {})
-  for (const sort of ['', 'default', 'newest', 'new']) {
+  for (const sort of ['newest', 'new']) {
     expect((await requestPage(api, 'kind=all&sort='+sort)).items.map(f=>f.id)).toEqual([3,2,4,1])
   }
+  expect((await requestPage(api, 'kind=all')).items[0].id).toBe(1)
+  expect((await requestPage(api, 'kind=all&sort=default')).total).toBe(4)
   expect((await requestPage(api, 'kind=all&sort=rating')).items[0].id).toBe(1)
   expect((await requestPage(api, 'kind=all&sort=oldest')).items[0].id).toBe(1)
 })

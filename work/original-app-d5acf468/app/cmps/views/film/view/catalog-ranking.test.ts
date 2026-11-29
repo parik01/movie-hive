@@ -35,7 +35,7 @@ it('mixes current releases and established films on the default catalog',()=>{
   const entries=[
     {id:1,title:'Classic movie',vote_count:18000,vote_average:8.6,release_date:'1999-01-01',popularity:40},
     {id:2,title:'Classic show',vote_count:12000,vote_average:8.8,release_date:'2008-01-01',popularity:35},
-    {id:3,title:'New show',vote_count:22,vote_average:9,release_date:'2026-09-01',popularity:100},
+    {id:3,title:'New show',vote_count:250,vote_average:9,release_date:'2026-09-01',popularity:100},
     {id:4,title:'Classic movie 2',vote_count:9000,vote_average:8.1,release_date:'2000-01-01',popularity:20},
   ]
   expect(rankDiscoveryGroup(entries,new Date('2026-11-27')).map(f=>f.id)).toEqual([3,1,2,4])
@@ -48,4 +48,14 @@ it('prioritizes current audience interest over lifetime votes in popular sort',(
   const unknown={id:3,title:'Unknown',release_year:2026,release_date:'2026-11-26',vote_count:0,popularity:0}
   expect([classic,unknown,current].sort((a,b)=>compareCurrentPopularity(a,b,now)).map(f=>f.id)).toEqual([2,1,3])
   expect([current,classic].sort(compareByPopularity)[0].id).toBe(1)
+})
+
+it('puts recognizable films ahead of obscure new titles and upcoming releases',()=>{
+  const now=new Date('2026-11-29T12:00:00Z')
+  const classic={id:11,title:'Classic',release_year:1994,release_date:'1994-09-01',vote_count:30000,popularity:50}
+  const hit={id:12,title:'Recent hit',release_year:2026,release_date:'2026-10-01',vote_count:800,popularity:75}
+  const unknown={id:13,title:'Unknown',release_year:2026,release_date:'2026-11-28',vote_count:12,popularity:5}
+  const future={id:14,title:'Upcoming',release_year:2026,release_date:'2026-12-18',vote_count:5000,popularity:500}
+  const ranked=rankDiscoveryGroup([unknown,future,classic,hit],now)
+  expect(ranked.map(f=>f.id)).toEqual([12,11,13,14])
 })

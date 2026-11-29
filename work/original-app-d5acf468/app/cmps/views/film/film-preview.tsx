@@ -38,25 +38,41 @@ export const FilmPreview = ({ poster = false }) => {
   )
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let lastPos: { x: number; y: number } | null = null
+    const scheduleSettle = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => setPreviewSettled(true), 180)
+    }
     const deferPreview = () => {
       setPreviewSettled(false)
-      clearTimeout(timer)
-      if (film) timer = setTimeout(() => setPreviewSettled(true), 500)
+      scheduleSettle()
     }
-    deferPreview()
-    window.addEventListener('pointermove', deferPreview, { passive: true })
+    const onPointerMove = (e: PointerEvent) => {
+      if (lastPos) {
+        const dx = e.clientX - lastPos.x
+        const dy = e.clientY - lastPos.y
+        if (dx * dx + dy * dy < 100) return
+      }
+      lastPos = { x: e.clientX, y: e.clientY }
+      deferPreview()
+    }
+    const onFocused = () => {
+      scheduleSettle()
+    }
+    scheduleSettle()
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('wheel', deferPreview, { passive: true })
     window.addEventListener('pointerdown', deferPreview, { passive: true })
-    voroforce?.controls.addEventListener('focused', deferPreview)
+    voroforce?.controls.addEventListener('focused', onFocused)
     return () => {
       clearTimeout(timer)
-      window.removeEventListener('pointermove', deferPreview)
+      window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('wheel', deferPreview)
       window.removeEventListener('pointerdown', deferPreview)
-      voroforce?.controls.removeEventListener('focused', deferPreview)
+      voroforce?.controls.removeEventListener('focused', onFocused)
     }
-  }, [film, voroforce])
+  }, [voroforce])
 
   if (config && 'enabled' in config && !config.enabled) return null
   const neighborOriginMod = useRef<number>(
@@ -106,11 +122,11 @@ export const FilmPreview = ({ poster = false }) => {
       } = voroforce
       topNeighborCellRef.current =
         cellsRef.current[primaryCellRef.current.index - cols] ??
-        topNeighborCellRef.current
+        primaryCellRef.current
 
       bottomNeighborCellRef.current =
         cellsRef.current[primaryCellRef.current.index + cols] ??
-        bottomNeighborCellRef.current
+        primaryCellRef.current
     },
     [isStatic, voroforce],
   )
@@ -130,7 +146,7 @@ export const FilmPreview = ({ poster = false }) => {
     setHasAppliedStyles(true)
     containerRef.current.style.translate = `${positionRef.current.x}px ${positionRef.current.y}px`
     innerRef.current.style.scale = `${scaleRef.current}`
-    innerRef.current.style.opacity = `${scaleRef.current}`
+    innerRef.current.style.opacity = `${clamp(0, 1, opacityRef.current)}`
   }, [])
 
   useEffect(() => {
@@ -207,13 +223,13 @@ export const FilmPreview = ({ poster = false }) => {
       scaleRef.current = easedMinLerp(
         scaleRef.current,
         customSpeedScale * scaleMod.current,
-        0.05,
+        0.18,
         MIN_LERP_EASING_TYPES.easeInOutQuad,
       )
       opacityRef.current = easedMinLerp(
         opacityRef.current,
         customSpeedScale,
-        0.05,
+        0.18,
       )
       applyStyles()
 
@@ -274,6 +290,9 @@ export const FilmPreview = ({ poster = false }) => {
     if (isStatic) return
     const { controls, cells } = voroforce
     if (!cellsRef.current) cellsRef.current = cells as VoroforceCells
+    if (cells?.focused) {
+      onCellFocused({ cell: cells.focused })
+    }
 
     controls.addEventListener('focused', onCellFocused)
     return () => {
@@ -297,7 +316,7 @@ export const FilmPreview = ({ poster = false }) => {
           data-film-preview=""
           data-preview-settled={previewSettled}
           className={cn(
-            'pointer-events-none fixed top-0 left-0 z-10 w-full max-w-full p-4 opacity-0 transition-opacity duration-700 md:p-9 md:max-lg:landscape:w-auto md:max-lg:landscape:max-w-2/3',
+            'pointer-events-none fixed top-0 left-0 z-10 w-full max-w-full p-4 opacity-0 transition-opacity duration-250 md:p-9 md:max-lg:landscape:w-auto md:max-lg:landscape:max-w-2/3',
             {
               'md:h-52 md:w-300 md:p-0 md:will-change-transform': !isStatic,
               '!opacity-100': previewSettled && isPreviewMode && (hasAppliedStyles || isStatic),
@@ -307,66 +326,76 @@ export const FilmPreview = ({ poster = false }) => {
         >
           <div
             ref={innerRef}
-            className={cn('flex origin-top-left flex-row gap-3 lg:gap-9', {
+            className={cn('flex origin-top-left flex-row', {
               'md:will-change-[transform,opacity]': !isStatic,
-              'flex-row-reverse': reversedX,
+              'justify-end': reversedX,
             })}
           >
-            {poster && (
-              <FilmPoster
-                film={film}
-                className={cn(
-                  'w-full max-w-[150px] shrink-0 basis-1/4 rounded-2xl lg:max-w-[300px] lg:basis-1/4',
-                  {
-                    'pointer-events-auto': isPreviewMode,
-                  },
-                )}
-              />
-            )}
             <div
-              className={cn(
-                'flex basis-full flex-row justify-between gap-3 lg:gap-6 md:max-lg:landscape:flex-row-reverse',
-                {
-                  'md:basis-3/4 md:flex-col md:justify-start md:gap-4':
-                    !isStatic,
-                  'items-end text-right': reversedX,
-                  'md:flex-col-reverse': reversedY,
-                },
-              )}
+              className={cn('hive-preview-card flex flex-row gap-3 lg:gap-5', {
+                'flex-row-reverse': reversedX,
+              })}
             >
-              <div
-                className={cn('flex flex-col gap-3 lg:justify-start lg:gap-3', {
-                  'flex-col-reverse': reversedY,
-                })}
-              >
-                <p className='line-clamp-2 hidden font-medium text-base text-foreground/90 leading-none md:inline-block lg:line-clamp-1 lg:h-[1.25rem] lg:text-xl lg:leading-none landscape:h-[1rem] lg:landscape:h-[1.25rem]'>
-                  {film.tagline}
-                </p>
-                <h3 className='line-clamp-2.2 font-black text-2xl leading-none lg:line-clamp-1.1 lg:text-5xl landscape:line-clamp-1.1'>
-                  {film.title}
-                  <span className='font-normal text-foreground/50 text-xl leading-none lg:text-3xl'>
-                    &nbsp;({film.year})
-                  </span>
-                </h3>
-                <div
+              {poster && (
+                <FilmPoster
+                  film={film}
                   className={cn(
-                    'flex flex-row flex-wrap gap-3 lg:flex-nowrap lg:pt-2',
+                    'w-full max-w-[140px] shrink-0 rounded-2xl lg:max-w-[180px]',
                     {
-                      'justify-end': reversedX,
+                      'pointer-events-auto': isPreviewMode,
                     },
                   )}
+                />
+              )}
+              <div
+                className={cn(
+                  'flex min-w-0 flex-row justify-between gap-3 lg:gap-4 md:max-lg:landscape:flex-row-reverse',
+                  {
+                    'md:flex-col md:justify-start md:gap-2.5':
+                      !isStatic,
+                    'items-end text-right': reversedX,
+                    'md:flex-col-reverse': reversedY,
+                  },
+                )}
+              >
+                <div
+                  className={cn('flex min-w-0 flex-col gap-2 lg:justify-start lg:gap-2', {
+                    'flex-col-reverse': reversedY,
+                  })}
                 >
-                  {film.genres?.map((genre) => (
-                    <Badge
-                      key={genre}
-                      className='whitespace-nowrap text-[0.6rem] leading-none lg:text-xs'
-                    >
-                      {genreNames[genre] ?? genre}
-                    </Badge>
-                  ))}
+                  {film.tagline && (
+                    <p className='hive-preview-tagline line-clamp-2 hidden font-medium text-sm leading-snug md:inline-block lg:line-clamp-1 lg:text-base'>
+                      {film.tagline}
+                    </p>
+                  )}
+                  <h3 className='hive-preview-title line-clamp-2 font-black text-2xl leading-tight lg:line-clamp-2 lg:text-4xl landscape:line-clamp-1'>
+                    {film.title}
+                    {film.year ? (
+                      <span className='hive-preview-year font-normal text-xl leading-none lg:text-3xl'>
+                        &nbsp;({film.year})
+                      </span>
+                    ) : null}
+                  </h3>
+                  <div
+                    className={cn(
+                      'flex flex-row flex-wrap gap-1.5 lg:pt-0.5',
+                      {
+                        'justify-end': reversedX,
+                      },
+                    )}
+                  >
+                    {film.genres?.map((genre) => (
+                      <Badge
+                        key={genre}
+                        className='hive-preview-genre whitespace-nowrap text-[0.65rem] leading-none lg:text-xs'
+                      >
+                        {genreNames[genre] ?? genre}
+                      </Badge>
+                    ))}
+                  </div>
                 </div>
+                <FilmRatingGauge value={film.rating} />
               </div>
-              <FilmRatingGauge value={film.rating} />
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { compareByRating, compareCurrentPopularity } from './app/cmps/views/film/view/catalog-ranking'
+import { compareByRating, compareCurrentPopularity, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
 import { collectionPartIds, ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
@@ -282,11 +282,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const actor = param('actor')
           const director = param('director')
           const requestedSort = param('sort') || 'default'
-          const sort = ['popular','rating','oldest','shuffle'].includes(requestedSort) ? requestedSort : 'newest'
+          const sort = requestedSort === 'new' ? 'newest' : ['popular','rating','oldest','shuffle','newest'].includes(requestedSort) ? requestedSort : 'default'
           const seed = Number(param('seed')) >>> 0
           const cacheKey = request.method === 'GET'
             ? JSON.stringify([query, kind, genre, actor, director, moreGenres, decade, minRating, beforeYear, maxRuntime, includeAdult, sort, seed,
-              sort === 'popular' ? new Date().toISOString().slice(0, 10) : ''])
+              sort === 'popular' || sort === 'default' ? new Date().toISOString().slice(0, 10) : ''])
             : undefined
           const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
           const find = (text: string) => searchCatalog(text, kind, genre, actor, director, moreGenres)
@@ -308,6 +308,13 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             results = find(query)
             alternative = !results.length && query ? alternateCatalogQuery(query) : ''
             if (alternative) results = find(alternative)
+            if (sort === 'default') {
+              if (query.trim()) {
+                const term = (alternative || query).trim().toLocaleLowerCase('ru').replace(/ё/g,'е')
+                const exact = (f: CatalogFilm) => [f.title, f.original_title, ...String(f.search_aliases || '').split('|')].some(value => String(value || '').trim().toLocaleLowerCase('ru').replace(/ё/g,'е') === term)
+                results.sort((a,b)=>Number(exact(b))-Number(exact(a)) || compareByPopularity(a,b))
+              } else results = rankDiscoveryGroup(results)
+            }
             if (sort === 'rating') results.sort(compareByRating)
             if (sort === 'newest') results.sort(compareNewest)
             if (sort === 'oldest') results.sort((a, b) => (Number(a.release_year) || Infinity) - (Number(b.release_year) || Infinity))

@@ -853,3 +853,81 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 @keyframes workspace-toast-in{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
 @media(max-width:570px){.workspace-hive-nav{top:14px!important;right:8px!important;left:8px!important;width:auto!important;justify-content:center!important;gap:4px!important}.workspace-hive-nav .workspace-menu-trigger{min-height:44px;padding:4px 6px;font-size:10px}.workspace-hive-nav .workspace-menu-trigger span{white-space:normal;text-align:center}.workspace-toast-stack{bottom:max(12px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.workspace-toast{animation:none}}
+
+/* Gemini hive title and metadata readability */
+.hive-preview-card{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  width:fit-content;
+  max-width:min(560px,calc(100vw - 32px));
+  padding:14px 20px;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:22px;
+  background:linear-gradient(145deg,rgba(16,13,11,.84) 0%,rgba(11,9,8,.78) 52%,rgba(7,6,5,.88) 100%);
+  backdrop-filter:blur(36px) saturate(150%) brightness(.52);
+  -webkit-backdrop-filter:blur(36px) saturate(150%) brightness(.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.24),
+    inset 0 -1px 0 rgba(255,255,255,.06),
+    inset 1px 0 0 rgba(255,255,255,.1),
+    0 18px 44px rgba(0,0,0,.58);
+  color:#fff;
+}
+.hive-preview-card::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(122deg,rgba(255,255,255,.1) 0%,rgba(255,255,255,.02) 34%,transparent 58%);
+}
+.light .hive-preview-card{
+  border-color:rgba(255,255,255,.72);
+  background:linear-gradient(145deg,rgba(242,235,225,.88) 0%,rgba(232,223,210,.82) 55%,rgba(222,211,196,.88) 100%);
+  backdrop-filter:blur(36px) saturate(150%) brightness(.92);
+  -webkit-backdrop-filter:blur(36px) saturate(150%) brightness(.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.85),
+    inset 0 -1px 0 rgba(120,96,68,.18),
+    inset 1px 0 0 rgba(255,255,255,.45),
+    0 16px 38px rgba(42,30,16,.24);
+  color:var(--cinema-ink);
+}
+.light .hive-preview-card::before{
+  background:linear-gradient(122deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,.06) 36%,transparent 60%);
+}
+.hive-preview-title{
+  color:#fff;
+  text-shadow:0 1px 6px rgba(0,0,0,.4);
+}
+.hive-preview-year{
+  color:rgba(255,255,255,.84);
+}
+.hive-preview-tagline{
+  color:rgba(255,255,255,.92);
+  text-shadow:0 1px 6px rgba(0,0,0,.35);
+}
+.hive-preview-genre{
+  background:rgba(255,255,255,.11)!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+  backdrop-filter:blur(10px);
+}
+.light .hive-preview-title{
+  color:var(--cinema-ink);
+  text-shadow:none;
+}
+.light .hive-preview-year,
+.light .hive-preview-tagline{
+  color:rgba(40,31,22,.84);
+  text-shadow:none;
+}
+.light .hive-preview-genre{
+  background:rgba(255,255,255,.68)!important;
+  color:var(--cinema-ink)!important;
+  border:1px solid rgba(49,39,29,.18)!important;
+}
+
+@media(max-width:570px){.hive-preview-card{padding:10px 14px;max-width:calc(100vw - 32px);border-radius:16px;backdrop-filter:blur(12px) brightness(.65);-webkit-backdrop-filter:blur(12px) brightness(.65)}.light .hive-preview-card{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}}
+@media(prefers-reduced-motion:reduce){[data-film-preview]{transition:none!important}}
