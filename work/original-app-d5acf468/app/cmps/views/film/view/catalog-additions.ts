@@ -15,6 +15,17 @@ export const catalogAdditions: CatalogFilm[] = [{
 // Source: https://www.tvmaze.com/shows/{tvmaze_id}; Russian synopses are original summaries.
 export const historicalSeriesAdditions: CatalogFilm[] = [
   {
+    id: 1000033880, tmdb_id: 33880, tmdb_type: 'tv', kind: 'cartoon',
+    title: 'Аватар: Легенда о Корре', original_title: 'The Legend of Korra',
+    imdb_id: 'tt1695360', tvmaze_id: 178, release_year: 2012, release_date: '2012-04-14',
+    poster_url: 'https://static.tvmaze.com/uploads/images/medium_portrait/260/650489.jpg',
+    genres: 'Animation, Action, Adventure, Fantasy', runtime: 23,
+    cast: 'Джанет Вэрни|Дэвид Фаустино|П. Дж. Бирн|Дж. К. Симмонс',
+    overview: 'Спустя десятилетия после приключений Аанга новый Аватар Корра отправляется в Республиканский город, где ей предстоит защитить равновесие между людьми и духами.',
+    tmdb_seasons: '[[1,12],[2,14],[3,13],[4,13]]',
+    search_aliases: 'Легенда о Корре|Аватар Легенда о Корре|Корра|The Legend of Korra|Avatar The Legend of Korra',
+  },
+  {
     "id": 1000085271,
     "tmdb_id": 85271,
     "tmdb_type": "tv",
