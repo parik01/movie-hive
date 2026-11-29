@@ -3,7 +3,7 @@ import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-reco
 import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } from './app/cmps/views/film/view/curated-franchises'
 import { animeSeriesRegistry, animeStoryGroups, duplicateAnimeIds } from './app/cmps/views/film/view/anime-series-registry'
 import { jojoSeries, jojoCombinedId, jojoCombinedSeasons } from './app/cmps/views/film/view/jojo-series'
-import { narutoMovies } from './app/cmps/views/film/view/naruto-movies'
+import { narutoMovies, narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { catalogAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
@@ -264,7 +264,7 @@ export function loadCatalogData(workRoot: URL) {
     // Do not delete the alias: existing library entries and direct links still resolve.
     alias.catalog_duplicate_of=canonicalId
   }
-  for(const film of localCatalog)if(film.kind==='anime'&&film.id<=-2000000&&!film.poster_url&&!film.poster_path)film.poster_url='/api/catalog/poster?id='+film.id
+  for(const film of localCatalog)if(film.kind==='anime'&&(film.id<=-2000000||narutoMovieMalIds[Number(film.tmdb_id)])&&!film.poster_url&&!film.poster_path)film.poster_url='/api/catalog/poster?id='+film.id
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt1695360: 'Аватар: Легенда о Корре|Легенда о Корре|Корра|The Legend of Korra',
