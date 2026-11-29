@@ -144,7 +144,9 @@ export const FilmPreview = ({ poster = false }) => {
     if (!innerRef.current) return
     if (!positionRef.current) return
     setHasAppliedStyles(true)
-    containerRef.current.style.translate = `${positionRef.current.x}px ${positionRef.current.y}px`
+    const x=clamp(12,positionRef.current.x,Math.max(12,window.innerWidth-containerRef.current.offsetWidth-12))
+    const y=clamp(12,positionRef.current.y,Math.max(12,window.innerHeight-innerRef.current.offsetHeight-12))
+    containerRef.current.style.translate = `${x}px ${y}px`
     innerRef.current.style.scale = `${scaleRef.current}`
     innerRef.current.style.opacity = `${clamp(0, 1, opacityRef.current)}`
   }, [])
@@ -192,8 +194,8 @@ export const FilmPreview = ({ poster = false }) => {
       const width = Math.min(560,innerRef.current.querySelector<HTMLElement>('.hive-preview-card')?.offsetWidth ?? dimensions.width)
       const height = innerRef.current.offsetHeight
       const targetPosition = {
-        x: clamp(12,Math.max(12,window.innerWidth-width-12),origin.x-(reversedXRef.current?width:width*.25)*scaleMod.current),
-        y: clamp(12,Math.max(12,window.innerHeight-height-12),origin.y-(reversedYRef.current?0:height)),
+        x: clamp(12,origin.x-(reversedXRef.current?width:width*.25)*scaleMod.current,Math.max(12,window.innerWidth-width-12)),
+        y: clamp(12,origin.y-(reversedYRef.current?0:height),Math.max(12,window.innerHeight-height-12)),
       }
 
       if (!positionRef.current) {
@@ -311,11 +313,12 @@ export const FilmPreview = ({ poster = false }) => {
         <div
           ref={refFn}
           data-film-preview=""
+          data-preview-static={isStatic||undefined}
           data-preview-settled={previewSettled}
           className={cn(
             'pointer-events-none fixed top-0 left-0 z-10 w-full max-w-full p-4 opacity-0 transition-opacity duration-250 md:p-9 md:max-lg:landscape:w-auto md:max-lg:landscape:max-w-2/3',
             {
-              'md:w-300 md:p-0 md:will-change-transform': !isStatic,
+              'md:w-max md:p-0 md:will-change-transform': !isStatic,
               '!opacity-100': previewSettled && isPreviewMode && (hasAppliedStyles || isStatic),
               '!duration-100': !previewSettled,
             },

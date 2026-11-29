@@ -13,7 +13,7 @@ export async function localChoiceRequest(player:string,code:string,action:string
    if(!response.ok)throw Error('Не удалось загрузить фильмы для локальной игры. Повторите попытку.')
    const pool=await response.json() as CatalogFilm[]
    if(!Array.isArray(pool)||!pool.length)throw Error('Нет подходящих произведений для игры.')
-   engine=createChoiceRoomApi(pool,undefined,async ids=>(await Promise.all(ids.map(id=>loadCatalogBasic(id,signal).then(d=>d.film).catch(()=>null)))).filter((f):f is CatalogFilm=>!!f))
+   engine=createChoiceRoomApi(pool,undefined,async ids=>(await Promise.all(ids.map(id=>loadCatalogBasic(id,AbortSignal.timeout(8000)).then(d=>d.film).catch(()=>null)))).filter((f):f is CatalogFilm=>!!f))
  }
  if(!engine)throw Error('Локальная игра завершилась. Начните новую.')
  const url='/api/choice-room?'+new URLSearchParams({code,action:action??''})
@@ -25,6 +25,6 @@ export async function localChoiceRequest(player:string,code:string,action:string
  if(status!==200)throw Error('error' in result?result.error||'Ошибка игры':'Ошибка игры')
  const state=result as ChoiceState
  if(action==='leave')rooms.delete(code)
- else{if(rooms.size>=8)rooms.delete(rooms.keys().next().value!);rooms.set(state.code,engine)}
+ else{if(!rooms.has(state.code)&&rooms.size>=8)rooms.delete(rooms.keys().next().value!);rooms.set(state.code,engine)}
  return state
 }

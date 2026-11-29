@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { createCatalogApi as CreateCatalogApi } from '../work/original-app-d5acf468/catalog-api'
-import type { loadCatalogData as LoadCatalogData } from '../work/original-app-d5acf468/catalog-data'
+type Snapshot = {localCatalog:unknown[];collectionByFilm:Record<string,number>;hiveOnly:unknown[]}
+type CreateCatalogApi=(catalog:unknown[],collectionByFilm:Record<string,number>,hiveOnly:unknown[])=>(req:IncomingMessage,res:ServerResponse,next:()=>void)=>void
+type LoadCatalogData=(root:URL)=>Snapshot
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 

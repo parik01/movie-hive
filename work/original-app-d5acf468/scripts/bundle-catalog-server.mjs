@@ -61,6 +61,12 @@ try {
     const q=await(await fetch(base+'/api/catalog?kind=movie&q='+encodeURIComponent(item.title))).json()
     assert.ok(q.items.some(f=>f.id===id),'protected film not searchable '+id)
   }
+  const gamePoolResponse=await fetch(base+'/api/catalog/game-pool?kind=movie')
+  assert.equal(gamePoolResponse.status,200)
+  const gamePool=await gamePoolResponse.json()
+  assert.ok(gamePool.length>=8&&gamePool.length<=1200,'local game candidate pool')
+  assert.ok(gamePool.every(f=>f.tmdb_type==='movie'||f.kind==='movie'),'wrong game pool media type')
+  console.log('Local game pool:',gamePool.length)
   const naruto=await (await fetch(base+'/api/catalog?kind=anime&q='+encodeURIComponent('Наруто'))).json()
   const features=naruto.items.filter(item=>item.tmdb_type==='movie')
   assert.equal(features.length,11,'Naruto feature film coverage')

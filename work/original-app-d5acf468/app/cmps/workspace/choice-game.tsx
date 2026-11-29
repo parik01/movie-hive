@@ -33,9 +33,7 @@ async function roomRequest(player: string, code: string, action?: string, data?:
 
 function getPlayerId() {
   const key = 'choice-room-player'
-  const player = sessionStorage.getItem(key) ?? crypto.randomUUID()
-  sessionStorage.setItem(key, player)
-  return player
+  try {const player=sessionStorage.getItem(key)??crypto.randomUUID();sessionStorage.setItem(key,player);return player} catch {return crypto.randomUUID()}
 }
 
 function roomUrl(mode: ChoiceMode, code: string) {
@@ -363,7 +361,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
     <button type='button' className='together-back' onClick={onBack}><ArrowLeft size={15} />К списку игр</button>
     <h1>{choiceGames[mode].title}</h1>
     {restoring ? <p role='status'>Восстанавливаем комнату…</p> : !room ? <>
-      <p>{choiceGames[mode].description}</p><small>Одиночная игра и игра на одном экране работают без сервера комнат. Для игры по приглашению нужен интернет.</small>
+      <p>{choiceGames[mode].description}</p><small>Одиночная игра и игра на одном экране не зависят от сервера комнат. Интернет нужен для загрузки подборки и игры по приглашению.</small>
       <div className='choice-lobby'>
         <fieldset className='choice-lobby-settings' disabled={busy}>
           <legend>Настройки комнаты</legend>
@@ -389,7 +387,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         {userNeeded && !owner && <p>Войдите в профиль, чтобы использовать личные списки</p>}
         <button className='workspace-primary' disabled={busy || userNeeded && !owner} onClick={() => send('create')}>Создать комнату</button>
         {!userNeeded && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('practice')}>Играть одному</button>}
-        {!userNeeded && sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('create', { local: true })}>На одном экране</button>}
+        {!userNeeded && sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('create', { local: true })}>На одном экране · 2 игрока</button>}
         {mode === 'vote' && settings.size === 2 && settings.duration === 'any' && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => setLocalVote(true)}>Быстрый выбор вдвоём без комнаты</button>}
         <form onSubmit={event => { event.preventDefault(); send('join') }}>
           <label className='choice-label'>Код комнаты<input value={joinCode} maxLength={8} onChange={event => { setJoinCode(event.target.value.toUpperCase()); setInvitePreferences(undefined) }} placeholder='8 символов' /></label>

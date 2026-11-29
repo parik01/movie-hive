@@ -440,7 +440,7 @@ export function Workspace() {
   }, [showCatalog, filmPageId])
   useEffect(() => { setProfilePage(1) }, [libraryFilter, collectionId, profileQuery, profileKind, profileSort])
   useEffect(() => {
-    if (!profile) { setProfileSection('library'); setLibraryFilter('diary'); setCollectionId('') }
+    if (!profile) { setProfileSection('library'); setLibraryFilter('diary'); setCollectionId('');setSharedCollectionId('') }
   }, [profile])
 
   const genres = useMemo(() => [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && (includeAdult || item !== 'Adult')), ...selectedGenres])]

@@ -37,7 +37,7 @@ export function SharedCollections({ userId, showDetail, onOpen, shelfOnly=false,
   const active = rows?.find(row => row.id === activeId)
   const owned = active?.owner_id === userId
   const editable = !!active && (owned || active.shared_collection_members.some(member => member.account_id === userId && member.accepted))
-  const filmKey = active && editable ? active.shared_collection_films.map(item => item.film_id).join(',') : ''
+  const filmKey = [...new Set([...(active&&editable?active.shared_collection_films.map(item=>item.film_id):[]),...(rows??[]).flatMap(row=>row.shared_collection_films.slice(0,1).map(item=>item.film_id))])].join(',')
 
   async function refresh() {
     const { data, error: failure } = await accountClient!.from('shared_collections')
@@ -127,6 +127,7 @@ export function SharedCollections({ userId, showDetail, onOpen, shelfOnly=false,
       return <li key={row.id}><button type='button' className='workspace-vhs' aria-pressed={showDetail && activeId === row.id}
         aria-label={`${row.title}. ${label}`} title={`${row.title}. ${label}`}
         onClick={() => { onOpen(row.id); setActiveId(row.id); setQuery(''); setFriend(''); setRename(undefined); setAdding(false); setInviting(false) }}>
+        {(()=>{const item=titles[row.shared_collection_films[0]?.film_id];const image=item&&posterUrl(new Film(item));return image?<img src={image} alt='' loading='lazy'/>:null})()}
         <span className='workspace-vhs-format' aria-hidden='true'>VHS</span>
         <strong>{row.title}</strong>
         <span className='workspace-vhs-index' aria-hidden='true'>{pending ? '✉' : participants}</span>
