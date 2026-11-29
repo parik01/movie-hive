@@ -60,6 +60,9 @@ export function compareCurrentPopularity(a: CatalogSummary,b: CatalogSummary,now
 export function discoveryAudience(film: CatalogSummary) {
   const votes = positive(film.vote_count)
   const tvmaze = film.rating_source === 'tvmaze' || (film.id <= -1000000 && film.id > -2000000)
+  // Movie discovery requires a substantial audience; a popularity spike alone
+  // must not elevate obscure new titles above widely recognized releases.
+  if (!isSeries(film)) return votes >= 150
   return votes >= (tvmaze ? 35 : 150) || (votes >= (tvmaze ? 8 : 40) && positive(film.popularity) >= 20) ||
     (tvmaze && positive(film.tvmaze_weight) >= 65)
 }
