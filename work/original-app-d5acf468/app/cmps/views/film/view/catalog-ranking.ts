@@ -80,8 +80,8 @@ export function rankDiscoveryGroup<T extends CatalogSummary>(items: T[], now = n
       : Number(film.release_year)>=cutoff.getUTCFullYear() && Number(film.release_year)<=now.getUTCFullYear()
   }
   const tier = (film:T) => recent(film) && discoveryAudience(film) ? 0 : recent(film) ? 1 : isUpcoming(film,now) ? 3 : 2
-  const scores = new Map(items.map(f => [f.id,currentPopularityScore(f,now)]))
+  const scores = new Map(items.map(f => [f.id,{tier:tier(f),score:currentPopularityScore(f,now)}]))
   // No forced classic-film slots; keep all titles accessible on later pages,
   // explicit rating/oldest sorts and search.
-  return [...items].sort((a,b)=>tier(a)-tier(b) || scores.get(b.id)!-scores.get(a.id)! || compareByPopularity(a,b))
+  return [...items].sort((a,b)=>scores.get(a.id)!.tier-scores.get(b.id)!.tier || scores.get(b.id)!.score-scores.get(a.id)!.score || compareByPopularity(a,b))
 }

@@ -66,3 +66,5 @@ describe('player control idle visibility', () => {
     expect(surface).toHaveAttribute('data-controls', 'hidden')
   })
 })
+
+it('exposes buffered ranges and keeps secondary controls available',()=>{const {video,surface}=setup();Object.defineProperty(video,'duration',{configurable:true,value:100});Object.defineProperty(video,'buffered',{configurable:true,value:{length:1,start:()=>10,end:()=>40}});fireEvent(video,new Event('durationchange'));const range=surface.querySelector('.hive-player-buffer span') as HTMLElement;expect(range.style.left).toBe('10%');expect(range.style.width).toBe('30%');const button=screen.getByRole('button',{name:'Настройки плеера'});fireEvent.click(button);expect(button).toHaveAttribute('aria-expanded','true');expect(surface.querySelector('.hive-player-extra-settings')).toHaveAttribute('data-open','true')})

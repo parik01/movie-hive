@@ -13,7 +13,10 @@ export function franchiseContent(details:CatalogDetails,scope:Scope) {
   const distinct=new Map<number,CatalogSummary>()
   if(source)distinct.set(source.id,source)
   for(const item of selected)if(![...distinct.values()].some(other=>other.id===item.id || (!!item.imdb_id && item.imdb_id===other.imdb_id)))distinct.set(item.id,item)
-  const items=orderedFilmParts([...distinct.values()],scope==='series'?details.franchiseIds:undefined)
+  const order=scope==='series'&&details.franchiseIds?.length?details.franchiseIds:undefined
+  const ordered=orderedFilmParts([...distinct.values()],order)
+  const orderedIds=new Set(ordered.map(item=>item.id))
+  const items=[...ordered,...orderedFilmParts([...distinct.values()].filter(item=>!orderedIds.has(item.id)))]
   const missing=scope==='series'?(details.franchiseIds??[]).filter(id=>!distinct.has(id)):[]
   return {title:group?.title||details.collectionName||source?.title||'Франшиза',items,missing}
 }

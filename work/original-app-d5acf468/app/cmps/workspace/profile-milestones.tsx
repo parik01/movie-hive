@@ -82,7 +82,7 @@ function FranchiseAchievements() {
       earned: earned.has(group.key),
     }))
   }, [registry, groups, films, earned])
-  const complete = rows.filter(row => row.count === row.ids.length && !row.earned)
+  const complete = useMemo(()=>rows.filter(row => row.count === row.ids.length && !row.earned),[rows])
   useEffect(() => {
     if (useLibrary.getState().ownerId !== owner) return
     for (const row of complete) useLibrary.getState().claimFranchise(row.key, row.title || names[row.key] || 'Киносерия №' + Math.min(...row.ids), row.ids)

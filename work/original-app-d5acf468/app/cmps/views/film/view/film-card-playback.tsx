@@ -378,8 +378,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       const automatic = sources.findIndex(item => /^(авто|auto)$/i.test(item.label))
       const heights = sources.map(item => Number(item.label.match(/^(\d{3,4})p$/i)?.[1]))
       const preferred = quality === 'auto' ? automatic : closestQuality(heights, Number(quality))
-      const fallback = quality === 'auto' ? closestQuality(heights, 720) : automatic
-      setQuality(Math.max(0, preferred >= 0 ? preferred : fallback))
+      const qualityFallback = quality === 'auto' ? closestQuality(heights, 720) : automatic
+      setQuality(Math.max(0, preferred >= 0 ? preferred : qualityFallback))
       if (data.provider) attemptedProviders.current.add(data.provider)
       setActiveProvider(data.provider ?? requestedProvider)
       setSources(sources)
