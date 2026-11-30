@@ -74,6 +74,13 @@ try {
     assert.ok(result.items.some(f=>f.title===title),'Missing childhood title '+title)
   }
   assert.ok(animation.cartoonOptions.studios.peterburg>=2,'empty Petersburg studio')
+  assert.ok(animation.genres.includes('cg-childhood'))
+  const childhoodGenre=await(await fetch(base+'/api/catalog?kind=cartoon&genres=cg-childhood')).json()
+  assert.equal(childhoodGenre.total,childhood.total)
+  for(const id of [15403,96826,724475]){
+    const row=data.localCatalog.find(f=>f.id===id)
+    assert.ok(row?.poster_path||row?.poster_url,'Missing Ben 10 movie poster '+id)
+  }
   console.log('Animation filters:',JSON.stringify(animation.cartoonOptions))
   for(const group of curatedFranchises){
     const known=data.localCatalog.filter(f=>group.ids.includes(f.id)&&f.tmdb_type!=='tv')

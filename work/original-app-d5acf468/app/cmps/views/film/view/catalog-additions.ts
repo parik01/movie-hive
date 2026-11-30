@@ -452,6 +452,7 @@ export const familyUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": 15403,
+    "poster_path": "/vPND6Qff1KVYAtjaQuZtij8wtAj.jpg",
     "tmdb_id": 15403,
     "imdb_id": "tt1146431",
     "title": "Бен 10: Секрет Омнитрикса",
@@ -492,6 +493,7 @@ export const familyUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": 96826,
+    "poster_path": "/fE9MXUsbNzG14e6rHcOTNVJi2r0.jpg",
     "tmdb_id": 96826,
     "imdb_id": "tt2290147",
     "title": "Бен 10: Крушение пришельцев",
@@ -505,6 +507,7 @@ export const familyUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": 724475,
+    "poster_path": "/34KSOJVowmkeh6G0HZJMxqdHq6s.jpg",
     "tmdb_id": 724475,
     "imdb_id": "tt13186528",
     "title": "Бен 10 против Вселенной: Фильм",

@@ -4,7 +4,7 @@
 // sonypicturesanimation.com/projects/films; illumination.com; aardman.com/film-tv-games; souzmult.ru/multcatalogcollection.
 import type { CatalogSummary } from './local-catalog'
 export const cartoonGenreLabels: Record<string,string> = {
-  'cg-family':'Семейные', 'cg-kids':'Детские', 'cg-adventure':'Приключения', 'cg-comedy':'Юмор и комедия',
+  'cg-childhood':'Мультфильмы детства', 'cg-family':'Семейные', 'cg-kids':'Детские', 'cg-adventure':'Приключения', 'cg-comedy':'Юмор и комедия',
   'cg-fantasy':'Сказки и магия', 'cg-superhero':'Супергерои', 'cg-scifi':'Фантастика и роботы',
   'cg-action':'Экшен', 'cg-musical':'Музыкальные', 'cg-mystery':'Тайны и детективы',
   'cg-spooky':'Мистика и страшилки', 'cg-drama':'Трогательные истории', 'cg-learning':'Познавательные',
@@ -817,5 +817,6 @@ export function cartoonTags(film:CatalogSummary){
   const genres=String(film.genres||'').split(/,\s*/)
   for(const [key,raw] of Object.entries(rawGenres))if(raw.some(g=>genres.includes(g)))tags.add('genre:'+key)
   if(year>0&&year<=2015&&![...genres].some(g=>g==='Adult')&&[...tags].some(t=>t.startsWith('channel:')||t.startsWith('studio:')))tags.add('classic:childhood')
+  if(tags.has('classic:childhood'))tags.add('genre:cg-childhood')
   return tags
 }

@@ -276,6 +276,7 @@ export function loadCatalogData(workRoot: URL) {
       for(const key of ['poster_path','backdrop_path','vote_average','vote_count','popularity','runtime','overview'] as const)if(!row[key]&&source[key])row[key]=source[key]
     }
     Object.assign(row,{title:item.title,original_title:item.original_title,kind:item.kind,tmdb_type:item.tmdb_type,imdb_id:item.imdb_id,...(item.tmdb_id&&{tmdb_id:item.tmdb_id}),...(item.tvmaze_id&&{tvmaze_id:item.tvmaze_id}),search_aliases:[row.search_aliases,item.search_aliases].filter(Boolean).join('|')})
+    if(item.poster_path&&!row.poster_path&&!row.poster_url)row.poster_path=item.poster_path
     if(item.tmdb_seasons)row.tmdb_seasons=mergeSeasonCounts(row.tmdb_seasons,item.tmdb_seasons)
   }
   // Close known franchise gaps from the original metadata, independently of discovery quotas.
