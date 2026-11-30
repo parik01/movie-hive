@@ -320,9 +320,9 @@ export function loadCatalogData(workRoot: URL) {
     if(!existing){restoreWorldRow({...item});continue}
     if(existing.tmdb_type&&existing.tmdb_type!==item.tmdb_type)continue
     // Verified provider identity and aired episodes take precedence over speculative counts.
-    if(item.tvmaze_id)existing.tvmaze_id=item.tvmaze_id
-    if(item.tmdb_id)existing.tmdb_id=item.tmdb_id
-    if(item.tmdb_seasons)existing.tmdb_seasons=item.tmdb_seasons
+    if(item.tvmaze_id&&!existing.tvmaze_id)existing.tvmaze_id=item.tvmaze_id
+    if(item.tmdb_id&&!existing.tmdb_id)existing.tmdb_id=item.tmdb_id
+    if(item.tmdb_seasons&&!existing.tmdb_seasons)existing.tmdb_seasons=item.tmdb_seasons
     if(item.poster_url)existing.poster_url=item.poster_url
     if(item.poster_path){existing.poster_path=item.poster_path;if(!item.poster_url)existing.poster_url=''}
     if(item.source_tvmaze)existing.source_tvmaze=item.source_tvmaze
@@ -341,6 +341,18 @@ export function loadCatalogData(workRoot: URL) {
     if(row.tmdb_type!=='tv'||row.kind==='anime'||row.tmdb_seasons)continue
     const repair=seasonRepairs[String(row.imdb_id)]
     if(repair)row.tmdb_seasons=JSON.stringify(repair.counts)
+  }
+  // MAL entries are individual seasons; combined TVmaze titles keep provider season numbering.
+  const animeEpisodeCounts:Record<string,number>={"-2000020":220,"-2001735":500,"-2031592":47,"-2000223":153,"-2000813":291,"-2000136":62,"-2000121":51,"-2005114":64,"-2000269":366,"-2041467":13,"-2053998":13,"-2056784":14,"-2040748":24,"-2051009":23,"-2057658":12,"-2038000":26,"-2049926":7,"-2047778":11,"-2051019":11,"-2055701":8,"-2030831":10,"-2032937":10,"-2049458":11,"-2054565":3,"-2055830":13}
+  const combinedAnimeImdb:Record<string,string>={"-1001925":"tt0112159","-1000590":"tt0168366","-1001536":"tt2098220","-1041469":"tt9335498","-1002059":"tt2250192","-100045":"tt2560140","-1014459":"tt5607616"}
+  const verifiedProviderCounts:Record<string,number[][]>={"-1027436":[[1,15],[3,8],[4,8],[5,10]]}
+  for(const row of localCatalog){
+    if(row.tmdb_type!=='tv'||row.tmdb_seasons)continue
+    const key=String(row.id)
+    const count=animeEpisodeCounts[key]
+    const combinedImdb=combinedAnimeImdb[key]
+    const counts=verifiedProviderCounts[key]||(combinedImdb&&String(row.imdb_id)===combinedImdb?seasonRepairs[combinedImdb]?.counts:undefined)||(count&&row.kind==='anime'?[[1,count]]:undefined)
+    if(counts?.length)row.tmdb_seasons=JSON.stringify(counts)
   }
   for(const item of verifiedUniverseAdditions){
     const row=localCatalog.find(f=>f.imdb_id===item.imdb_id)

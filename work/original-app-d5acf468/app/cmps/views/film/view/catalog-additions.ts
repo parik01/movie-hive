@@ -700,6 +700,7 @@ export const verifiedUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": 968051,
+    "poster_path": "/sFC1ElvoKGdHJIWRpNB3xWJ9lJA.jpg",
     "tmdb_id": 968051,
     "tmdb_type": "movie",
     "imdb_id": "tt10160976",
@@ -712,6 +713,7 @@ export const verifiedUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": 572802,
+    "poster_path": "/7lTnXOy0iNtBAdRP3TZvaKJ77F6.jpg",
     "tmdb_id": 572802,
     "tmdb_type": "movie",
     "imdb_id": "tt9663764",
@@ -724,6 +726,7 @@ export const verifiedUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": 1203329,
+    "poster_path": "/y0pR5aBVvPn5uncaZjl94ZEnuEF.jpg",
     "tmdb_id": 1203329,
     "tmdb_type": "movie",
     "imdb_id": "tt15495150",
@@ -783,4 +786,32 @@ export const verifiedUniverseAdditions: CatalogFilm[] = [
     "cast": ""
   }
 ]
+verifiedUniverseAdditions.push(...[
+  {
+    "id": 15691,
+    "tmdb_id": 15691,
+    "imdb_id": "tt0116118",
+    "tmdb_type": "movie",
+    "title": "Доктор Кто",
+    "original_title": "Doctor Who",
+    "release_year": 1996,
+    "kind": "movie",
+    "genres": "Science Fiction, Adventure",
+    "cast": "",
+    "search_aliases": "Доктор Кто: фильм|Doctor Who: The Movie"
+  },
+  {
+    "id": 438747,
+    "tmdb_id": 438747,
+    "imdb_id": "tt5533228",
+    "tmdb_type": "movie",
+    "title": "Рапунцель: Дорога к мечте",
+    "original_title": "Tangled: Before Ever After",
+    "release_year": 2017,
+    "kind": "cartoon",
+    "genres": "Animation, Adventure, Fantasy",
+    "cast": "",
+    "search_aliases": "Рапунцель: До и после|Tangled Before Ever After"
+  }
+] as CatalogFilm[])
 catalogAdditions.push(...verifiedUniverseAdditions)
