@@ -282,18 +282,19 @@ export function loadCatalogData(workRoot: URL) {
   const activeById=new Map(localCatalog.filter(f=>!f.catalog_duplicate_of).map(f=>[f.id,f]))
   const activeByImdb=new Map(localCatalog.filter(f=>!f.catalog_duplicate_of&&f.imdb_id).map(f=>[String(f.imdb_id),f]))
   const activeByMovieTmdb=new Map(localCatalog.filter(f=>!f.catalog_duplicate_of&&f.tmdb_type==='movie'&&f.tmdb_id).map(f=>[Number(f.tmdb_id),f]))
-  const rawByImdb=new Map(originalMetadata.filter(f=>/^tt\\d+$/.test(String(f.imdb_id))).map(f=>[String(f.imdb_id),f]))
+  const rawByImdb=new Map(originalMetadata.filter(f=>/^tt\d+$/.test(String(f.imdb_id))).map(f=>[String(f.imdb_id),f]))
   const sourceByImdb=new Map([...extraShows,...extraAnime,...importedCatalog].filter(f=>f.imdb_id).map(f=>[String(f.imdb_id),f]))
+  const occupiedIds=new Set(localCatalog.map(f=>f.id))
   function restoreWorldRow(item:CatalogFilm){
-    if(activeById.has(item.id)||item.imdb_id&&activeByImdb.has(String(item.imdb_id)))return
+    if(occupiedIds.has(item.id)||item.imdb_id&&activeByImdb.has(String(item.imdb_id)))return
     if(item.tmdb_type==='movie'&&item.tmdb_id&&activeByMovieTmdb.has(Number(item.tmdb_id)))return
-    localCatalog.push(item);activeById.set(item.id,item)
+    localCatalog.push(item);occupiedIds.add(item.id);activeById.set(item.id,item)
     if(item.imdb_id)activeByImdb.set(String(item.imdb_id),item)
     if(item.tmdb_type==='movie'&&item.tmdb_id)activeByMovieTmdb.set(Number(item.tmdb_id),item)
   }
   function restoreWorldMovie(source:Record<string,string|number>){
     const id=Number(source.id)
-    if(!Number.isSafeInteger(id)||id<=0||!source.title||!/^tt\\d+$/.test(String(source.imdb_id)))return
+    if(!Number.isSafeInteger(id)||id<=0||!source.title||!/^tt\d+$/.test(String(source.imdb_id)))return
     const label=russianLabels[String(id)]?.title||wikiData[String(id)]?.title||String(source.title)
     const animation=String(source.genres||'').split(',').some(g=>g.trim()==='Animation')
     restoreWorldRow({...source,id,tmdb_id:id,tmdb_type:'movie',kind:animation?'cartoon':'movie',title:label,original_title:String(source.title),cast:filmCredits[String(id)]?.cast||'',director:filmCredits[String(id)]?.director||'',...(wikiData[String(id)]?.overview&&{overview:wikiData[String(id)].overview})})
@@ -314,7 +315,7 @@ export function loadCatalogData(workRoot: URL) {
   const repairsPath=new URL('catalog-data/universe-repairs.json',workRoot)
   const repairs=existsSync(repairsPath)?JSON.parse(readFileSync(repairsPath,'utf8')) as CatalogFilm[]:[]
   for(const item of repairs){
-    if(!/^tt\\d+$/.test(String(item.imdb_id))||!item.title||!item.tmdb_type)continue
+    if(!/^tt\d+$/.test(String(item.imdb_id))||!item.title||!item.tmdb_type)continue
     const existing=activeByImdb.get(String(item.imdb_id))
     if(!existing){restoreWorldRow({...item});continue}
     if(existing.tmdb_type&&existing.tmdb_type!==item.tmdb_type)continue

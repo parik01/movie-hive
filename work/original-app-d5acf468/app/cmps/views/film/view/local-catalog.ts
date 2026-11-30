@@ -98,17 +98,17 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     if (!details.film) return details
     const isTv = details.film.tmdb_type === 'tv' || (details.film.tmdb_type !== 'movie' && (details.film.kind === 'tv' || details.film.kind === 'anime'))
     const group = isTv ? undefined : knownFilmSeriesFor(id)
-    const world = cinemaUniverseFor(id, details.film.imdb_id, isTv ? 'tv' : 'movie')
+    const world = cinemaUniverseFor(id, details.film.imdb_id, isTv ? 'tv' : 'movie', details.film.tmdb_id)
     const ids: readonly number[] | undefined = isTv ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
     transportSignal.throwIfAborted()
     const candidates = new Map([...details.related, ...(details.cinematicUniverse?.items??[])].map(item => [item.id, item]))
-    const wanted = [...new Set([...(ids ?? []), ...(world?.ids ?? []), ...(world?.seriesIds ?? [])])].filter(part => part !== id && !candidates.has(part))
+    const wanted = [...new Set([...(ids ?? []), ...(!details.cinematicUniverse ? [...(world?.ids ?? []), ...(world?.seriesIds ?? [])] : [])])].filter(part => part !== id && !candidates.has(part))
     try {
       const pages = await Promise.all(Array.from({ length: Math.ceil(wanted.length / CATALOG_PAGE_SIZE) }, (_, index) =>
         lookupCatalog(wanted.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]), false)))
       for (const item of pages.flat()) if (wanted.includes(item.id)) candidates.set(item.id, item)
     } catch { transportSignal.throwIfAborted() }
-    const imdbIds = (world?.imdbIds ?? []).filter(imdb => imdb !== details.film?.imdb_id && ![...candidates.values()].some(item => item.imdb_id === imdb))
+    const imdbIds = (details.cinematicUniverse ? [] : world?.imdbIds ?? []).filter(imdb => imdb !== details.film?.imdb_id && ![...candidates.values()].some(item => item.imdb_id === imdb))
     if (imdbIds.length) {
       try {
         const response = await fetch('/api/catalog/import-match', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(imdbIds.map(imdb => ({ imdb }))), signal:AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]) })
@@ -127,8 +127,8 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     const related = isTv ? [] : orderedFilmParts([...candidates.values()].filter(item => item.id !== id && item.tmdb_type !== 'tv' && item.kind !== 'tv' && (group || legacyUniverse
       ? !!ids?.includes(item.id)
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
-    const universeItems = orderedFilmParts([...candidates.values()].filter(item => !sameCatalogIdentity(item, details.film!) && (
-      !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
+    const universeItems = details.cinematicUniverse?.items ?? orderedFilmParts([...candidates.values()].filter(item => !sameCatalogIdentity(item, details.film!) && (
+      !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type, item.tmdb_id)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
     const connected = await resolveStoryGroup(details.film, async (ids, signal) => {
       const real = await lookupCatalog(ids, signal, false)
       const wanted = new Set(ids.split(',').map(Number))
@@ -143,7 +143,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     // Preserve server-provided TV links without counting them as film installments.
     const fallbackStory = !world && !legacyUniverse && isTv && details.related.length ? { title: 'Связанные произведения', items: details.related.filter(item => item.id !== id).map(item => ({ ...item, relation: 'Связанное произведение' })) } : undefined
     return { ...details, related, universe: undefined, ...((separateStory || fallbackStory) && { connectedStories: separateStory || fallbackStory }), ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
-      ...((world || legacyUniverse) && { cinematicUniverse: { ...(world && { key: world.key }), title: world?.title ?? legacyUniverse!, items: combinedWorldItems } }) }
+      ...((details.cinematicUniverse || world || legacyUniverse) && { cinematicUniverse: { ...(details.cinematicUniverse?.key || world?.key ? {key:details.cinematicUniverse?.key ?? world?.key} : {}), title: details.cinematicUniverse?.title ?? world?.title ?? legacyUniverse!, items: combinedWorldItems } }) }
 
   }, signal)
 }

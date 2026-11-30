@@ -66,7 +66,7 @@ async function movieRepair(imdb,old,id){
 for(const [imdb,old] of requested){
   // Recheck incomplete metadata and all manually added Avatar/Ben 10 series identities.
   const family=cinemaUniverses.some(g=>['avatar-airbender','ben-10'].includes(g.key)&&g.imdbIds?.includes(imdb))
-  if(old&&old.poster_path||old?.poster_url&&!String(old.poster_url).startsWith('/api/')){
+  if(old&&(old.poster_path||old.poster_url&&!String(old.poster_url).startsWith('/api/'))){
     if(old?.tmdb_type==='movie'&&!family)continue
     if(old?.tmdb_type==='tv'&&old.tmdb_seasons&&old.tvmaze_id&&!family)continue
   }

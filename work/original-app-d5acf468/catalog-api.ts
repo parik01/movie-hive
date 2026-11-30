@@ -1,4 +1,4 @@
-import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation } from './app/cmps/views/film/view/cinema-universes'
+import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
 import { narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { compareByRating, currentPopularityScore, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
 import { ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
@@ -226,7 +226,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
   const searchCatalog = createCatalogFilter(publicCatalog)
-  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type))))
+  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
   const selectionCache = new Map<string, { results: CatalogFilm[]; correctedQuery: string; expires: number }>()
@@ -268,14 +268,15 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   const worldByKey=new Map(cinemaUniverses.map(group=>[group.key,group]))
   for(const film of catalog){
     if(film.catalog_duplicate_of)continue
-    const world=cinemaUniverseFor(film.id,film.imdb_id,film.tmdb_type)
-    if(!world)continue
-    const list=worldMembers.get(world.key)??[]
-    if(!list.some(other=>other.id===film.id||(film.imdb_id&&other.imdb_id===film.imdb_id)||(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)))list.push(film)
-    worldMembers.set(world.key,list)
+    for(const world of cinemaUniverses){
+      if(!matchesCinemaUniverse(world,film.id,film.imdb_id,film.tmdb_type,film.tmdb_id))continue
+      const list=worldMembers.get(world.key)??[]
+      if(!list.some(other=>other.id===film.id||(film.imdb_id&&other.imdb_id===film.imdb_id)||(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)))list.push(film)
+      worldMembers.set(world.key,list)
+    }
   }
   function cinematicShelf(film:CatalogFilm){
-    const key=cinemaUniverseFor(film.id,film.imdb_id,film.tmdb_type)?.key
+    const key=cinemaUniverseFor(film.id,film.imdb_id,film.tmdb_type,film.tmdb_id)?.key
     const world=key?worldByKey.get(key):undefined
     if(!world)return {}
     const items=(worldMembers.get(world.key)??[]).filter(other=>other.id!==film.id&&!(film.imdb_id&&other.imdb_id===film.imdb_id)&&!(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)).sort((a,b)=>Number(a.release_year)-Number(b.release_year)||a.id-b.id).map(item=>({...summarize(item),relation:cinemaWorldRelation(item.imdb_id)}))

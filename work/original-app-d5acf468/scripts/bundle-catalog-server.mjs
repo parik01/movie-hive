@@ -63,9 +63,9 @@ try {
   const universeGaps=[]
   for(const group of cinemaUniverses){
     const expected=[...new Set(group.ids)]
-    const absentMovies=expected.filter(id=>!byId.has(id))
+    const absentMovies=expected.filter(id=>!byId.has(id)&&!active.some(f=>f.tmdb_type==='movie'&&Number(f.tmdb_id)===id))
     const absentImdb=(group.imdbIds??[]).filter(id=>!byImdb.has(id))
-    const present=[...new Map([...expected,...(group.seriesIds??[])].map(id=>byId.get(id)).concat((group.imdbIds??[]).map(id=>byImdb.get(id))).filter(Boolean).map(f=>[f.id,f])).values()]
+    const present=[...new Map([...expected,...(group.seriesIds??[])].map(id=>byId.get(id)??active.find(f=>f.tmdb_type==='movie'&&Number(f.tmdb_id)===id)).concat((group.imdbIds??[]).map(id=>byImdb.get(id))).filter(Boolean).map(f=>[f.id,f])).values()]
     const missingPosters=present.filter(f=>!f.poster_url&&!f.poster_path).map(f=>({id:f.id,title:f.title}))
     const missingSeasons=present.filter(f=>f.tmdb_type==='tv'&&!f.tmdb_seasons).map(f=>({id:f.id,title:f.title}))
     const missingLinks=[]

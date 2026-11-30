@@ -74,9 +74,9 @@ const explicitUniverses: readonly Universe[] = [
 ]
 // Promote the existing broad connected-story groups into the same universe registry.
 // The Wanda/Vision trilogy is a narrower arc inside MCU, not a separate universe.
-export const cinemaUniverses: readonly Universe[] = [
+const allUniverseDefinitions: readonly Universe[] = [
   ...explicitUniverses,
-  ...connectedStories.filter(group => group.key !== 'wandavision-trilogy' && group.key !== 'walking-dead').map(group => ({
+  ...connectedStories.filter(group => group.key !== 'wandavision-trilogy' && group.key !== 'walking-dead' && group.key !== 'naruto-series').map(group => ({
     key: group.key,
     title: group.title,
     ids: group.members.flatMap(member => typeof member.id === 'number' && member.id > 0 && member.id < 1000000000 ? [member.id] : []),
@@ -84,12 +84,24 @@ export const cinemaUniverses: readonly Universe[] = [
     imdbIds: group.members.flatMap(member => member.imdb ? [member.imdb] : []),
   })),
 ]
-// Prefer exact external identity when available; otherwise match known catalog IDs.
-// Never match by title fragments, actors, studio or genre.
-export const cinemaUniverseFor = (id: number, imdbId?: unknown, mediaType?: unknown) => {
-  const exact = typeof imdbId === 'string' ? cinemaUniverses.find(group => group.imdbIds?.includes(imdbId)) : undefined
-  return exact ?? cinemaUniverses.find(group => (mediaType !== 'tv' && group.ids.includes(id)) || group.seriesIds?.includes(id))
+// Merge multiple definitions of the same world instead of silently replacing one.
+const universeMap=new Map<string,Universe>()
+for(const group of allUniverseDefinitions){
+  const prior=universeMap.get(group.key)
+  if(!prior){universeMap.set(group.key,group);continue}
+  universeMap.set(group.key,{key:group.key,title:prior.title,ids:[...new Set([...prior.ids,...group.ids])],seriesIds:[...new Set([...(prior.seriesIds??[]),...(group.seriesIds??[])])],imdbIds:[...new Set([...(prior.imdbIds??[]),...(group.imdbIds??[])])]})
 }
+export const cinemaUniverses: readonly Universe[]=[...universeMap.values()]
+export function matchesCinemaUniverse(group:Universe,id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown){
+  if(typeof imdbId==='string'&&group.imdbIds?.includes(imdbId))return true
+  if(group.seriesIds?.includes(id))return true
+  return mediaType!=='tv'&&(group.ids.includes(id)||Number(tmdbId)>0&&group.ids.includes(Number(tmdbId)))
+}
+export const cinemaUniverseFor = (id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown) => {
+  const exact=typeof imdbId==='string'?cinemaUniverses.find(group=>group.imdbIds?.includes(imdbId)):undefined
+  return exact??cinemaUniverses.find(group=>matchesCinemaUniverse(group,id,imdbId,mediaType,tmdbId))
+}
+
 
 
 const worldRelations: Record<string,string> = {
