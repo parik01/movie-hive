@@ -811,6 +811,7 @@ export function cartoonTags(film:CatalogSummary){
   const year=Number(film.release_year)
   for(const title of [film.original_title,film.title])for(const tag of index.get(year+':'+normalize(title))??[])tags.add(tag)
   for(const tag of imdbTags[String(film.imdb_id)]??[])tags.add(tag)
+  for(const key of String(film.cartoon_channels||'').split('|'))if(Object.hasOwn(cartoonChannelLabels,key))tags.add('channel:'+key)
   for(const tag of tvmazeTags[Number(film.tvmaze_id)]??[])tags.add(tag)
   for(const value of String(film.networks||film.network||'').split('|')){const key=networkAliases[normalize(value)];if(key)tags.add('channel:'+key)}
   for(const value of String(film.production_companies||'').split('|')){const key=studioAliases[normalize(value)];if(key)tags.add('studio:'+key)}

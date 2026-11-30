@@ -373,6 +373,34 @@ export function loadCatalogData(workRoot: URL) {
     if(item.imdb_id&&!row.imdb_id)row.imdb_id=item.imdb_id
     if(!row.poster_url&&!row.poster_path)row.poster_url='/api/catalog/poster?id='+row.id
   }
+  // Source-verified childhood TV metadata; preserve existing local IDs and reject ambiguous identities.
+  const channelRowsPath=new URL('catalog-data/childhood-channel-titles.json',workRoot)
+  const channelRows=existsSync(channelRowsPath)?JSON.parse(readFileSync(channelRowsPath,'utf8')) as CatalogFilm[]:[]
+  const channelById=new Map(localCatalog.map(f=>[f.id,f]))
+  const channelByImdb=new Map(localCatalog.filter(f=>f.imdb_id&&!f.catalog_duplicate_of).map(f=>[String(f.imdb_id),f]))
+  const normalizeChannelTitle=(v:unknown)=>String(v??'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
+  for(const item of channelRows){
+    const exact=channelByImdb.get(String(item.imdb_id))
+    const sameProvider=localCatalog.find(f=>f.tmdb_type==='tv'&&Number(f.tvmaze_id)===Number(item.tvmaze_id)&&(!f.imdb_id||f.imdb_id===item.imdb_id))
+    const sameTitle=localCatalog.find(f=>f.tmdb_type==='tv'&&Number(f.release_year)===Number(item.release_year)&&normalizeChannelTitle(f.original_title||f.title)===normalizeChannelTitle(item.original_title)&&(!f.imdb_id||f.imdb_id===item.imdb_id))
+    const row=exact||sameProvider||sameTitle
+    if(row){
+      if(row.tmdb_type==='movie'||row.kind==='anime'||row.catalog_duplicate_of)continue
+      row.kind='cartoon';row.tmdb_type='tv';row.tvmaze_id=item.tvmaze_id
+      if(!row.imdb_id)row.imdb_id=item.imdb_id
+      row.cartoon_channels=[...new Set([String(row.cartoon_channels||''),String(item.cartoon_channels||'')].flatMap(v=>v.split('|')).filter(Boolean))].join('|')
+      row.networks=[...new Set([row.networks,item.networks].filter(Boolean))].join('|')
+      if(!/[А-Яа-яЁё]/.test(row.title))row.title=item.title
+      if(!row.original_title)row.original_title=item.original_title
+      row.search_aliases=[...new Set([row.search_aliases,item.search_aliases].filter(Boolean))].join('|')
+      if(!row.poster_path&&(!row.poster_url||String(row.poster_url).startsWith('/api/')))row.poster_url=item.poster_url
+      if(!row.genres)row.genres=item.genres
+      if(!row.runtime&&item.runtime)row.runtime=item.runtime
+      continue
+    }
+    if(channelById.has(item.id))continue
+    localCatalog.push({...item});channelById.set(item.id,item);channelByImdb.set(String(item.imdb_id),item)
+  }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt0417299: 'Аватар: Легенда об Аанге|Легенда об Аанге|Аанг|Avatar The Last Airbender|ATLA',

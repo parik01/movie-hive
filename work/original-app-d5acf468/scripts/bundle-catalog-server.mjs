@@ -81,6 +81,8 @@ try {
     const row=data.localCatalog.find(f=>f.id===id)
     assert.ok(row?.poster_path||row?.poster_url,'Missing Ben 10 movie poster '+id)
   }
+  assert.ok(animation.cartoonOptions.channels.cn>=32,'Cartoon Network coverage regressed')
+  assert.ok(animation.cartoonOptions.channels.jetix>=10,'Jetix coverage regressed')
   console.log('Animation filters:',JSON.stringify(animation.cartoonOptions))
   for(const group of curatedFranchises){
     const known=data.localCatalog.filter(f=>group.ids.includes(f.id)&&f.tmdb_type!=='tv')
