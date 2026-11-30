@@ -340,7 +340,7 @@ catalogAdditions.push(...narutoMovies)
 export const familyUniverseAdditions: CatalogFilm[] = [
   {
     "id": -1000951,
-    "tmdb_id": 4686,
+    "tmdb_id": 31689,
     "tvmaze_id": 951,
     "imdb_id": "tt0760437",
     "title": "Бен 10",
@@ -356,7 +356,7 @@ export const familyUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": -1001301,
-    "tmdb_id": 6040,
+    "tmdb_id": 31662,
     "tvmaze_id": 1301,
     "imdb_id": "tt1192169",
     "title": "Бен 10: Инопланетная сила",
@@ -478,6 +478,7 @@ export const familyUniverseAdditions: CatalogFilm[] = [
   },
   {
     "id": 25642,
+    "poster_path": "/9D1KSrLM9RnpcKWV7SeNEfDOWIn.jpg",
     "tmdb_id": 25642,
     "imdb_id": "tt1327701",
     "title": "Бен 10: Инопланетный рой",
