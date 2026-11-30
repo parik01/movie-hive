@@ -41,6 +41,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return
     }
   }
+  // The legacy server interprets POST bodies as exclusions, not personal inclusions.
+  if (url.searchParams.get('selection') === 'personal') { res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'private, no-store'});res.end(JSON.stringify({error:'Personal catalog unavailable'}));return }
   // If the isolated snapshot cannot start, preserve the existing API behavior.
   try {
     let body: Buffer | undefined

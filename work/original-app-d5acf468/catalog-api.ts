@@ -337,7 +337,9 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           .catch(() => { if (!response.destroyed) send({ error: 'Episode provider unavailable' }, 502) })
       }
       case '/api/catalog': {
-        const respond = (excluded: Set<number>) => {
+        const personalSelection = param('selection') === 'personal'
+        if (personalSelection && request.method !== 'POST') return send({error:'Personal selection requires POST'},405)
+        const respond = (excluded: Set<number>, included?: Set<number>) => {
           const decade = Number(param('decade'))
           const minRating = Number(param('minRating'))
           const beforeYear = Number(param('beforeYear'))
@@ -357,7 +359,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
               sort === 'popular' || sort === 'default' ? new Date().toISOString().slice(0, 10) : ''])
             : undefined
           const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
-          const find = (text: string) => (text.trim()?franchiseSearchCatalog:searchCatalog)(text, kind, genre, actor, director, moreGenres)
+          const personalCatalog = included ? [...included].flatMap(id => { const film=byId.get(id); return film && !film.catalog_duplicate_of ? [film] : [] }) : undefined
+          const find = (text: string) => (personalCatalog ? filterCatalog(personalCatalog,text,kind,genre,actor,director,moreGenres) : (text.trim()?franchiseSearchCatalog:searchCatalog)(text, kind, genre, actor, director, moreGenres))
             .filter(item => !excluded.has(item.id) &&
               (includeAdult || !adultTitle(item)) &&
               (!decade || Math.floor(Number(item.release_year) / 10) * 10 === decade) &&
@@ -404,13 +407,14 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const page = Math.min(lastPage, Math.max(1, Math.floor(Number(param('page')) || 1)))
           const start = (page - 1) * CATALOG_PAGE_SIZE
           return send({
-            items: results.slice(start, start + CATALOG_PAGE_SIZE).map(film => summaries.get(film.id)),
+            items: results.slice(start, start + CATALOG_PAGE_SIZE).map(film => summaries.get(film.id) ?? summarize(film)),
+            ...(personalSelection && {personalSelection:true}),
             total: results.length, allTotal: publicCatalog.length, eraPolicy: ERA_POLICY, page, genres: includeAdult ? genres : genres.filter(value => value !== 'Adult'), decades,
             ...(alternative && results.length && { correctedQuery: alternative }),
           })
         }
         if (request.method === 'POST') {
-          return void excludedCatalogIds(request).then(ids => { if (!response.destroyed) respond(ids) })
+          return void excludedCatalogIds(request).then(ids => { if (!response.destroyed) personalSelection ? respond(new Set<number>(),ids) : respond(ids) })
             .catch(() => { if (!response.destroyed) send({ error: 'Invalid catalog query' }, 400) })
         }
         return respond(new Set<number>())

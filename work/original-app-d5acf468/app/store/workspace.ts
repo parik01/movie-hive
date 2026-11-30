@@ -52,6 +52,7 @@ function filtersFromLocation(route: string): CatalogFilters {
     decade: /^\d{4}$/.test(decade) ? decade : '',
     minRating: ['6', '7', '8', '9'].includes(minRating) ? minRating : '',
     hideWatched: params.get('hideWatched') === '1',
+    personal: params.get('personal') === 'watchlist' ? 'watchlist' : params.get('personal') === 'favorite' ? 'favorite' : undefined,
     genres: [...new Set(params.getAll('genres'))].filter(value => value.length > 0 && value.length <= 120).slice(0, 3),
     includeAdult: params.get('adult') === '1',
     beforeYear: params.get('beforeYear') === '1990' ? '1990' : '',
@@ -66,7 +67,7 @@ function catalogPath(filters: CatalogFilters) {
     q: filters.query, kind: filters.kind === initialFilters.kind ? '' : filters.kind, genre: filters.genre,
     actor: filters.actor, director: filters.director, sort: filters.sort === 'default' ? '' : filters.sort,
     decade: filters.decade, minRating: filters.minRating,
-    hideWatched: filters.hideWatched ? '1' : '', page: filters.pageNumber > 1 ? String(filters.pageNumber) : '',
+    hideWatched: filters.hideWatched ? '1' : '', personal: filters.personal, page: filters.pageNumber > 1 ? String(filters.pageNumber) : '',
     adult: filters.includeAdult ? '1' : '', beforeYear: filters.beforeYear, maxRuntime: filters.maxRuntime,
     seed: filters.sort === 'shuffle' ? filters.seed : '',
   })) if (value) params.set(key, value)

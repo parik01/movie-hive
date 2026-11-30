@@ -9,7 +9,7 @@ describe('category prefetch', () => {
     expect(categoryWarmTargets(filters)).toEqual(['tv', 'cartoon', 'anime'].map(kind => ({ ...filters, kind, pageNumber: 1 })))
   })
   it('does not prefetch search, private filters or non-default sorting', () => {
-    for (const patch of [{ query: 'film' }, { hideWatched: true }, { includeAdult: true }, { genre: 'Drama' },
+    for (const patch of [{ query: 'film' }, { hideWatched: true }, { personal: 'watchlist' as const }, { personal: 'favorite' as const }, { includeAdult: true }, { genre: 'Drama' },
       { genres: ['Drama'] }, { actor: 'Actor' }, { director: 'Director' }, { sort: 'shuffle' }, { sort: 'rating' },
       { decade: '1990' }, { minRating: '8' }, { beforeYear: '1990' }, { maxRuntime: '100' }]) {
       expect(canWarmCategories({ ...filters, ...patch })).toBe(false)

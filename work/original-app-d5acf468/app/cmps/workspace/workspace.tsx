@@ -175,10 +175,10 @@ function CatalogPagination({ page, total, onChange, prefetchNext }: { page: numb
   </nav>
 }
 
-function catalogCacheKey(filters: CatalogFilters, excluded: string) {
+function catalogCacheKey(filters: CatalogFilters, excluded: string, personal = '') {
   return JSON.stringify([filters.query, filters.kind, filters.genre, filters.actor, filters.director, filters.pageNumber,
     filters.sort || 'default', filters.decade || '', filters.minRating || '', !!filters.hideWatched, excluded,
-    filters.genres?.join('|') ?? '', !!filters.includeAdult, filters.beforeYear || '', filters.maxRuntime || '', filters.seed || ''])
+    filters.genres?.join('|') ?? '', !!filters.includeAdult, filters.beforeYear || '', filters.maxRuntime || '', filters.seed || '', filters.personal || '', personal])
 }
 
 function DiaryPoster({ film }: { film: Film }) {
@@ -280,8 +280,10 @@ export function Workspace() {
   const catalogCache = useRef(new Map<string, { result: CatalogPage; expiresAt: number }>())
   const categoryWarm = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined)
   const excludedKey = useMemo(() => hideWatched ? Object.keys(library.films).filter(id => library.films[id].watched).join(',') : '', [hideWatched, library.films])
-  const catalogKey = catalogCacheKey(catalogFilters, excludedKey)
-  const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey)
+  const personal = catalogFilters.personal
+  const personalKey = useMemo(() => personal ? Object.keys(library.films).filter(id => library.films[id]?.[personal] && (!hideWatched || !library.films[id].watched)).map(Number).sort((a,b)=>a-b).join(',') : '', [personal, hideWatched, library.films])
+  const catalogKey = catalogCacheKey(catalogFilters, excludedKey, personalKey)
+  const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey, personalKey)
   const selectedGenres = useMemo(() => [...new Set([genre, ...(catalogFilters.genres ?? [])].filter(Boolean))], [genre, catalogFilters.genres])
   const catalogPosition = useRef<{ key: string; top: number }>(undefined)
   useEffect(() => {
@@ -408,7 +410,7 @@ export function Workspace() {
     setLoading(true)
     setError(false)
     const load = () => {
-      loadCatalogPage(catalogFilters, request.signal, excludedKey ? excludedKey.split(',').map(Number) : [])
+      loadCatalogPage(catalogFilters, request.signal, excludedKey ? excludedKey.split(',').map(Number) : [], personalKey ? personalKey.split(',').map(Number) : [])
         .then(result => {
           if (request.signal.aborted) return
           saveCatalogPage(catalogKey, result)
@@ -422,7 +424,7 @@ export function Workspace() {
     const timeout = query ? window.setTimeout(load, 160) : undefined
     if (timeout === undefined) load()
     return () => { window.clearTimeout(timeout); request.abort() }
-  }, [showCatalog, catalogKey, catalogFilters, excludedKey, query, retry, saveCatalogPage])
+  }, [showCatalog, catalogKey, catalogFilters, excludedKey, personalKey, query, retry, saveCatalogPage])
   useLayoutEffect(() => {
     const position = catalogPosition.current
     if (showCatalog && contentRef.current) {
@@ -574,10 +576,10 @@ export function Workspace() {
   const prefetchNext = () => {
     if (!activeCatalog || currentPage * CATALOG_PAGE_SIZE >= activeCatalog.total) return
     const filters = { ...catalogFilters, pageNumber: currentPage + 1 }
-    const key = catalogCacheKey(filters, excludedKey)
+    const key = catalogCacheKey(filters, excludedKey, personalKey)
     if (pagePrefetch.current === key || (catalogCache.current.get(key)?.expiresAt ?? 0) > Date.now()) return
     pagePrefetch.current = key
-    void loadCatalogPage(filters, AbortSignal.timeout(7000), excludedKey ? excludedKey.split(',').map(Number) : [])
+    void loadCatalogPage(filters, AbortSignal.timeout(7000), excludedKey ? excludedKey.split(',').map(Number) : [], personalKey ? personalKey.split(',').map(Number) : [])
       .then(result => saveCatalogPage(key, result)).catch(() => {})
       .finally(() => { if (pagePrefetch.current === key) pagePrefetch.current = '' })
   }
@@ -777,9 +779,12 @@ export function Workspace() {
                 </div>
               </details>
             </div>
-            {!query && recentSearches.length > 0 && <div className='workspace-quick-filters' aria-label='Недавний поиск'>
-              <span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button>
-            </div>}
+            <div className='workspace-quick-filters' aria-label='Личные фильтры'>
+              <button type='button' className='workspace-actor-filter' aria-pressed={personal === 'watchlist'} onClick={() => setCatalogFilters({ personal: personal === 'watchlist' ? undefined : 'watchlist' })}>Хочу посмотреть</button>
+              <button type='button' className='workspace-actor-filter' aria-pressed={personal === 'favorite'} onClick={() => setCatalogFilters({ personal: personal === 'favorite' ? undefined : 'favorite' })}>Любимое</button>
+              {!query && recentSearches.length > 0 && <>
+              <span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button></>}
+            </div>
             </div>
             {!!activeCatalog?.correctedQuery && <p className='workspace-results-label'>Результаты по запросу «{activeCatalog.correctedQuery}» <button type='button'
               onClick={() => setCatalogFilters({ query: activeCatalog.correctedQuery })}>Исправить запрос</button></p>}
@@ -897,7 +902,7 @@ export function Workspace() {
             {Array.from({ length: 16 }, (_, index) => <div key={index} className='workspace-poster-skeleton'><span /><i /></div>)}
           </div>}
           {failed && <div className='workspace-empty'><p>Не удалось загрузить подборку.</p><button onClick={() => setRetry(value => value + 1)}>Попробовать ещё раз</button></div>}
-          {!results.length && !failed && !busy && <div className='workspace-empty'><FilmIcon size={28} /><h2>{profile ? 'Здесь начинается ваша история' : 'Ничего не нашлось'}</h2><p>{profile ? 'Сохраняйте фильмы, сериалы и аниме из их карточек — они появятся здесь.' : 'Попробуйте другое название или измените фильтры.'}</p>{profile && <button onClick={() => navigate('catalog')}>Выбрать в каталоге</button>}</div>}
+          {!results.length && !failed && !busy && <div className='workspace-empty'><FilmIcon size={28} /><h2>{profile ? 'Здесь начинается ваша история' : 'Ничего не нашлось'}</h2><p>{profile ? 'Сохраняйте фильмы, сериалы и аниме из их карточек — они появятся здесь.' : personal ? 'В этой подборке нет произведений с выбранными фильтрами.' : 'Попробуйте другое название или измените фильтры.'}</p>{profile && <button onClick={() => navigate('catalog')}>Выбрать в каталоге</button>}</div>}
           {!failed && <>
             {results.length > 0 && (showCatalog && compactCatalog && results.length > CATALOG_PAGE_SIZE * 2
               ? <WindowedCatalog key={filterKey} items={results} pinnedId={filmPageId ?? previousFilmPage.current}

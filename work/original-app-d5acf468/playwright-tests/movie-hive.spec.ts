@@ -12,8 +12,10 @@ test.beforeEach(async ({ page }) => {
     const kind = url.searchParams.get('kind') as keyof typeof fixtures
     const query = url.searchParams.get('q') ?? ''
     const item = fixtures[kind] ?? fixtures.movie
-    const items = !query || item.title.toLowerCase().includes(query.toLowerCase()) ? [item] : []
-    return route.fulfill({ json: { items, total: items.length, allTotal: 4, eraPolicy: '1950-classics-v1', page: 1, genres: ['Drama', 'Animation'], decades: [2020] } })
+    const personalSelection = url.searchParams.get('selection') === 'personal'
+    const included = personalSelection ? route.request().postDataJSON() as number[] : undefined
+    const items = (!query || item.title.toLowerCase().includes(query.toLowerCase())) && (!included || included.includes(item.id)) ? [item] : []
+    return route.fulfill({ json: { personalSelection, items, total: items.length, allTotal: 4, eraPolicy: '1950-classics-v1', page: 1, genres: ['Drama', 'Animation'], decades: [2020] } })
   })
   await page.route('**/api/catalog/item?*', route => route.fulfill({ json: {
     film: { ...fixtures.movie, cast: '', overview: 'Тестовое описание' }, related: [],
@@ -55,13 +57,13 @@ test('mobile catalog remains usable', async ({ page }) => {
 
 
 test('guest watchlist survives a reload', async ({ page }) => {
-  const flag = page.getByRole('button', { name: 'Хочу посмотреть', exact: true })
+  const flag = page.locator('.workspace-film-tile').getByRole('button', { name: 'Хочу посмотреть', exact: true })
   await expect(flag).toHaveAttribute('aria-pressed', 'false')
   await page.locator('.workspace-film-tile').first().hover()
   await flag.click()
   await expect(flag).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Хочу посмотреть', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.workspace-film-tile').getByRole('button', { name: 'Хочу посмотреть', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('navigates to Together and back without losing catalog state', async ({ page }) => {
@@ -91,9 +93,9 @@ test('reveals decoded posters and preserves their layout', async ({ page }) => {
   expect(bounds).not.toBeNull()
   expect(Math.abs(bounds!.width / bounds!.height - 2 / 3)).toBeLessThan(.03)
   await page.locator('.workspace-film-tile').first().hover()
-  await page.getByRole('button', { name: 'Хочу посмотреть', exact: true }).click()
+  await page.locator('.workspace-film-tile').getByRole('button', { name: 'Хочу посмотреть', exact: true }).click()
   await expect(page.locator('.workspace-watch-status')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Хочу посмотреть', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.workspace-film-tile').getByRole('button', { name: 'Хочу посмотреть', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('uses real collection parts before similar films and expands the video surface', async ({ page }) => {
@@ -174,9 +176,9 @@ test('catalog filter popovers dismiss on outside click', async ({ page }) => {
 
 test('library action displays a non-blocking confirmation', async ({page}) => {
   await page.locator('.workspace-film-tile').first().hover()
-  await page.getByRole('button',{name:'Хочу посмотреть',exact:true}).click()
+  await page.locator('.workspace-film-tile').getByRole('button',{name:'Хочу посмотреть',exact:true}).click()
   await expect(page.locator('.workspace-toast')).toContainText('Добавлено')
-  await expect(page.getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.workspace-film-tile').getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveAttribute('aria-pressed','true')
 })
 
 
@@ -195,8 +197,8 @@ test('catalog hides quick filter shortcuts and desktop poster status overlays at
   const panel = page.locator('.catalog-control-panel')
   await expect(panel.getByRole('button',{name:'Новинки',exact:true})).toHaveCount(0)
   await expect(panel.getByRole('button',{name:'Не смотрел',exact:true})).toHaveCount(0)
-  await expect(panel.getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveCount(0)
-  await expect(panel.getByRole('button',{name:'Любимое',exact:true})).toHaveCount(0)
+  await expect(panel.getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveCount(1)
+  await expect(panel.getByRole('button',{name:'Любимое',exact:true})).toHaveCount(1)
   const tile = page.locator('.workspace-film-tile').first()
   const actions = tile.locator('.workspace-tile-actions')
   const desktop = await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches)
@@ -217,4 +219,27 @@ test('catalog hides quick filter shortcuts and desktop poster status overlays at
   await expect(watched).toHaveAttribute('aria-pressed','true')
   await page.getByRole('heading',{name:'Каталог',exact:true}).hover()
   await expect(actions).toHaveCSS('opacity','0')
+})
+
+
+test('personal catalog shortcuts toggle saved works and preserve category',async({page})=>{
+  const panel=page.locator('.catalog-control-panel')
+  const watchlist=panel.getByRole('button',{name:'Хочу посмотреть',exact:true})
+  const favorite=panel.getByRole('button',{name:'Любимое',exact:true})
+  await watchlist.click()
+  await expect(watchlist).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('heading',{name:'Ничего не нашлось'})).toBeVisible()
+  await watchlist.click()
+  const tile=page.locator('.workspace-film-tile').first()
+  await tile.hover()
+  await tile.getByRole('button',{name:'Хочу посмотреть',exact:true}).click()
+  await watchlist.click()
+  await expect(tile).toBeVisible()
+  await expect(watchlist).toHaveAttribute('aria-pressed','true')
+  await favorite.click()
+  await expect(watchlist).toHaveAttribute('aria-pressed','false')
+  await expect(favorite).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('heading',{name:'Ничего не нашлось'})).toBeVisible()
+  await favorite.click()
+  await expect(tile).toBeVisible()
 })

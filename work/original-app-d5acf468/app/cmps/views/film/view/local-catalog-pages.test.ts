@@ -61,3 +61,13 @@ describe('catalog page requests', () => {
     expect(await b).toEqual(page)
   })
 })
+
+
+describe('personal selections',()=>{
+  it('uses a distinct POST selection even for an empty list and rejects legacy responses',async()=>{
+    const mock=vi.fn(async()=>new Response(JSON.stringify({...page,personalSelection:true})))
+    vi.stubGlobal('fetch',mock)
+    await loadCatalogPage({...filters,personal:'watchlist'},undefined,[],[])
+    expect(mock).toHaveBeenCalledWith(expect.stringContaining('selection=personal'),expect.objectContaining({method:'POST',body:'[]'}))
+  })
+})

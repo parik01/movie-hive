@@ -48,6 +48,15 @@ try {
     }
     console.log('Catalog smoke:',kind,sort,json.total,json.items.length,json.items.slice(0,5).map(item=>item.title+' ('+item.release_year+')').join(', '))
   }
+  const knownPersonal=data.localCatalog.find(f=>f.kind==='movie'&&!f.catalog_duplicate_of&&f.id>0)
+  assert.ok(knownPersonal)
+  const personalResult=await(await fetch(base+'/api/catalog?kind=movie&selection=personal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([knownPersonal.id])})).json()
+  assert.equal(personalResult.personalSelection,true)
+  assert.equal(personalResult.total,1)
+  assert.equal(personalResult.items[0].id,knownPersonal.id)
+  const emptyPersonal=await(await fetch(base+'/api/catalog?kind=movie&selection=personal',{method:'POST',headers:{'Content-Type':'application/json'},body:'[]'})).json()
+  assert.equal(emptyPersonal.total,0)
+  console.log('Personal catalog selection: passed')
   for(const group of curatedFranchises){
     const known=data.localCatalog.filter(f=>group.ids.includes(f.id)&&f.tmdb_type!=='tv')
     const missing=group.ids.filter(id=>!known.some(f=>f.id===id))

@@ -12,7 +12,7 @@ export interface CatalogFilm extends CatalogSummary { cast: string }
 export const CATALOG_PAGE_SIZE = 48
 export interface CatalogFilters {
   query: string; kind: string; genre: string; actor: string; director: string; pageNumber: number
-  sort?: string; decade?: string; minRating?: string; hideWatched?: boolean
+  sort?: string; decade?: string; minRating?: string; hideWatched?: boolean; personal?: 'watchlist' | 'favorite'
   genres?: string[]; includeAdult?: boolean; beforeYear?: string; maxRuntime?: string; seed?: string
 }
 export interface CatalogPage {
@@ -24,6 +24,7 @@ export interface CatalogPage {
   decades?: number[]
   eraPolicy?: string
   correctedQuery?: string
+  personalSelection?: boolean
 }
 export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { key?: string; title: string; items: (CatalogSummary & { relation?: string })[] }; connectedStories?: { key?: string; title: string; items: (CatalogSummary & { relation: string })[] } }
 export interface CatalogSeries { key: string; title: string; members: CatalogSummary[]; expectedIds?: number[] }
@@ -35,7 +36,7 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
 }
 const sharedPages = createSharedCatalogRequest<string, CatalogPage>()
 let serverEraPolicy: boolean | undefined
-export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = []) {
+export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = [], included: number[] = []) {
   const params = new URLSearchParams({
     q: filters.query, kind: filters.kind, genre: filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
     sort: filters.sort ?? '', decade: filters.decade ?? '', minRating: filters.minRating ?? '',
@@ -45,10 +46,18 @@ export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSig
   if (filters.beforeYear) params.set('beforeYear', filters.beforeYear)
   if (filters.maxRuntime) params.set('maxRuntime', filters.maxRuntime)
   if (filters.seed) params.set('seed', filters.seed)
+  if (filters.personal) params.set('selection', 'personal')
   const url = `/api/catalog?${params}`
-  const body = excluded.length ? JSON.stringify(excluded) : undefined
+  const body = filters.personal ? JSON.stringify(included) : excluded.length ? JSON.stringify(excluded) : undefined
   // Include the full POST body so distinct personal filters never share a response.
   return sharedPages(JSON.stringify([url, body]), async transportSignal => {
+    if (filters.personal) {
+      const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(included), signal: transportSignal })
+      if (!response.ok) throw new Error('Personal catalog unavailable')
+      const result = await response.json() as CatalogPage
+      if (!result.personalSelection) throw new Error('Personal catalog unsupported')
+      return result
+    }
     const request = async (ids: number[]) => {
       const response = await fetch(url, ids.length ? {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids), signal: transportSignal,
