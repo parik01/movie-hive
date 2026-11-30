@@ -226,6 +226,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
   const searchCatalog = createCatalogFilter(publicCatalog)
+  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
   const selectionCache = new Map<string, { results: CatalogFilm[]; correctedQuery: string; expires: number }>()
@@ -355,7 +356,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
               sort === 'popular' || sort === 'default' ? new Date().toISOString().slice(0, 10) : ''])
             : undefined
           const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
-          const find = (text: string) => searchCatalog(text, kind, genre, actor, director, moreGenres)
+          const find = (text: string) => (text.trim()?franchiseSearchCatalog:searchCatalog)(text, kind, genre, actor, director, moreGenres)
             .filter(item => !excluded.has(item.id) &&
               (includeAdult || !adultTitle(item)) &&
               (!decade || Math.floor(Number(item.release_year) / 10) * 10 === decade) &&

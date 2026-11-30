@@ -80,6 +80,7 @@ try {
   }
   writeFileSync(new URL('../../catalog-runtime/universe-audit.json',import.meta.url),JSON.stringify(universeGaps,null,2))
   console.log('Universe coverage audit:',cinemaUniverses.length,'groups,',universeGaps.length,'with gaps')
+  for(const gap of universeGaps)console.log('UNIVERSE_GAP '+JSON.stringify({key:gap.key,absentMovies:gap.absentMovies,absentImdb:gap.absentImdb,missingPosters:gap.missingPosters.map(f=>f.id),missingSeasons:gap.missingSeasons.map(f=>f.id),missingLinks:gap.missingLinks.length}))
   // Every core entry must resolve the same franchise, without duplicates or unrelated adaptations.
   for(const key of ['avatar-airbender','ben-10']){
     const group=cinemaUniverses.find(g=>g.key===key)

@@ -6,6 +6,7 @@ import { jojoSeries, jojoCombinedId, jojoCombinedSeasons } from './app/cmps/view
 import { narutoMovies, narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { catalogAdditions, familyUniverseAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
+import { cinemaUniverses } from './app/cmps/views/film/view/cinema-universes'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
 
 // Shared metadata snapshot for Vite and the isolated preview catalog API.
@@ -275,6 +276,62 @@ export function loadCatalogData(workRoot: URL) {
     }
     Object.assign(row,{title:item.title,original_title:item.original_title,kind:item.kind,tmdb_type:item.tmdb_type,imdb_id:item.imdb_id,...(item.tmdb_id&&{tmdb_id:item.tmdb_id}),...(item.tvmaze_id&&{tvmaze_id:item.tvmaze_id}),search_aliases:[row.search_aliases,item.search_aliases].filter(Boolean).join('|')})
     if(item.tmdb_seasons)row.tmdb_seasons=mergeSeasonCounts(row.tmdb_seasons,item.tmdb_seasons)
+  }
+  // Close known franchise gaps from the original metadata, independently of discovery quotas.
+  // Exact identities only; never match an unrelated remake by title.
+  const activeById=new Map(localCatalog.filter(f=>!f.catalog_duplicate_of).map(f=>[f.id,f]))
+  const activeByImdb=new Map(localCatalog.filter(f=>!f.catalog_duplicate_of&&f.imdb_id).map(f=>[String(f.imdb_id),f]))
+  const activeByMovieTmdb=new Map(localCatalog.filter(f=>!f.catalog_duplicate_of&&f.tmdb_type==='movie'&&f.tmdb_id).map(f=>[Number(f.tmdb_id),f]))
+  const rawByImdb=new Map(originalMetadata.filter(f=>/^tt\\d+$/.test(String(f.imdb_id))).map(f=>[String(f.imdb_id),f]))
+  const sourceByImdb=new Map([...extraShows,...extraAnime,...importedCatalog].filter(f=>f.imdb_id).map(f=>[String(f.imdb_id),f]))
+  function restoreWorldRow(item:CatalogFilm){
+    if(activeById.has(item.id)||item.imdb_id&&activeByImdb.has(String(item.imdb_id)))return
+    if(item.tmdb_type==='movie'&&item.tmdb_id&&activeByMovieTmdb.has(Number(item.tmdb_id)))return
+    localCatalog.push(item);activeById.set(item.id,item)
+    if(item.imdb_id)activeByImdb.set(String(item.imdb_id),item)
+    if(item.tmdb_type==='movie'&&item.tmdb_id)activeByMovieTmdb.set(Number(item.tmdb_id),item)
+  }
+  function restoreWorldMovie(source:Record<string,string|number>){
+    const id=Number(source.id)
+    if(!Number.isSafeInteger(id)||id<=0||!source.title||!/^tt\\d+$/.test(String(source.imdb_id)))return
+    const label=russianLabels[String(id)]?.title||wikiData[String(id)]?.title||String(source.title)
+    const animation=String(source.genres||'').split(',').some(g=>g.trim()==='Animation')
+    restoreWorldRow({...source,id,tmdb_id:id,tmdb_type:'movie',kind:animation?'cartoon':'movie',title:label,original_title:String(source.title),cast:filmCredits[String(id)]?.cast||'',director:filmCredits[String(id)]?.director||'',...(wikiData[String(id)]?.overview&&{overview:wikiData[String(id)].overview})})
+  }
+  for(const world of cinemaUniverses){
+    for(const id of world.ids){
+      if(activeById.has(id)||activeByMovieTmdb.has(id))continue
+      const source=metadataById.get(id);if(source)restoreWorldMovie(source)
+    }
+    for(const imdb of world.imdbIds??[]){
+      if(activeByImdb.has(imdb))continue
+      const source=sourceByImdb.get(imdb)
+      if(source)restoreWorldRow({...source})
+      else {const movie=rawByImdb.get(imdb);if(movie)restoreWorldMovie(movie)}
+    }
+  }
+  // Versioned, provider-validated repairs are applied after generic imports.
+  const repairsPath=new URL('catalog-data/universe-repairs.json',workRoot)
+  const repairs=existsSync(repairsPath)?JSON.parse(readFileSync(repairsPath,'utf8')) as CatalogFilm[]:[]
+  for(const item of repairs){
+    if(!/^tt\\d+$/.test(String(item.imdb_id))||!item.title||!item.tmdb_type)continue
+    const existing=activeByImdb.get(String(item.imdb_id))
+    if(!existing){restoreWorldRow({...item});continue}
+    if(existing.tmdb_type&&existing.tmdb_type!==item.tmdb_type)continue
+    // Verified provider identity and aired episodes take precedence over speculative counts.
+    if(item.tvmaze_id)existing.tvmaze_id=item.tvmaze_id
+    if(item.tmdb_id)existing.tmdb_id=item.tmdb_id
+    if(item.tmdb_seasons)existing.tmdb_seasons=item.tmdb_seasons
+    if(item.poster_url)existing.poster_url=item.poster_url
+    if(item.poster_path){existing.poster_path=item.poster_path;if(!item.poster_url)existing.poster_url=''}
+    if(item.source_tvmaze)existing.source_tvmaze=item.source_tvmaze
+    if(item.source_metadata_license)existing.source_metadata_license=item.source_metadata_license
+    if(!existing.release_date&&item.release_date)existing.release_date=item.release_date
+    if(!existing.vote_average&&item.vote_average)existing.vote_average=item.vote_average
+    if(!existing.vote_count&&item.vote_count)existing.vote_count=item.vote_count
+    if(!existing.cast&&item.cast)existing.cast=item.cast
+    if(item.title&&/[А-Яа-яЁё]/.test(item.title)&&!/[А-Яа-яЁё]/.test(existing.title))existing.title=item.title
+    existing.search_aliases=[existing.search_aliases,item.search_aliases,item.original_title].filter(Boolean).join('|')
   }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
