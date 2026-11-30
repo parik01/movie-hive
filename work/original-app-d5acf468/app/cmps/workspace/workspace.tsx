@@ -777,11 +777,9 @@ export function Workspace() {
                 </div>
               </details>
             </div>
-            <div className='workspace-quick-filters' aria-label='Быстрые фильтры'>
-              <button type='button' className='workspace-actor-filter' aria-pressed={sort === 'newest' || sort === 'new'} onClick={() => setCatalogFilters({ sort: 'newest', seed: '' })}>Новинки</button>
-              <button type='button' className='workspace-actor-filter' aria-pressed={!!hideWatched} onClick={() => setCatalogFilters({ hideWatched: !hideWatched })}>Не смотрел</button>
-              {!query && recentSearches.length > 0 && <><span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button></>}
-            </div>
+            {!query && recentSearches.length > 0 && <div className='workspace-quick-filters' aria-label='Недавний поиск'>
+              <span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button>
+            </div>}
             </div>
             {!!activeCatalog?.correctedQuery && <p className='workspace-results-label'>Результаты по запросу «{activeCatalog.correctedQuery}» <button type='button'
               onClick={() => setCatalogFilters({ query: activeCatalog.correctedQuery })}>Исправить запрос</button></p>}

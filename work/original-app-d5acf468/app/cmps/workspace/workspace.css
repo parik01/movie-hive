@@ -277,9 +277,7 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 .workspace-tile-actions button:is(:hover,[aria-pressed=true])::before{background:#171819ed}
 .workspace-tile-actions button:focus-visible{outline:2px solid #e6c58e;outline-offset:2px}
 .workspace-tile-score{position:absolute;bottom:8px;right:8px;display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:6px;background:#171819eb;color:#f4d89c;font-size:11px;font-weight:650}
-@media(hover:hover) and (pointer:fine){
-  .workspace-film-tile:not(:hover):not(:focus-within) .workspace-tile-actions button[aria-pressed=false]{opacity:0}
-}
+
 @media(pointer:coarse){
   .workspace-tile-actions{top:1px;right:1px;gap:0}
   .workspace-tile-actions button{min-width:44px;min-height:44px}
@@ -986,7 +984,7 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 :root .workspace-genre-menu.cinema-game-menu [data-highlighted]{background:var(--cinema-raised);color:var(--cinema-ink)}
 :root .workspace-genre-menu.cinema-game-menu [data-state=checked]{color:var(--cinema-accent)}
 
-[data-film-preview]:not([data-preview-static]){width:max-content;max-width:calc(100vw - 24px)}[data-film-preview]:not([data-preview-static]) .hive-preview-card{max-width:min(560px,calc(100vw - 24px))}.workspace-film-tile:not(:hover):not(:focus-within) .workspace-tile-actions button[aria-pressed=false]{opacity:.45}.profile-collection-tools{margin:0}.profile-collection-tools>label,.profile-collection-tools>.profile-collection-search{flex:1 0 100%}.profile-collection-tools .profile-collection-actions>summary{padding:0;width:36px;min-width:36px;min-height:36px}.profile-shared-diary-shelf .workspace-vhs-shelf{padding-inline:0}.profile-collection-grid .workspace-film-tile[data-collection-item] h3{font-family:inherit;font-weight:600;font-size:13px;line-height:1.35}.profile-shared-tile .workspace-tile-meta{margin-top:3px}
+[data-film-preview]:not([data-preview-static]){width:max-content;max-width:calc(100vw - 24px)}[data-film-preview]:not([data-preview-static]) .hive-preview-card{max-width:min(560px,calc(100vw - 24px))}.profile-collection-tools{margin:0}.profile-collection-tools>label,.profile-collection-tools>.profile-collection-search{flex:1 0 100%}.profile-collection-tools .profile-collection-actions>summary{padding:0;width:36px;min-width:36px;min-height:36px}.profile-shared-diary-shelf .workspace-vhs-shelf{padding-inline:0}.profile-collection-grid .workspace-film-tile[data-collection-item] h3{font-family:inherit;font-weight:600;font-size:13px;line-height:1.35}.profile-shared-tile .workspace-tile-meta{margin-top:3px}
 
 /* Profile collection shelves share identical geometry. No nested section edge offsets. */
 .profile-collection-shelves{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
@@ -1059,3 +1057,10 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 .profile-settings-form input:not([type=checkbox]){min-height:42px;border-radius:9px;padding:9px}
 .account-profile-modal .profile-settings-save{margin-top:6px;text-align:center;background:var(--cinema-accent);color:var(--cinema-accent-ink);font-weight:650}
 @media(max-width:480px){.account-profile-modal-body{padding:14px}.account-profile-modal-heading{padding:12px}.account-profile-modal-heading h2{font-size:17px}}
+
+/* Poster status controls stay out of sight until pointer hover or keyboard focus. */
+@media (hover:hover) and (pointer:fine){
+  .workspace-film-tile :is(.workspace-tile-actions,.workspace-tile-flags){opacity:0;pointer-events:none;transition:opacity .16s ease}
+  .workspace-film-tile:is(:hover,:has(:focus-visible)) :is(.workspace-tile-actions,.workspace-tile-flags){opacity:1;pointer-events:auto}
+}
+@media (prefers-reduced-motion:reduce){.workspace-film-tile :is(.workspace-tile-actions,.workspace-tile-flags){transition:none}}

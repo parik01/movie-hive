@@ -57,6 +57,7 @@ test('mobile catalog remains usable', async ({ page }) => {
 test('guest watchlist survives a reload', async ({ page }) => {
   const flag = page.getByRole('button', { name: 'Хочу посмотреть', exact: true })
   await expect(flag).toHaveAttribute('aria-pressed', 'false')
+  await page.locator('.workspace-film-tile').first().hover()
   await flag.click()
   await expect(flag).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
@@ -89,6 +90,7 @@ test('reveals decoded posters and preserves their layout', async ({ page }) => {
   const bounds = await page.locator('.workspace-tile-poster').boundingBox()
   expect(bounds).not.toBeNull()
   expect(Math.abs(bounds!.width / bounds!.height - 2 / 3)).toBeLessThan(.03)
+  await page.locator('.workspace-film-tile').first().hover()
   await page.getByRole('button', { name: 'Хочу посмотреть', exact: true }).click()
   await expect(page.locator('.workspace-watch-status')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Хочу посмотреть', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -171,6 +173,7 @@ test('catalog filter popovers dismiss on outside click', async ({ page }) => {
 
 
 test('library action displays a non-blocking confirmation', async ({page}) => {
+  await page.locator('.workspace-film-tile').first().hover()
   await page.getByRole('button',{name:'Хочу посмотреть',exact:true}).click()
   await expect(page.locator('.workspace-toast')).toContainText('Добавлено')
   await expect(page.getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveAttribute('aria-pressed','true')
@@ -185,4 +188,33 @@ test('catalog search and dropdown use the same cinema control colors',async({pag
   await expect(page.getByRole('option',{name:'Актуальное',exact:true})).toBeVisible()
   await expect(page.locator('.cinema-select-menu')).toHaveCSS('background-color',await page.evaluate(()=>{const el=document.createElement('span');el.style.backgroundColor='var(--cinema-surface)';document.body.append(el);const color=getComputedStyle(el).backgroundColor;el.remove();return color}))
   await page.keyboard.press('Escape')
+})
+
+
+test('catalog hides quick filter shortcuts and desktop poster status overlays at rest', async ({page}) => {
+  const panel = page.locator('.catalog-control-panel')
+  await expect(panel.getByRole('button',{name:'Новинки',exact:true})).toHaveCount(0)
+  await expect(panel.getByRole('button',{name:'Не смотрел',exact:true})).toHaveCount(0)
+  await expect(panel.getByRole('button',{name:'Хочу посмотреть',exact:true})).toHaveCount(0)
+  await expect(panel.getByRole('button',{name:'Любимое',exact:true})).toHaveCount(0)
+  const tile = page.locator('.workspace-film-tile').first()
+  const actions = tile.locator('.workspace-tile-actions')
+  const desktop = await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches)
+  if (!desktop) { await expect(actions).toHaveCSS('opacity','1'); return }
+  await page.getByRole('heading',{name:'Каталог',exact:true}).hover()
+  await expect(actions).toHaveCSS('opacity','0')
+  await tile.hover()
+  await expect(actions).toHaveCSS('opacity','1')
+  const watchlist = tile.getByRole('button',{name:'Хочу посмотреть',exact:true})
+  const watched = tile.getByRole('button',{name:'Просмотрено',exact:true})
+  await watchlist.click()
+  await expect(watchlist).toHaveAttribute('aria-pressed','true')
+  await page.getByRole('heading',{name:'Каталог',exact:true}).hover()
+  await expect(actions).toHaveCSS('opacity','0')
+  await tile.hover()
+  await expect(actions).toHaveCSS('opacity','1')
+  await watched.click()
+  await expect(watched).toHaveAttribute('aria-pressed','true')
+  await page.getByRole('heading',{name:'Каталог',exact:true}).hover()
+  await expect(actions).toHaveCSS('opacity','0')
 })
