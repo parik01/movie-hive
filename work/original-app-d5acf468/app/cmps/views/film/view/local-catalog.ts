@@ -13,6 +13,7 @@ export const CATALOG_PAGE_SIZE = 48
 export interface CatalogFilters {
   query: string; kind: string; genre: string; actor: string; director: string; pageNumber: number
   sort?: string; decade?: string; minRating?: string; hideWatched?: boolean; personal?: 'watchlist' | 'favorite'
+  cartoonChannel?: string; cartoonStudio?: string; cartoonChildhood?: boolean
   genres?: string[]; includeAdult?: boolean; beforeYear?: string; maxRuntime?: string; seed?: string
 }
 export interface CatalogPage {
@@ -25,6 +26,7 @@ export interface CatalogPage {
   eraPolicy?: string
   correctedQuery?: string
   personalSelection?: boolean
+  cartoonOptions?: { channels: Record<string,number>; studios: Record<string,number>; childhood: number }
 }
 export interface CatalogDetails { film: CatalogFilm | null; related: CatalogSummary[]; universe?: string; collectionName?: string; franchiseIds?: number[]; cinematicUniverse?: { key?: string; title: string; items: (CatalogSummary & { relation?: string })[] }; connectedStories?: { key?: string; title: string; items: (CatalogSummary & { relation: string })[] } }
 export interface CatalogSeries { key: string; title: string; members: CatalogSummary[]; expectedIds?: number[] }
@@ -46,6 +48,11 @@ export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSig
   if (filters.beforeYear) params.set('beforeYear', filters.beforeYear)
   if (filters.maxRuntime) params.set('maxRuntime', filters.maxRuntime)
   if (filters.seed) params.set('seed', filters.seed)
+  if(filters.kind==='cartoon'){
+    if(filters.cartoonChannel)params.set('cartoonChannel',filters.cartoonChannel)
+    if(filters.cartoonStudio)params.set('cartoonStudio',filters.cartoonStudio)
+    if(filters.cartoonChildhood)params.set('cartoonChildhood','1')
+  }
   if (filters.personal) params.set('selection', 'personal')
   const url = `/api/catalog?${params}`
   const body = filters.personal ? JSON.stringify(included) : excluded.length ? JSON.stringify(excluded) : undefined

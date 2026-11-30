@@ -1,3 +1,4 @@
+import { cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from '../views/film/view/cartoon-filters'
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, CheckCheck, ChevronDown, Film as FilmIcon, Heart, Play, Plus, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react'
 import { useAccount } from '@/store/account-state'
@@ -178,7 +179,7 @@ function CatalogPagination({ page, total, onChange, prefetchNext }: { page: numb
 function catalogCacheKey(filters: CatalogFilters, excluded: string, personal = '') {
   return JSON.stringify([filters.query, filters.kind, filters.genre, filters.actor, filters.director, filters.pageNumber,
     filters.sort || 'default', filters.decade || '', filters.minRating || '', !!filters.hideWatched, excluded,
-    filters.genres?.join('|') ?? '', !!filters.includeAdult, filters.beforeYear || '', filters.maxRuntime || '', filters.seed || '', filters.personal || '', personal])
+    filters.genres?.join('|') ?? '', !!filters.includeAdult, filters.beforeYear || '', filters.maxRuntime || '', filters.seed || '', filters.personal || '', personal,filters.cartoonChannel||'',filters.cartoonStudio||'',!!filters.cartoonChildhood])
 }
 
 function DiaryPoster({ film }: { film: Film }) {
@@ -270,6 +271,7 @@ export function Workspace() {
   const readyTickets = useMemo(() => profile ? readyAchievementTickets(library) : [],
     [profile, library.films, library.collections, library.togetherResults, library.earnedTickets])
   const { query, kind, genre, actor, director, pageNumber, sort, decade, minRating, hideWatched, includeAdult, beforeYear, maxRuntime } = catalogFilters
+  const { cartoonChannel, cartoonStudio, cartoonChildhood }=catalogFilters
   const extraFilters = [decade, minRating, hideWatched, includeAdult].filter(Boolean).length
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('diary')
   const [collectionName, setCollectionName] = useState('')
@@ -444,8 +446,8 @@ export function Workspace() {
     if (!profile) { setProfileSection('library'); setLibraryFilter('diary'); setCollectionId('');setSharedCollectionId('') }
   }, [profile])
 
-  const genres = useMemo(() => [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && (includeAdult || item !== 'Adult')), ...selectedGenres])]
-    .sort((a, b) => (genreNames[a] || a).localeCompare(genreNames[b] || b, 'ru')), [catalog, selectedGenres, includeAdult])
+  const genres = useMemo(() => kind==='cartoon' ? Object.keys(cartoonGenreLabels) : [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && !Object.hasOwn(cartoonGenreLabels,item) && (includeAdult || item !== 'Adult')), ...selectedGenres])]
+    .sort((a, b) => (genreNames[a] || a).localeCompare(genreNames[b] || b, 'ru')), [kind,catalog, selectedGenres, includeAdult])
   const saved = useMemo(() => profile ? savedFilms(profileCatalog, library.films, library.collections) : [], [profile, profileCatalog, library.films, library.collections])
   const selectedCollection = library.collections.find(collection => collection.id === collectionId)
   const [creatingTape, setCreatingTape] = useState(false)
@@ -731,7 +733,7 @@ export function Workspace() {
                   {genres.map(item => <button type='button' key={item} aria-pressed={selectedGenres.includes(item)}
                     disabled={selectedGenres.length >= 3 && !selectedGenres.includes(item)} onClick={() => setCatalogFilters({
                       genre: '', genres: selectedGenres.includes(item) ? selectedGenres.filter(value => value !== item) : [...selectedGenres, item],
-                    })}>{genreNames[item] || item}</button>)}
+                    })}>{cartoonGenreLabels[item] || genreNames[item] || item}</button>)}
                 </div>
               </details>
               <Select value={!sort ? 'default' : sort === 'new' ? 'newest' : sort} onValueChange={value => setCatalogFilters({
@@ -782,6 +784,18 @@ export function Workspace() {
             <div className='workspace-quick-filters' aria-label='Личные фильтры'>
               <button type='button' className='workspace-actor-filter' aria-pressed={personal === 'watchlist'} onClick={() => setCatalogFilters({ personal: personal === 'watchlist' ? undefined : 'watchlist' })}>Хочу посмотреть</button>
               <button type='button' className='workspace-actor-filter' aria-pressed={personal === 'favorite'} onClick={() => setCatalogFilters({ personal: personal === 'favorite' ? undefined : 'favorite' })}>Любимое</button>
+              {kind==='cartoon'&&<>
+                <button type='button' className='workspace-actor-filter' aria-pressed={!!cartoonChildhood} onClick={()=>setCatalogFilters({cartoonChildhood:!cartoonChildhood})}>Мультфильмы детства</button>
+                <Select value={cartoonChannel||'all'} onValueChange={value=>setCatalogFilters({cartoonChannel:value==='all'?undefined:value})}>
+                  <SelectTrigger aria-label='Телеканалы мультфильмов' className='workspace-genre-trigger cartoon-category-trigger'><SelectValue placeholder='Телеканалы' /></SelectTrigger>
+                  <SelectContent className='workspace-genre-menu cinema-catalog-menu'><SelectItem value='all'>Все телеканалы</SelectItem>{Object.entries(cartoonChannelLabels).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>
+                </Select>
+                <Select value={cartoonStudio||'all'} onValueChange={value=>setCatalogFilters({cartoonStudio:value==='all'?undefined:value})}>
+                  <SelectTrigger aria-label='Студии мультфильмов' className='workspace-genre-trigger cartoon-category-trigger'><SelectValue placeholder='Студии' /></SelectTrigger>
+                  <SelectContent className='workspace-genre-menu cinema-catalog-menu'><SelectItem value='all'>Все студии</SelectItem>{Object.entries(cartoonStudioLabels).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>
+                </Select>
+                {(cartoonChannel||cartoonStudio||cartoonChildhood)&&<button type='button' className='workspace-actor-filter' onClick={()=>setCatalogFilters({cartoonChannel:undefined,cartoonStudio:undefined,cartoonChildhood:false})}>Сбросить подборки <X size={12}/></button>}
+              </>}
               {!query && recentSearches.length > 0 && <>
               <span>Недавний поиск:</span>{recentSearches.map(term => <button key={term} type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ query: term })}>{term}</button>)}<button type='button' className='workspace-actor-filter' onClick={() => { setRecentSearches([]); try { sessionStorage.removeItem(searchHistoryKey) } catch {} }}>Очистить</button></>}
             </div>

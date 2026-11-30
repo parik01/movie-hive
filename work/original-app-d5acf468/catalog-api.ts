@@ -1,3 +1,4 @@
+import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
 import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
 import { narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { compareByRating, currentPopularityScore, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
@@ -229,6 +230,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
+  const cartoonIndex=new Map(catalog.filter(f=>f.kind==='cartoon'&&!f.catalog_duplicate_of).map(f=>[f.id,cartoonTags(f)]))
+  const cartoonCounts=new Map<string,number>()
+  for(const tags of cartoonIndex.values())for(const tag of tags)cartoonCounts.set(tag,(cartoonCounts.get(tag)??0)+1)
+  const cartoonGenres=Object.keys(cartoonGenreLabels).filter(key=>cartoonCounts.has('genre:'+key))
+  const cartoonOptions={channels:Object.fromEntries(Object.keys(cartoonChannelLabels).map(key=>[key,cartoonCounts.get('channel:'+key)??0])),studios:Object.fromEntries(Object.keys(cartoonStudioLabels).map(key=>[key,cartoonCounts.get('studio:'+key)??0])),childhood:cartoonCounts.get('classic:childhood')??0}
   const selectionCache = new Map<string, { results: CatalogFilm[]; correctedQuery: string; expires: number }>()
   const selectionCacheLimit = 24
   const selectionCacheTtl = 60_000
@@ -349,18 +355,29 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const moreGenres = url.searchParams.getAll('genres').slice(0, 3).map(value => value.slice(0, 120))
           const kind = param('kind') || 'all'
           const genre = param('genre')
+          const cartoonGenreKeys=kind==='cartoon'?[genre,...moreGenres].filter(g=>Object.hasOwn(cartoonGenreLabels,g)):[]
+          const sourceGenre=cartoonGenreKeys.includes(genre)?'':genre
+          const sourceMoreGenres=moreGenres.filter(g=>!cartoonGenreKeys.includes(g))
+          const channel=kind==='cartoon'&&Object.hasOwn(cartoonChannelLabels,param('cartoonChannel'))?param('cartoonChannel'):''
+          const studio=kind==='cartoon'&&Object.hasOwn(cartoonStudioLabels,param('cartoonStudio'))?param('cartoonStudio'):''
+          const childhood=kind==='cartoon'&&param('cartoonChildhood')==='1'
           const actor = param('actor')
           const director = param('director')
           const requestedSort = param('sort') || 'default'
           const sort = requestedSort === 'new' ? 'newest' : ['popular','rating','oldest','shuffle','newest'].includes(requestedSort) ? requestedSort : 'default'
           const seed = Number(param('seed')) >>> 0
           const cacheKey = request.method === 'GET'
-            ? JSON.stringify([query, kind, genre, actor, director, moreGenres, decade, minRating, beforeYear, maxRuntime, includeAdult, sort, seed,
+            ? JSON.stringify([query, kind, genre, actor, director, moreGenres, decade, minRating, beforeYear, maxRuntime, includeAdult, sort, seed,channel,studio,childhood,
               sort === 'popular' || sort === 'default' ? new Date().toISOString().slice(0, 10) : ''])
             : undefined
           const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
           const personalCatalog = included ? [...included].flatMap(id => { const film=byId.get(id); return film && !film.catalog_duplicate_of ? [film] : [] }) : undefined
-          const find = (text: string) => (personalCatalog ? filterCatalog(personalCatalog,text,kind,genre,actor,director,moreGenres) : (text.trim()?franchiseSearchCatalog:searchCatalog)(text, kind, genre, actor, director, moreGenres))
+          const find = (text: string) => (personalCatalog ? filterCatalog(personalCatalog,text,kind,sourceGenre,actor,director,sourceMoreGenres) : (text.trim()?franchiseSearchCatalog:searchCatalog)(text, kind, sourceGenre, actor, director, sourceMoreGenres))
+            .filter(item => {
+              if(kind!=='cartoon')return true
+              const tags=cartoonIndex.get(item.id)??cartoonTags(item)
+              return cartoonGenreKeys.every(g=>tags.has('genre:'+g))&&(!channel||tags.has('channel:'+channel))&&(!studio||tags.has('studio:'+studio))&&(!childhood||tags.has('classic:childhood'))
+            })
             .filter(item => !excluded.has(item.id) &&
               (includeAdult || !adultTitle(item)) &&
               (!decade || Math.floor(Number(item.release_year) / 10) * 10 === decade) &&
@@ -409,7 +426,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           return send({
             items: results.slice(start, start + CATALOG_PAGE_SIZE).map(film => summaries.get(film.id) ?? summarize(film)),
             ...(personalSelection && {personalSelection:true}),
-            total: results.length, allTotal: publicCatalog.length, eraPolicy: ERA_POLICY, page, genres: includeAdult ? genres : genres.filter(value => value !== 'Adult'), decades,
+            total: results.length, allTotal: publicCatalog.length, eraPolicy: ERA_POLICY, page, genres: kind==='cartoon'?cartoonGenres:includeAdult ? genres : genres.filter(value => value !== 'Adult'), decades,
+            ...(kind==='cartoon'&&{cartoonOptions}),
             ...(alternative && results.length && { correctedQuery: alternative }),
           })
         }

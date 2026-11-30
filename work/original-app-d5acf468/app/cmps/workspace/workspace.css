@@ -1064,3 +1064,8 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
   .workspace-film-tile:is(:hover,:has(:focus-visible)) :is(.workspace-tile-actions,.workspace-tile-flags){opacity:1;pointer-events:auto}
 }
 @media (prefers-reduced-motion:reduce){.workspace-film-tile :is(.workspace-tile-actions,.workspace-tile-flags){transition:none}}
+
+/* Animation filters stay in the secondary catalog row, without changing other categories. */
+.catalog-control-panel .cartoon-category-trigger{width:auto;min-width:138px;max-width:230px;min-height:32px;height:32px;font-size:12px;border-radius:8px;gap:8px}
+@media(pointer:coarse){.catalog-control-panel .cartoon-category-trigger{min-height:44px}}
+@media(max-width:600px){.catalog-control-panel .cartoon-category-trigger{flex:1;min-width:120px;max-width:100%}}

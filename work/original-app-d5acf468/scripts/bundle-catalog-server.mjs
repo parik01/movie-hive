@@ -57,6 +57,19 @@ try {
   const emptyPersonal=await(await fetch(base+'/api/catalog?kind=movie&selection=personal',{method:'POST',headers:{'Content-Type':'application/json'},body:'[]'})).json()
   assert.equal(emptyPersonal.total,0)
   console.log('Personal catalog selection: passed')
+  const animation=await(await fetch(base+'/api/catalog?kind=cartoon')).json()
+  assert.ok(animation.genres.every(g=>g.startsWith('cg-')),'cartoon genre leakage')
+  assert.ok(animation.cartoonOptions.childhood>0,'empty childhood collection')
+  for(const [key,expected] of [['cn','tt0760437'],['nick','tt0417299']]){
+    const item=data.localCatalog.find(f=>f.imdb_id===expected&&!f.catalog_duplicate_of)
+    const result=await(await fetch(base+'/api/catalog?kind=cartoon&cartoonChannel='+key+'&q='+encodeURIComponent(item.title))).json()
+    assert.ok(result.items.some(f=>f.id===item.id),'missing channel title '+key)
+  }
+  const pixar=await(await fetch(base+'/api/catalog?kind=cartoon&cartoonStudio=pixar')).json()
+  assert.ok(pixar.total>=5,'Pixar collection unexpectedly small')
+  const childhood=await(await fetch(base+'/api/catalog?kind=cartoon&cartoonChildhood=1')).json()
+  assert.ok(childhood.items.every(f=>Number(f.release_year)<=2015),'new release in childhood selection')
+  console.log('Animation filters:',JSON.stringify(animation.cartoonOptions))
   for(const group of curatedFranchises){
     const known=data.localCatalog.filter(f=>group.ids.includes(f.id)&&f.tmdb_type!=='tv')
     const missing=group.ids.filter(id=>!known.some(f=>f.id===id))

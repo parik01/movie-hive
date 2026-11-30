@@ -10,7 +10,7 @@ export function canWarmCategories(filters: CatalogFilters) {
   return CATALOG_KINDS.some(kind => kind === filters.kind) && !filters.query && !filters.genre &&
     !filters.actor && !filters.director && !filters.genres?.length &&
     (!filters.sort || filters.sort === 'default') && !filters.decade && !filters.minRating &&
-    !filters.hideWatched && !filters.personal && !filters.includeAdult && !filters.beforeYear && !filters.maxRuntime && !filters.seed
+    !filters.hideWatched && !filters.personal && !filters.cartoonChannel && !filters.cartoonStudio && !filters.cartoonChildhood && !filters.includeAdult && !filters.beforeYear && !filters.maxRuntime && !filters.seed
 }
 
 export function categoryWarmTargets(filters: CatalogFilters): CatalogFilters[] {

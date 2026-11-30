@@ -1,3 +1,4 @@
+import { cartoonChannelLabels, cartoonStudioLabels } from '@/cmps/views/film/view/cartoon-filters'
 import { create } from 'zustand'
 import type { Film } from '@/vf/utils/films'
 import type { CatalogFilters } from '@/cmps/views/film/view/local-catalog'
@@ -52,6 +53,9 @@ function filtersFromLocation(route: string): CatalogFilters {
     decade: /^\d{4}$/.test(decade) ? decade : '',
     minRating: ['6', '7', '8', '9'].includes(minRating) ? minRating : '',
     hideWatched: params.get('hideWatched') === '1',
+    cartoonChannel: kind==='cartoon'&&Object.hasOwn(cartoonChannelLabels,params.get('cartoonChannel')??'') ? params.get('cartoonChannel')! : undefined,
+    cartoonStudio: kind==='cartoon'&&Object.hasOwn(cartoonStudioLabels,params.get('cartoonStudio')??'') ? params.get('cartoonStudio')! : undefined,
+    cartoonChildhood: kind==='cartoon'&&params.get('cartoonChildhood')==='1',
     personal: params.get('personal') === 'watchlist' ? 'watchlist' : params.get('personal') === 'favorite' ? 'favorite' : undefined,
     genres: [...new Set(params.getAll('genres'))].filter(value => value.length > 0 && value.length <= 120).slice(0, 3),
     includeAdult: params.get('adult') === '1',
@@ -68,6 +72,7 @@ function catalogPath(filters: CatalogFilters) {
     actor: filters.actor, director: filters.director, sort: filters.sort === 'default' ? '' : filters.sort,
     decade: filters.decade, minRating: filters.minRating,
     hideWatched: filters.hideWatched ? '1' : '', personal: filters.personal, page: filters.pageNumber > 1 ? String(filters.pageNumber) : '',
+    cartoonChannel: filters.kind==='cartoon'?filters.cartoonChannel:'', cartoonStudio: filters.kind==='cartoon'?filters.cartoonStudio:'', cartoonChildhood: filters.kind==='cartoon'&&filters.cartoonChildhood?'1':'',
     adult: filters.includeAdult ? '1' : '', beforeYear: filters.beforeYear, maxRuntime: filters.maxRuntime,
     seed: filters.sort === 'shuffle' ? filters.seed : '',
   })) if (value) params.set(key, value)
@@ -139,7 +144,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   catalogFilters: pageFromHash(workspaceLocation()) === 'catalog' ? filtersFromLocation(workspaceLocation()) : initialFilters,
   setCatalogFilters(patch) {
     const state = get()
-    const catalogFilters = { ...state.catalogFilters, pageNumber: 1, ...patch }
+    const switchesCartoon = patch.kind && patch.kind!==state.catalogFilters.kind && (patch.kind==='cartoon'||state.catalogFilters.kind==='cartoon')
+    const catalogFilters = { ...state.catalogFilters, ...(switchesCartoon && {genre:'',genres:[],cartoonChannel:undefined,cartoonStudio:undefined,cartoonChildhood:false}), pageNumber: 1, ...patch }
     set({ catalogFilters })
     if (state.page !== 'catalog' || state.filmPageId !== undefined) return
     const target = catalogPath(catalogFilters)
