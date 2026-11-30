@@ -84,3 +84,15 @@
 .together-card-art[data-game=chain] .together-card-right{transform:translate(0,-35%) rotate(5deg)}
 .together-active-room{border-left:3px solid var(--cinema-accent);padding:16px}
 @media(max-width:600px){.together-grid{gap:14px}.together-intro{padding:18px}}
+
+@media(max-width:600px){
+  .together-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .together-card{padding:8px;min-width:0}
+  .together-card-caption{font-size:16px;overflow-wrap:anywhere}
+  .together-card-description{font-size:12px;padding-inline:2px;overflow-wrap:anywhere}
+  .together-card-cta{min-height:44px;margin-inline:0;padding:6px;font-size:12px}
+  .together-intro{padding:14px;min-width:0}
+  .together-active-room{padding:10px;overflow-wrap:anywhere}
+  .together-back{min-height:44px}
+}
+@media(max-width:350px){.together-grid{grid-template-columns:minmax(0,1fr)}}

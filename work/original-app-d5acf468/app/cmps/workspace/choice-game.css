@@ -136,3 +136,25 @@
 @keyframes choice-card-enter{from{opacity:.25;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes choice-reveal-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.choice-reveal>svg,.choice-swiper,.choice-candidates{animation:none}.choice-stage-progress::-webkit-progress-value{transition:none}}
+
+@media(max-width:600px){
+  .choice-game{box-sizing:border-box;width:100%;min-width:0;gap:12px;justify-items:stretch}
+  .choice-game h1{font-size:clamp(26px,7vw,36px);overflow-wrap:anywhere}
+  .choice-game h2{font-size:20px;overflow-wrap:anywhere}
+  .choice-lobby,.choice-lobby-settings,.choice-stage,.choice-final-stage,.choice-curtain,.choice-bracket{box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:12px}
+  .choice-lobby form,.choice-form,.choice-search,.choice-label{width:100%;min-width:0;flex-wrap:wrap}
+  .choice-lobby form>label,.choice-lobby form>input,.choice-search>label,.choice-search>input{flex:1 1 100%;width:100%;min-width:0}
+  .choice-game input:not([type=checkbox],[type=radio],[type=range]){font-size:16px;min-height:44px;max-width:100%}
+  .choice-game :is(.choice-options button,.choice-search button,.choice-lobby form button,.workspace-primary,.workspace-muted-action,.choice-vote-actions button,.choice-winner-actions button){min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .choice-lobby-settings :is(label,.choice-setting){min-width:0;flex-wrap:wrap}
+  .choice-setting .workspace-genre-trigger{max-width:100%;min-height:44px}
+  .choice-candidates{gap:8px;min-width:0}
+  .choice-candidates>button{min-width:0;padding:8px;overflow-wrap:anywhere}
+  .choice-bracket-columns{min-width:0;width:100%;grid-template-columns:repeat(4,minmax(120px,1fr));overscroll-behavior-inline:contain}
+  .choice-stage>strong{font-size:12px;overflow-wrap:anywhere}
+  .choice-reveal{min-height:220px}
+  .choice-swiper{max-width:100%;box-sizing:border-box}
+  .choice-swiper .choice-poster{max-width:min(100%,180px)}
+  .choice-vote-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .choice-winner-actions{width:100%;gap:6px}
+}

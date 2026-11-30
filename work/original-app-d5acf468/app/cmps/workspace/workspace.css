@@ -1071,3 +1071,61 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 @media(max-width:600px){.catalog-control-panel .cartoon-category-trigger{flex:1;min-width:120px;max-width:100%}}
 
 .collection-access-fields{min-width:0;display:grid;gap:8px;padding:12px;border:1px solid var(--cinema-line,#444);border-radius:10px;flex-basis:100%}.collection-access-fields legend{font-weight:600}.collection-access-fields label{display:flex;align-items:center;gap:8px;font-size:13px}.collection-access-fields input[type=radio],.collection-access-fields input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;accent-color:var(--cinema-accent,#c89554)}.collection-access-friends{display:grid;gap:8px;max-height:240px;overflow:auto}.collection-access-friends p,.collection-access-friends small{color:var(--cinema-muted,#aaa);font-size:12px}.collection-access-settings{display:grid;gap:10px}.friend-collection{border-top:1px solid var(--cinema-line,#444);padding:10px 0}.friend-collection summary{cursor:pointer}
+
+/* Collection access fields have their own layout; never inherit text-input sizing. */
+.workspace-collection-create>.collection-access-fields,.film-card-collections form>.collection-access-fields{flex:1 0 100%;width:100%;max-width:100%;box-sizing:border-box}
+.collection-access-fields label{min-width:0;overflow-wrap:anywhere;align-items:center}
+.workspace-collection-create .collection-access-fields input:is([type=radio],[type=checkbox]),.profile-collection-tools .collection-access-fields input:is([type=radio],[type=checkbox]),.film-card-collections .collection-access-fields input:is([type=radio],[type=checkbox]){width:18px;min-width:18px;max-width:18px;height:18px;flex:0 0 18px;padding:0;margin:0;appearance:auto}
+.profile-collection-tools .collection-access-fields label{display:flex;gap:10px}
+@media(max-width:600px){
+  .workspace-page .workspace-content{box-sizing:border-box;width:100%;min-width:0;padding-inline:12px;padding-top:18px}
+  .workspace-page .workspace-header{box-sizing:border-box;padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));gap:8px;min-width:0}
+  .workspace-page .workspace-brand{white-space:normal;max-width:calc(100% - 48px)}
+  .workspace-page .workspace-brand strong{font-size:20px;overflow-wrap:anywhere}
+  .workspace-page:not([data-page=franchise]) .workspace-tab-scroll{box-sizing:border-box;padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
+  .workspace-page:not([data-page=franchise]) .workspace-tabs{min-width:0;padding:2px;box-sizing:border-box}
+  .workspace-page:not([data-page=franchise]) .workspace-tabs a{min-width:0;overflow-wrap:anywhere;line-height:1.15;padding-inline:2px}
+  .workspace-page .catalog-control-panel{min-width:0;max-width:100%;padding:10px;box-sizing:border-box}
+  .workspace-page[data-page=catalog] .catalog-control-panel .workspace-catalog-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .catalog-control-panel .workspace-kind-tabs,.catalog-control-panel .workspace-search-wrap{grid-column:1/-1;width:100%;min-width:0;max-width:100%}
+  .workspace-page[data-page=catalog] .catalog-control-panel .workspace-kind-tabs button{font-size:clamp(10px,2.95vw,12px);padding-inline:3px;min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .catalog-control-panel .workspace-search{min-height:44px}
+  .catalog-control-panel .workspace-search input{font-size:16px}
+  .catalog-control-panel .workspace-catalog-tools>.workspace-genre-trigger,.catalog-control-panel .workspace-catalog-tools>details,.catalog-control-panel .workspace-catalog-tools>details>summary{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  .catalog-control-panel :is(.workspace-genre-trigger,.workspace-catalog-tools summary.workspace-genre-trigger){min-height:44px;padding-inline:9px;font-size:12px}
+  .catalog-control-panel .workspace-genre-options,.catalog-control-panel .workspace-catalog-filter-panel{box-sizing:border-box;max-width:100%;max-height:min(46dvh,340px);overflow:auto;overscroll-behavior:contain}
+  .catalog-control-panel .workspace-genre-options button{min-height:44px;white-space:normal}
+  .workspace-page[data-page=catalog] .catalog-control-panel .workspace-quick-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+  .catalog-control-panel .workspace-quick-filters :is(button,.cartoon-category-trigger){width:100%;max-width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+  .catalog-control-panel .workspace-quick-filters .cartoon-category-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .workspace-page .workspace-film-grid,.workspace-page .workspace-poster-wall,.profile-collection-cover .profile-collection-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;min-width:0}
+  .workspace-page .workspace-film-tile,.workspace-page .workspace-film-tile>button{min-width:0;max-width:100%}
+  .workspace-page .workspace-film-tile h3{overflow-wrap:anywhere}
+  .workspace-page .workspace-pagination{gap:4px;margin-top:22px}
+  .workspace-page .workspace-pagination button{min-width:40px;min-height:44px}
+  .workspace-page .workspace-toast-stack{bottom:calc(68px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
+  .workspace-profile-layout,.profile-collection-shelves,.profile-collection-cover,.profile-diary-identity,.profile-diary-record,.profile-collection-shelf,.profile-diary-collections{min-width:0;max-width:100%;box-sizing:border-box}
+  .workspace-page[data-page=profile] .profile-diary-header{padding:12px}
+  .profile-diary-record{grid-template-columns:62px minmax(0,1fr);gap:10px}
+  .profile-diary-record h3,.profile-collection-cover-heading h3,.profile-settings-identity strong{overflow-wrap:anywhere;min-width:0}
+  .profile-collection-shelves .profile-collection-cover{padding:12px;gap:12px}
+  .profile-collection-shelves .profile-collection-shelf{padding:10px}
+  .profile-collection-shelves .profile-collection-shelf>.workspace-vhs-shelf{overscroll-behavior-inline:contain}
+  .profile-collection-tools{justify-content:stretch;align-items:stretch}
+  .profile-collection-tools>p{flex-basis:100%}
+  .profile-collection-tools .profile-collection-actions[open]{width:100%;max-width:100%;box-sizing:border-box;padding:12px;justify-self:stretch}
+  .profile-collection-tools .profile-collection-actions>summary{width:44px;height:44px;min-width:44px;min-height:44px}
+  .workspace-collection-create,.profile-collection-actions form,.collection-access-settings{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:10px}
+  .workspace-collection-create>input,.workspace-collection-create>select,.workspace-collection-create>button,.profile-collection-actions form>:is(input,textarea,button,[role=combobox]){box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px}
+  .collection-access-fields{width:100%;max-width:100%;padding:10px;box-sizing:border-box}
+  .collection-access-fields label{min-height:44px;padding:8px 4px;font-size:14px;cursor:pointer}
+  .collection-access-friends{max-height:min(36dvh,240px);overscroll-behavior:contain}
+  .collection-access-settings>button,.profile-collection-actions button,.profile-collection-tools>label>input{min-height:44px;max-width:100%}
+  .workspace-page :is(.workspace-collection-create>input,.profile-collection-tools input:not([type=checkbox],[type=radio]),.profile-collection-tools textarea,.workspace-profile-auth input){font-size:16px}
+  .workspace-settings-panel,.account-profile-modal{box-sizing:border-box;width:calc(100% - 20px);max-width:100%;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .account-profile-modal-body{min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;padding:12px}
+  .account-profile-modal .account-profile-modal-close,.workspace-settings-panel .workspace-settings-close{width:44px;min-width:44px;height:44px;min-height:44px}
+  .account-profile-modal :is(input:not([type=checkbox],[type=radio]),textarea){font-size:16px;min-height:44px}
+  .account-profile-modal .profile-settings-form button{min-height:44px;max-width:100%;white-space:normal}
+}
+@media(max-width:360px){.workspace-page .workspace-content{padding-inline:8px}.catalog-control-panel .workspace-quick-filters button{font-size:11px}.profile-collection-shelves .profile-collection-cover{padding:9px}.profile-diary-identity .profile-club-stats{gap:4px}.profile-club-stats>div{min-width:0;padding:6px}.profile-club-stats>div strong{font-size:21px}}

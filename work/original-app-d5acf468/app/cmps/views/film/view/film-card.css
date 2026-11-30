@@ -384,3 +384,45 @@
 .hive-player-inline-setting select{width:auto;min-width:58px;max-width:132px;font-size:11px;background:#181613;color:#f2e9dc;border-color:#ffffff24}
 .hive-player-extra-settings .hive-player-external-setting{width:100%;justify-content:space-between;flex-wrap:wrap;color:#d3c8b8;flex:initial}.hive-player-extra-settings .hive-player-external-setting select{background:#181613;color:#f2e9dc;border-color:#ffffff24;max-width:100%;min-width:0}
 @media(max-width:600px){.hive-player-external-settings{gap:8px;padding:10px}.hive-player-external-settings .hive-player-external-setting{flex:1 1 calc(50% - 8px);display:grid;gap:5px}.hive-player-external-settings .hive-player-external-setting[data-setting='Озвучка']{flex:1 1 100%}.hive-player-external-settings select{width:100%;max-width:none!important}.hive-player-provider-note{white-space:normal}.hive-player-inline-setting select{max-width:98px;min-width:48px}}
+
+/* Collection creation is a real multi-field form, not a row of inline inputs. */
+.film-card-collections form{flex-wrap:wrap;min-width:0}
+.film-card-collections form>.collection-access-fields{min-width:0}
+.film-card-collections .collection-access-fields input[type=radio]{appearance:auto;width:18px;min-width:18px;max-width:18px;height:18px;flex:0 0 18px;padding:0}
+@media(max-width:600px){
+  .film-card-dialog:not(.film-card-page):not(:has(.hive-player-surface[data-expanded])){box-sizing:border-box;width:calc(100% - 16px);max-height:calc(100dvh - 16px);border-radius:12px}
+  .film-card-dialog:not(.film-card-page) .film-card-scroll{grid-template-columns:minmax(0,1fr);padding-inline:12px;max-height:calc(100dvh - 20px)}
+  .film-card-dialog:not(.film-card-page) .film-card-poster-column{width:min(36%,130px);justify-self:center}
+  .film-card-dialog:not(.film-card-page) .film-card-details{padding-top:12px}
+  .film-card-page .film-card-scroll{box-sizing:border-box;grid-template-columns:minmax(84px,30%) minmax(0,1fr);--film-card-gutter:12px;padding-top:calc(66px + env(safe-area-inset-top));padding-bottom:calc(22px + env(safe-area-inset-bottom));gap:0 12px}
+  .film-card-page .film-card-title{font-size:clamp(20px,5.7vw,32px);max-width:none;overflow-wrap:anywhere;line-height:1.16;text-wrap:pretty}
+  .film-card-page .film-card-heading{min-width:0;padding-top:0}
+  .film-card-page .film-card-original{margin:2px 0 9px;overflow-wrap:anywhere}
+  .film-card-page .film-card-backdrop{height:clamp(270px,48dvh,380px)}
+  .film-card-close{width:44px;height:44px;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top))}
+  .film-card-page .film-card-body,.film-card-page-player,.film-card-playback,.film-card-personal,.film-card-collections{box-sizing:border-box;min-width:0;max-width:100%}
+  .film-card-page .hive-film-cta{flex-wrap:wrap;gap:6px}
+  .film-card-page .hive-film-cta>*{flex:1 1 100%!important;min-height:44px;font-size:13px}
+  .film-card-dialog .film-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .film-card-dialog .film-card-actions button{min-width:0;min-height:44px;justify-content:center;text-align:center;white-space:normal;padding:8px 5px}
+  .film-card-dialog .film-card-actions button svg{flex:none}
+  .film-card-collections{padding:10px}
+  .film-card-collections form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  .film-card-collections form>input,.film-card-collections form>button{min-height:44px;box-sizing:border-box;width:100%;max-width:100%}
+  .film-card-collections form>input,.film-card-personal textarea{font-size:16px}
+  .film-card-collections .collection-access-fields label{display:flex;align-items:center;min-height:44px}
+  .film-card-dialog .film-episode-grid-heading,.film-card-dialog .film-episode-pages{flex-wrap:wrap;min-width:0}
+  .film-card-dialog .film-episode-grid-heading button,.film-card-dialog .film-episode-pages button{min-height:44px}
+  .film-card-playback-controls{gap:8px}
+  .film-card-playback-controls label{min-width:0;flex-wrap:wrap}
+  .hive-player-external-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;padding:8px}
+  .hive-player-external-settings .hive-player-external-setting{min-width:0;max-width:100%}
+  .hive-player-external-settings .hive-player-external-setting[data-setting='Озвучка'],.hive-player-external-settings .hive-player-provider-note{grid-column:1/-1}
+  .hive-player-external-settings select{min-width:0;min-height:44px;font-size:14px}
+  .hive-player-controls-row{gap:3px;min-width:0}
+  .hive-player-controls-row button{min-width:34px;height:36px}
+  .hive-player-time{max-width:100%;padding-inline:2px}
+  .hive-player-extra-settings{max-height:min(48dvh,260px);overflow:auto;overscroll-behavior:contain}
+  .hive-player-surface:is(:fullscreen,[data-expanded]) .hive-player-controls{padding:22px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+}
+@media(max-width:360px){.film-card-page .film-card-scroll{--film-card-gutter:9px;gap:0 9px;grid-template-columns:minmax(78px,29%) minmax(0,1fr)}.film-card-page .film-card-title{font-size:20px}.hive-player-external-settings{grid-template-columns:minmax(0,1fr)}}

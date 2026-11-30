@@ -262,3 +262,32 @@ test('animation-only genres, childhood and studio filters stay in the cartoon ca
   await expect(childhood).toHaveCount(0)
   await expect(page).not.toHaveURL(/cartoonStudio|cartoonChildhood|cg-childhood/)
 })
+
+test('small phone layouts keep filters and pages inside the viewport', async ({page})=>{
+  for(const width of [320,360,430]){
+    await page.setViewportSize({width,height:740})
+    await page.goto('/catalog')
+    await page.getByRole('button',{name:'Мультфильмы',exact:true}).click()
+    await expect(page.getByRole('heading',{name:fixtures.cartoon.title})).toBeVisible()
+    const panel=page.locator('.catalog-control-panel')
+    for(const selector of ['.workspace-kind-tabs','.workspace-search','.workspace-quick-filters']){
+      const rect=await panel.locator(selector).boundingBox()
+      expect(rect).not.toBeNull()
+      expect(rect!.x).toBeGreaterThanOrEqual(-1)
+      expect(rect!.x+rect!.width).toBeLessThanOrEqual(width+1)
+    }
+    await panel.locator('.workspace-genre-picker summary').click()
+    await expect(panel.getByRole('button',{name:'Мультфильмы детства',exact:true})).toBeVisible()
+    const genreRect=await panel.locator('.workspace-genre-options').boundingBox()
+    expect(genreRect!.x).toBeGreaterThanOrEqual(-1)
+    expect(genreRect!.x+genreRect!.width).toBeLessThanOrEqual(width+1)
+    await panel.getByRole('button',{name:'Мультфильмы детства',exact:true}).click()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
+    await page.goto('/film/101')
+    await expect(page.getByRole('heading',{name:fixtures.movie.title,exact:true})).toBeVisible()
+    expect(await page.locator('.film-card-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true)
+    await page.goto('/together')
+    await expect(page.getByRole('heading',{name:'Вместе',exact:true})).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
+  }
+})

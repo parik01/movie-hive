@@ -77,3 +77,21 @@
 .friends-panel :is(input,select,.friends-button){min-height:38px}
 .friend-profile-section{padding:14px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel)}
 @media(max-width:480px){.friends-post{grid-template-columns:62px minmax(0,1fr);padding:12px;gap:10px}.friends-film-title{font-size:17px}}
+
+@media(max-width:600px){
+  .friends-page,.friends-layout,.friends-sidebar,.friends-feed,.friends-panel{min-width:0;max-width:100%;box-sizing:border-box}
+  .friends-page{gap:14px}
+  .friends-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+  .friends-title{gap:8px}
+  .friends-code-ticket{max-width:100%;min-width:0}
+  .friends-code-ticket button{min-width:44px;min-height:44px}
+  .friends-panel{padding:12px}
+  .friends-panel :is(input,select,.friends-button){min-height:44px;max-width:100%}
+  .friends-panel :is(input:not([type=checkbox],[type=radio]),select){font-size:16px}
+  .workspace-settings-panel.friend-profile-panel{width:calc(100% - 20px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:12px;overflow:auto;overscroll-behavior:contain}
+  .friend-profile-section{padding:10px;min-width:0}
+  .friend-profile-films{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .friend-profile-identity strong,.friend-collection summary,.friend-profile-films button{overflow-wrap:anywhere}
+  .friend-collection summary{min-height:44px;padding-block:12px}
+  .friend-profile-pages button{min-height:44px}
+}
