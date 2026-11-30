@@ -4,7 +4,7 @@ import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } fro
 import { animeSeriesRegistry, animeStoryGroups, duplicateAnimeIds } from './app/cmps/views/film/view/anime-series-registry'
 import { jojoSeries, jojoCombinedId, jojoCombinedSeasons } from './app/cmps/views/film/view/jojo-series'
 import { narutoMovies, narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
-import { catalogAdditions, familyUniverseAdditions } from './app/cmps/views/film/view/catalog-additions'
+import { catalogAdditions, familyUniverseAdditions, verifiedUniverseAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { cinemaUniverses } from './app/cmps/views/film/view/cinema-universes'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
@@ -333,6 +333,24 @@ export function loadCatalogData(workRoot: URL) {
     if(!existing.cast&&item.cast)existing.cast=item.cast
     if(item.title&&/[А-Яа-яЁё]/.test(item.title)&&!/[А-Яа-яЁё]/.test(existing.title))existing.title=item.title
     existing.search_aliases=[existing.search_aliases,item.search_aliases,item.original_title].filter(Boolean).join('|')
+  }
+  // Recovery from successful TVmaze import logs, only fill missing season snapshots.
+  const seasonRepairPath=new URL('catalog-data/universe-season-repairs.json',workRoot)
+  const seasonRepairs=existsSync(seasonRepairPath)?JSON.parse(readFileSync(seasonRepairPath,'utf8')) as Record<string,{title:string;counts:number[][]}>:{}
+  for(const row of localCatalog){
+    if(row.tmdb_type!=='tv'||row.kind==='anime'||row.tmdb_seasons)continue
+    const repair=seasonRepairs[String(row.imdb_id)]
+    if(repair)row.tmdb_seasons=JSON.stringify(repair.counts)
+  }
+  for(const item of verifiedUniverseAdditions){
+    const row=localCatalog.find(f=>f.imdb_id===item.imdb_id)
+    if(!row)continue
+    // Preserve existing local IDs and never replace a known poster with a placeholder.
+    row.tmdb_type=item.tmdb_type
+    if(item.tvmaze_id)row.tvmaze_id=item.tvmaze_id
+    if(item.tmdb_id)row.tmdb_id=item.tmdb_id
+    if(item.poster_path&&!row.poster_path&&!row.poster_url)row.poster_path=item.poster_path
+    if(!row.tmdb_seasons&&item.tmdb_seasons)row.tmdb_seasons=item.tmdb_seasons
   }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {

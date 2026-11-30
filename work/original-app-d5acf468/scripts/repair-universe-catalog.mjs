@@ -73,13 +73,13 @@ for(const [imdb,old] of requested){
   try{
     let row=old?.tmdb_type==='movie'?await movieRepair(imdb,old,Number(old.tmdb_id)||undefined):await tvRepair(imdb,old)
     if(!row&&!old)row=await movieRepair(imdb,old)
-    if(row&&row.imdb_id===imdb){saved.set(imdb,row);console.log('REPAIRED',imdb,row.title,row.tmdb_seasons??'movie')}
+    if(row&&row.imdb_id===imdb&&old&&old.tmdb_type==='tv'&&old.kind!=='anime'){saved.set(imdb,row);console.log('REPAIRED',imdb,row.title,row.tmdb_seasons??'movie')}
     else unresolved.push({imdb,title:old?.title,reason:'No exact usable provider record'})
   }catch(e){unresolved.push({imdb,title:old?.title,reason:String(e.message)})}
 }
 for(const world of cinemaUniverses)for(const id of world.ids){
   if(id<=0||byId.has(id)||byMovieTmdb.has(id))continue
-  try{const row=await movieRepair(undefined,undefined,id);if(row){saved.set(row.imdb_id,row);console.log('RESTORED',id,row.title)}else unresolved.push({id,world:world.key,reason:'TMDB metadata unavailable'})}
+  try{const row=await movieRepair(undefined,undefined,id);if(row){unresolved.push({id,world:world.key,reason:'Movie requires editorial identity review'})}else unresolved.push({id,world:world.key,reason:'TMDB metadata unavailable'})}
   catch(e){unresolved.push({id,world:world.key,reason:String(e.message)})}
 }
 const rows=[...saved.values()].sort((a,b)=>a.imdb_id.localeCompare(b.imdb_id))

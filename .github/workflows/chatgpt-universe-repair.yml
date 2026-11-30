@@ -44,4 +44,6 @@ jobs:
           git add work/catalog-data/universe-repairs.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "data: restore exact universe members and season metadata"
+          git fetch origin dev/chatgpt
+          if [ "$(git rev-parse HEAD^)" != "$(git rev-parse origin/dev/chatgpt)" ]; then echo 'Branch changed; validated artifact retained, refusing stale push'; exit 0; fi
           git push origin HEAD:refs/heads/dev/chatgpt
