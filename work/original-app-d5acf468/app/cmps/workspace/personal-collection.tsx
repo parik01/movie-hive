@@ -3,7 +3,7 @@ import { Settings } from 'lucide-react'
 import { collectionColors, useLibrary, type Collection } from '@/store/library'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { loadCatalogPage, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
-import { CollectionShare } from './profile-showcase'
+import { CollectionAccessSettings, saveCollectionAccess, privateAccess } from './collection-access'
 
 const colors = { amber: 'Янтарный', plum: 'Сливовый', teal: 'Бирюзовый', ink: 'Графитовый' }
 
@@ -80,13 +80,13 @@ export function PersonalCollection({ collection, owner, showSearch, onDeleted }:
         </Select>
         <button type='submit' className='workspace-primary' disabled={!name.trim()}>Сохранить оформление</button>
       </form>
-    <CollectionShare owner={owner} collection={collection} />
+    <CollectionAccessSettings owner={owner} id={collection.id} />
     <button type='button' aria-expanded={confirmDelete} aria-controls={confirmId} onClick={() => setConfirmDelete(value => !value)}>Удалить коллекцию</button>
     {confirmDelete && <div id={confirmId}>
       <p>Коллекция будет удалена. Отметки и оценки тайтлов останутся в библиотеке.</p>
-      <button type='button' onClick={() => {
-        if (library.deleteCollection(collection.id)) onDeleted()
-        else setStatus('Не удалось удалить коллекцию')
+      <button type='button' onClick={async () => {
+        try{await saveCollectionAccess(owner,collection.id,privateAccess);if (library.deleteCollection(collection.id)) onDeleted();else setStatus('Не удалось удалить коллекцию')}
+        catch{setStatus('Не удалось отозвать доступ. Коллекция не удалена.')}
       }}>Подтвердить удаление</button>
       <button type='button' onClick={() => setConfirmDelete(false)}>Отмена</button>
     </div>}

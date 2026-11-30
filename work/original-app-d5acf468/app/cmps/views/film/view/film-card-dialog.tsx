@@ -1,3 +1,4 @@
+import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from '../../../workspace/collection-access'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Check, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -73,6 +74,9 @@ export function FilmCardDialog() {
   const shown = useRef(new Set<number>())
   const [collectionsOpen, setCollectionsOpen] = useState(false)
   const [collectionName, setCollectionName] = useState('')
+  const [collectionAccess,setCollectionAccess]=useState<CollectionAccess>(privateAccess)
+  const [collectionAccessBusy,setCollectionAccessBusy]=useState(false)
+  const [collectionAccessNotice,setCollectionAccessNotice]=useState('')
   const [draft, setDraft] = useState('')
   const [editingReview, setEditingReview] = useState(false)
   const reviewInput = useRef<HTMLTextAreaElement>(null)
@@ -374,9 +378,11 @@ export function FilmCardDialog() {
                 <input type='checkbox' checked={collection.films.includes(film.tmdbId)} onChange={() => { updateEntry(film.tmdbId, {}); library.toggleCollection(collection.id, film.tmdbId) }} />
                 <span>{collection.name}</span><small>{collection.films.length}</small>
               </label>)}</div> : <p className='film-card-muted'>Первая коллекция начинается с этого фильма.</p>}
-              <form onSubmit={event => { event.preventDefault(); updateEntry(film.tmdbId, {}); if (library.createCollection(collectionName, film.tmdbId)) setCollectionName('') }}>
+              <form onSubmit={async event => { event.preventDefault(); if(collectionAccessBusy)return;const existing=library.collections.find(c=>c.name.toLocaleLowerCase()===collectionName.trim().toLocaleLowerCase());updateEntry(film.tmdbId, {}); const id=library.createCollection(collectionName, film.tmdbId);if(!id)return;setCollectionAccessBusy(true);setCollectionAccessNotice('');try{if(!existing&&library.ownerId&&collectionAccess.mode!=='private')await saveCollectionAccess(library.ownerId,id,collectionAccess)}catch{setCollectionAccessNotice('Коллекция создана приватной: настройки доступа не сохранены.')}finally{setCollectionName('');setCollectionAccess(privateAccess);setCollectionAccessBusy(false)} }}>
                 <input aria-label='Название новой коллекции' placeholder='Название новой коллекции' maxLength={60} value={collectionName} onChange={event => setCollectionName(event.target.value)} />
-                <button type='submit' disabled={!collectionName.trim()}>Создать и добавить</button>
+                {library.ownerId&&<CollectionAccessFields owner={library.ownerId} value={collectionAccess} onChange={setCollectionAccess} disabled={collectionAccessBusy}/>}
+                <button type='submit' disabled={!collectionName.trim()||collectionAccessBusy||(collectionAccess.mode==='selected'&&!collectionAccess.allowed_accounts.length)}>Создать и добавить</button>
+                {collectionAccessNotice&&<p role='status'>{collectionAccessNotice}</p>}
               </form>
               {userId && <FilmSharedCollections key={`${userId}:${film.tmdbId}`} userId={userId} filmId={film.tmdbId} />}
             </section>}

@@ -24,13 +24,14 @@ export function FriendProfileLink({ code, name }: { code: string; name: string }
       <Dialog.Content className='workspace-settings-panel friend-profile-panel hive-settings-panel' aria-describedby={undefined}>
         <Dialog.Title>Профиль друга</Dialog.Title>
         <Dialog.Close type='button' className='workspace-settings-close' aria-label='Закрыть профиль друга'><X size={20} /></Dialog.Close>
-        <FriendProfileView code={code} />
+        <FriendProfileView code={code} fallbackName={name} />
+        <FriendCollections code={code} />
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
 }
 
-function FriendProfileView({ code }: { code: string }) {
+function FriendProfileView({ code,fallbackName }: { code: string;fallbackName:string }) {
   const [profile, setProfile] = useState<FriendProfile | null>()
   const [avatar, setAvatar] = useState('')
   const myFilms = useLibrary(state => state.films)
@@ -64,7 +65,7 @@ function FriendProfileView({ code }: { code: string }) {
   }, [code])
 
   if (profile === undefined) return <p role='status'>Загружаем профиль…</p>
-  if (!profile) return <p role='status'>Профиль друга недоступен.</p>
+  if (!profile) return <div className='friend-profile-identity'><strong>{fallbackName}</strong></div>
   return <>
     <div className='friend-profile-identity'>
       <div className='workspace-profile-avatar' aria-hidden='true'>
@@ -135,4 +136,24 @@ function FeedArt({ src }: { src?: string }) {
   return <span className='friend-profile-film-art' aria-hidden='true'>
     {src && !broken && <img src={src} loading='lazy' alt='' onError={() => setBroken(true)} />}
   </span>
+}
+
+function FriendCollections({code}:{code:string}){
+  const [collections,setCollections]=useState<{id:string;name:string;description?:string;films:number[]}[]>()
+  const [failed,setFailed]=useState(false)
+  useEffect(()=>{
+    const request=new AbortController()
+    if(!accountClient)return
+    const load=()=>void accountClient!.rpc('read_movie_hive_friend_collections',{friend_code:code}).abortSignal(request.signal).then(({data,error})=>{
+      if(request.signal.aborted)return
+      if(error){setCollections([]);setFailed(true);return}
+      setFailed(false);setCollections(Array.isArray(data)?data:[])
+    }).catch(()=>{if(!request.signal.aborted){setCollections([]);setFailed(true)}})
+    load()
+    window.addEventListener('focus',load)
+    return ()=>{request.abort();window.removeEventListener('focus',load)}
+  },[code])
+  if(failed)return <p role='status'>Коллекции пока недоступны.</p>
+  if(!collections?.length)return null
+  return <section className='friend-profile-section'><h3>Коллекции друга</h3>{collections.map(c=><details key={c.id} className='friend-collection'><summary>{c.name} · {c.films.length}</summary>{c.description&&<p>{c.description}</p>}<FriendFilmList title={c.name} ids={c.films.filter(Number.isSafeInteger)}/></details>)}</section>
 }

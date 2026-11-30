@@ -1,3 +1,4 @@
+import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from './collection-access'
 import { cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from '../views/film/view/cartoon-filters'
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, CheckCheck, ChevronDown, Film as FilmIcon, Heart, Play, Plus, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react'
@@ -275,6 +276,9 @@ export function Workspace() {
   const extraFilters = [decade, minRating, hideWatched, includeAdult].filter(Boolean).length
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('diary')
   const [collectionName, setCollectionName] = useState('')
+  const [collectionAccess,setCollectionAccess]=useState<CollectionAccess>(privateAccess)
+  const [creatingCollectionBusy,setCreatingCollectionBusy]=useState(false)
+  const [collectionAccessError,setCollectionAccessError]=useState('')
   const [collectionId, setCollectionId] = useState('')
   const [sharedCollectionId,setSharedCollectionId]=useState('')
   const contentRef = useRef<HTMLDivElement>(null)
@@ -873,20 +877,26 @@ export function Workspace() {
                 <li><button className='workspace-vhs workspace-vhs-new' type='button' aria-expanded={creatingTape}
                   onClick={() => setCreatingTape(value => !value)}><Plus aria-hidden='true' />Новая коллекция</button></li>
               </ul>
-              {creatingTape && <form className='workspace-collection-create' onSubmit={event => {
+              {creatingTape && <form className='workspace-collection-create' onSubmit={async event => {
                 event.preventDefault()
+                if(creatingCollectionBusy)return
+                if(library.collections.some(c=>c.name.toLocaleLowerCase()===collectionName.trim().toLocaleLowerCase())){setCollectionAccessError('Коллекция с таким названием уже есть');return}
                 const id = library.createCollection(collectionName)
                 if (!id) return
                 if (tapeColor) library.editCollection(id, { name: collectionName.trim(), color: tapeColor })
-                setCollectionName(''); setTapeColor(undefined); setCreatingTape(false); setCollectionId(id)
+                setCreatingCollectionBusy(true);setCollectionAccessError('')
+                try{if(profileUserId&&collectionAccess.mode!=='private')await saveCollectionAccess(profileUserId,id,collectionAccess)}catch{setCollectionAccessError('Коллекция создана приватной: не удалось сохранить доступ. Измените его в настройках.')}
+                finally{setCreatingCollectionBusy(false);setCollectionName('');setTapeColor(undefined);setCollectionAccess(privateAccess);setCreatingTape(false);setCollectionId(id)}
               }}>
                 <input aria-label='Название коллекции' placeholder='Название коллекции' maxLength={60} value={collectionName} onChange={event => setCollectionName(event.target.value)} />
                 <select aria-label='Цвет корешка' value={tapeColor ?? ''} onChange={event => setTapeColor(collectionColors.find(color => color === event.target.value))}>
                   <option value=''>Цвет по умолчанию</option>
                   {collectionColors.map(color => <option key={color} value={color}>{{ amber: 'Янтарный', plum: 'Сливовый', teal: 'Бирюзовый', ink: 'Графитовый' }[color]}</option>)}
                 </select>
-                <button type='submit' disabled={!collectionName.trim()}>Создать</button>
+                {profileUserId&&<CollectionAccessFields owner={profileUserId} value={collectionAccess} onChange={setCollectionAccess} disabled={creatingCollectionBusy}/>}
+                <button type='submit' disabled={!collectionName.trim()||creatingCollectionBusy||(collectionAccess.mode==='selected'&&!collectionAccess.allowed_accounts.length)}>Создать</button>
               </form>}
+              {collectionAccessError&&<p role='status'>{collectionAccessError}</p>}
             </section>
             {profileUserId && <Suspense fallback={null}><SharedCollections key={profileUserId} userId={profileUserId}
               showDetail={!selectedCollection} initialId={sharedCollectionId} onOpen={id => {setSharedCollectionId(id);setCollectionId('')}} /></Suspense>}
