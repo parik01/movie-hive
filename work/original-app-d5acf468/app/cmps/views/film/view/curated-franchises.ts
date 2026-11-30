@@ -2,6 +2,7 @@ import type { CatalogFilm } from './local-catalog'
 // Exact catalog identities. The anime IDs use the existing Shikimori namespace.
 // Release order, not story chronology. See Toei, Pokémon, TMS and franchise filmographies.
 export const curatedFranchises: readonly {key:string;title:string;ids:readonly number[];seriesIds:readonly number[]}[] = [
+  { key: "space-jam", title: "Космический джем", ids: [2300, 379686], seriesIds: [] },
   {
     "key": "hunger-games",
     "title": "Голодные игры",
@@ -1598,5 +1599,5 @@ export const curatedFranchiseMovies: CatalogFilm[] = [
     "search_aliases": "Detective Conan: Fallen Angel of the Highway"
   }
 ]
-export const franchiseSearchAliases: Record<number,string> = {"679":"Чужие","871":"Планета обезьян","1685":"Под планетой обезьян","1688":"Завоевание планеты обезьян","1705":"Битва за планету обезьян","49018":"Астрал","61791":"Восстание планеты обезьян"}
+export const franchiseSearchAliases: Record<number,string> = {"2300":"Космический джем|Космический джэм|Space Jam","379686":"Космический джем|Космический джэм|Space Jam|Space Jam: A New Legacy","679":"Чужие","871":"Планета обезьян","1685":"Под планетой обезьян","1688":"Завоевание планеты обезьян","1705":"Битва за планету обезьян","49018":"Астрал","61791":"Восстание планеты обезьян"}
 export const curatedFranchiseIds = new Set<number>([...curatedFranchises.flatMap(group=>group.ids),176,215,214,663,11917,22804,41439,298250,602734,951491,49018,91586,280092,406563,614479,1291595])

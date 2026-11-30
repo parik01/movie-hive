@@ -37,3 +37,11 @@ it('generates an achievement for every indexed franchise, not only explicit popu
   expect(registry.find(group => group.ids.includes(4488))?.ids).toContain(9725)
   expect(registry.find(group => group.ids.includes(76600))?.ids).toEqual([19995, 76600, 83533])
 })
+
+
+it('links both Space Jam movies in release order from either card', async () => {
+  for(const id of [2300,379686]){
+    expect(knownFilmSeriesFor(id)?.key).toBe('space-jam')
+    expect(await indexedFilmIds(id)).toEqual([2300,379686])
+  }
+})

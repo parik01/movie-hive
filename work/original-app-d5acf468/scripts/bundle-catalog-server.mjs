@@ -92,6 +92,18 @@ try {
     assert.equal(result.related.filter(f=>group.ids.includes(f.id)).length,group.ids.length-1,group.title+' incomplete links')
     console.log('Franchise audit:',group.title,known.length+'/'+group.ids.length,'posters:',known.filter(f=>f.poster_path||f.poster_url).length)
   }
+  // Regression: both Space Jam cards must expose the other film; aliases must find both.
+  for(const [id,other,imdb] of [[2300,379686,'tt0117705'],[379686,2300,'tt3554046']]){
+    const detail=await(await fetch(base+'/api/catalog/item?id='+id+'&basic=1')).json()
+    assert.equal(detail.film.imdb_id,imdb)
+    assert.equal(detail.collectionName,'Космический джем')
+    assert.ok(detail.related.some(f=>f.id===other),'Space Jam reciprocal link missing '+id)
+  }
+  for(const term of ['Космический джем','Космический джэм']){
+    const result=await(await fetch(base+'/api/catalog?kind=cartoon&q='+encodeURIComponent(term))).json()
+    assert.ok([2300,379686].every(id=>result.items.some(f=>f.id===id)),'Space Jam search missing '+term)
+  }
+  console.log('Space Jam: reciprocal franchise and both search spellings verified')
   // Report every known universe, distinguishing alternative IDs from real missing identities.
   const active=data.localCatalog.filter(f=>!f.catalog_duplicate_of)
   const byId=new Map(active.map(f=>[f.id,f]))
