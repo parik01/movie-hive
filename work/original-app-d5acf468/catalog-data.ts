@@ -388,6 +388,9 @@ export function loadCatalogData(workRoot: URL) {
       if(row.tmdb_type==='movie'||row.kind==='anime'||row.catalog_duplicate_of)continue
       row.kind='cartoon';row.tmdb_type='tv';row.tvmaze_id=item.tvmaze_id
       if(!row.imdb_id)row.imdb_id=item.imdb_id
+      if(item.tmdb_id&&row.imdb_id===item.imdb_id&&!row.tmdb_id)row.tmdb_id=item.tmdb_id
+      if(item.kinopoisk_id&&row.imdb_id===item.imdb_id&&!row.kinopoisk_id)row.kinopoisk_id=item.kinopoisk_id
+      if(item.tmdb_seasons&&!row.tmdb_seasons)row.tmdb_seasons=item.tmdb_seasons
       row.cartoon_channels=[...new Set([String(row.cartoon_channels||''),String(item.cartoon_channels||'')].flatMap(v=>v.split('|')).filter(Boolean))].join('|')
       row.networks=[...new Set([row.networks,item.networks].filter(Boolean))].join('|')
       if(!/[А-Яа-яЁё]/.test(row.title))row.title=item.title

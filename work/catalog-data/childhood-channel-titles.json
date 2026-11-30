@@ -181,7 +181,10 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Camp Lazlo|Лагерь Лазло"
+    "search_aliases": "Camp Lazlo|Лагерь Лазло",
+    "tmdb_id": 557,
+    "kinopoisk_id": 425973,
+    "tmdb_seasons": "[[1,26],[2,25],[3,25],[4,26],[5,12]]"
   },
   {
     "id": -1006428,
