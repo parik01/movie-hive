@@ -816,3 +816,126 @@ verifiedUniverseAdditions.push(...[
   }
 ] as CatalogFilm[])
 catalogAdditions.push(...verifiedUniverseAdditions)
+
+// Missing childhood titles verified against TVmaze show pages. Preserve stable catalog IDs.
+export const childhoodCartoonAdditions: CatalogFilm[] = [
+  {
+    "id": -1069972,
+    "tvmaze_id": 69972,
+    "imdb_id": "tt0853174",
+    "title": "Смешарики",
+    "original_title": "Kikoriki",
+    "release_year": 2004,
+    "genres": "Animation, Comedy, Family, Children",
+    "search_aliases": "Смешарики|GoGoRiki|Smeshariki|BalloonToons",
+    "runtime": 6,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/69972"
+  },
+  {
+    "id": -1038199,
+    "tvmaze_id": 38199,
+    "title": "Фиксики",
+    "original_title": "The Fixies",
+    "release_year": 2010,
+    "genres": "Animation, Comedy, Children, Education",
+    "search_aliases": "Фиксики|Fiksiki",
+    "runtime": 6,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/38199"
+  },
+  {
+    "id": -1027963,
+    "tvmaze_id": 27963,
+    "imdb_id": "tt0984586",
+    "title": "Лунтик и его друзья",
+    "original_title": "Moonzy",
+    "release_year": 2006,
+    "genres": "Animation, Adventure, Comedy, Family, Children, Education",
+    "search_aliases": "Лунтик|Приключения Лунтика и его друзей|Luntik",
+    "runtime": 6,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/27963"
+  },
+  {
+    "id": -1030534,
+    "tvmaze_id": 30534,
+    "imdb_id": "tt3968624",
+    "title": "Барбоскины",
+    "original_title": "The Barkers",
+    "release_year": 2011,
+    "genres": "Animation, Comedy, Family, Children",
+    "search_aliases": "Барбоскины|Barboskiny",
+    "runtime": 5,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/30534"
+  },
+  {
+    "id": -1008915,
+    "tvmaze_id": 8915,
+    "imdb_id": "tt0242210",
+    "title": "Детки из класса 402",
+    "original_title": "The Kids from Room 402",
+    "release_year": 2000,
+    "genres": "Animation, Comedy, Children",
+    "search_aliases": "Детки из класса 402|Дети из класса 402",
+    "runtime": 22,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/8915"
+  },
+  {
+    "id": -1007442,
+    "tvmaze_id": 7442,
+    "imdb_id": "tt0112047",
+    "title": "Жизнь с Луи",
+    "original_title": "Life with Louie",
+    "release_year": 1994,
+    "genres": "Animation, Comedy, Family",
+    "search_aliases": "Жизнь с Луи|Жизнь с Луи Андерсоном",
+    "runtime": 22,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/7442"
+  },
+  {
+    "id": -1024884,
+    "tvmaze_id": 24884,
+    "imdb_id": "tt3840502",
+    "title": "Смешарики. ПИН-код",
+    "original_title": "Kikoriki: Pin-Code",
+    "release_year": 2012,
+    "genres": "Animation, Adventure, Science Fiction, Children, Education",
+    "search_aliases": "Пинкод|Пин код|Смешарики Пин-код",
+    "runtime": 13,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/24884"
+  },
+  {
+    "id": -1010998,
+    "tvmaze_id": 10998,
+    "title": "Малышарики",
+    "original_title": "BabyRiki",
+    "release_year": 2015,
+    "genres": "Animation, Children, Education",
+    "search_aliases": "Малышарики|Baby Riki|Malyshariki",
+    "runtime": 5,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "cast": "",
+    "source_tvmaze": "https://www.tvmaze.com/shows/10998"
+  }
+]
+catalogAdditions.push(...childhoodCartoonAdditions)

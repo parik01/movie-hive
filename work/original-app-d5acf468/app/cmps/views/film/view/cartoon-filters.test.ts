@@ -14,3 +14,10 @@ describe('animation categories',()=>{
     expect(cartoonTags({id:1,title:'Avatar',kind:'movie',release_year:2009}).size).toBe(0)
   })
 })
+
+it('recognizes verified provider records and animation-specific themes',()=>{
+  const tags=cartoonTags({id:1,tvmaze_id:38199,title:'Фиксики',kind:'cartoon',release_year:2010})
+  expect(tags).toContain('genre:cg-tech')
+  expect(tags).toContain('genre:cg-learning')
+  expect(tags).toContain('classic:childhood')
+})

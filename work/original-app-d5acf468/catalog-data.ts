@@ -4,7 +4,7 @@ import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } fro
 import { animeSeriesRegistry, animeStoryGroups, duplicateAnimeIds } from './app/cmps/views/film/view/anime-series-registry'
 import { jojoSeries, jojoCombinedId, jojoCombinedSeasons } from './app/cmps/views/film/view/jojo-series'
 import { narutoMovies, narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
-import { catalogAdditions, familyUniverseAdditions, verifiedUniverseAdditions } from './app/cmps/views/film/view/catalog-additions'
+import { catalogAdditions, familyUniverseAdditions, verifiedUniverseAdditions, childhoodCartoonAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { cinemaUniverses } from './app/cmps/views/film/view/cinema-universes'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
@@ -175,6 +175,7 @@ export function loadCatalogData(workRoot: URL) {
         ...(item.popularity && { popularity: item.popularity }), ...(!keepTmdbRating && item.rating_source && { rating_source: item.rating_source }),
         ...(item.tvmaze_id && { tvmaze_id: item.tvmaze_id }), ...(item.tvmaze_weight !== undefined && { tvmaze_weight: item.tvmaze_weight }),
         ...(item.source_tvmaze && { source_tvmaze: item.source_tvmaze }), ...(item.source_metadata_license && { source_metadata_license: item.source_metadata_license }),
+        ...(item.networks && { networks:item.networks }), ...(item.production_companies && {production_companies:item.production_companies}),
         ...(item.source_wikidata && { source_wikidata: item.source_wikidata }), ...(item.metadata_description && { metadata_description: item.metadata_description }),
         ...(item.poster_url && (item.rating_source === 'tvmaze' && !existing.poster_path || !existing.poster_url && !existing.poster_path) && { poster_url: item.poster_url }),
         ...(mergeSeasonCounts(existing.tmdb_seasons, item.tmdb_seasons) && { tmdb_seasons: mergeSeasonCounts(existing.tmdb_seasons, item.tmdb_seasons)! }),
@@ -363,6 +364,13 @@ export function loadCatalogData(workRoot: URL) {
     if(item.tmdb_id)row.tmdb_id=item.tmdb_id
     if(item.poster_path&&!row.poster_path&&!row.poster_url)row.poster_path=item.poster_path
     if(!row.tmdb_seasons&&item.tmdb_seasons)row.tmdb_seasons=item.tmdb_seasons
+  }
+  for(const item of childhoodCartoonAdditions){
+    const row=localCatalog.find(f=>Number(f.tvmaze_id)===item.tvmaze_id || !!item.imdb_id&&f.imdb_id===item.imdb_id || f.id===item.id)
+    if(!row)continue
+    Object.assign(row,{title:item.title,original_title:item.original_title,release_year:item.release_year,kind:'cartoon',tmdb_type:'tv',tvmaze_id:item.tvmaze_id,genres:item.genres,search_aliases:[row.search_aliases,item.search_aliases].filter(Boolean).join('|')})
+    if(item.imdb_id&&!row.imdb_id)row.imdb_id=item.imdb_id
+    if(!row.poster_url&&!row.poster_path)row.poster_url='/api/catalog/poster?id='+row.id
   }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {

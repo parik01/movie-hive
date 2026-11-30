@@ -243,3 +243,21 @@ test('personal catalog shortcuts toggle saved works and preserve category',async
   await favorite.click()
   await expect(tile).toBeVisible()
 })
+
+
+test('animation-only genres, childhood and studio filters stay in the cartoon category',async({page})=>{
+  await page.getByRole('button',{name:'Мультфильмы',exact:true}).click()
+  await expect(page.getByRole('heading',{name:fixtures.cartoon.title})).toBeVisible()
+  const panel=page.locator('.catalog-control-panel')
+  const childhood=panel.getByRole('button',{name:'Мультфильмы детства',exact:true})
+  await expect(childhood).toBeVisible()
+  await childhood.click()
+  await expect(childhood).toHaveAttribute('aria-pressed','true')
+  await expect(page).toHaveURL(/cartoonChildhood=1/)
+  await panel.getByRole('combobox',{name:'Студии мультфильмов'}).click()
+  await page.getByRole('option',{name:'Pixar',exact:true}).click()
+  await expect(page).toHaveURL(/cartoonStudio=pixar/)
+  await page.getByRole('button',{name:'Фильмы',exact:true}).click()
+  await expect(childhood).toHaveCount(0)
+  await expect(page).not.toHaveURL(/cartoonStudio|cartoonChildhood/)
+})

@@ -8,10 +8,10 @@ export const cartoonGenreLabels: Record<string,string> = {
   'cg-fantasy':'Сказки и магия', 'cg-superhero':'Супергерои', 'cg-scifi':'Фантастика и роботы',
   'cg-action':'Экшен', 'cg-musical':'Музыкальные', 'cg-mystery':'Тайны и детективы',
   'cg-spooky':'Мистика и страшилки', 'cg-drama':'Трогательные истории', 'cg-learning':'Познавательные',
-  'cg-sports':'Спорт', 'cg-romance':'Романтика'
+  'cg-sports':'Спорт', 'cg-romance':'Романтика', 'cg-animals':'Животные', 'cg-princess':'Принцессы и волшебство', 'cg-friendship':'Дружба и взросление', 'cg-preschool':'Для малышей', 'cg-tech':'Роботы и техника'
 }
 export const cartoonChannelLabels:Record<string,string> = {
-  cn:'Cartoon Network', nick:'Nickelodeon', disneytv:'Disney / Disney XD', jetix:'Jetix / Fox Kids', boomerang:'Boomerang', pbs:'PBS Kids', kidswb:"Kids’ WB"
+  cn:'Cartoon Network', nick:'Nickelodeon', disneytv:'Disney / Disney XD', jetix:'Jetix / Fox Kids', boomerang:'Boomerang', pbs:'PBS Kids', kidswb:"Kids’ WB", russtv:'Российское детское ТВ'
 }
 export const cartoonStudioLabels:Record<string,string> = {
   pixar:'Pixar', disney:'Walt Disney Animation', dreamworks:'DreamWorks', bluesky:'Blue Sky', illumination:'Illumination',
@@ -152,6 +152,7 @@ const groups:Group[] = [
 {key:'jetix',type:'channel',entries:`1992|X-Men
 1994|Spider-Man
 1995|Bureau of Alien Detectors
+1994|Life with Louie
 1995|Life with Louie
 1994|The Tick
 1996|The Incredible Hulk
@@ -564,6 +565,7 @@ const groups:Group[] = [
 2008|The Garfield Show
 2009|Masha and the Bear|Маша и Медведь
 2010|The Fixies|Фиксики
+2011|The Fixies|Фиксики
 2010|My Little Pony: Friendship Is Magic
 2010|The Octonauts
 2010|Octonauts
@@ -626,6 +628,122 @@ const groups:Group[] = [
 1967|Маугли
 1965|Каникулы Бонифация
 1966|Варежка`},
+{key:'russtv',type:'channel',entries:`2004|Смешарики|Kikoriki
+2006|Лунтик и его друзья|Moonzy
+2009|Маша и Медведь|Masha and the Bear
+2010|Фиксики|The Fixies
+2011|Барбоскины|The Barkers
+2012|Смешарики. ПИН-код|Kikoriki: Pin-Code`},
+{key:'cg-animals',type:'genre',entries:`1940|Tom and Jerry
+1941|Dumbo
+1942|Bambi
+1955|Lady and the Tramp
+1961|One Hundred and One Dalmatians
+1967|The Jungle Book
+1970|The Aristocats
+1981|The Fox and the Hound
+1988|The Land Before Time
+1989|All Dogs Go to Heaven
+1994|The Lion King
+1995|Balto
+1995|Timon & Pumbaa
+1998|CatDog
+1999|Courage the Cowardly Dog
+2001|Shrek
+2002|Ice Age
+2003|Finding Nemo
+2005|Madagascar
+2006|Over the Hedge
+2007|Ratatouille
+2007|Shaun the Sheep
+2008|Bolt
+2008|Kung Fu Panda
+2010|The Octonauts
+2010|Octonauts
+2011|Rio
+2011|Puss in Boots
+2013|The Croods
+2015|The Peanuts Movie
+2016|Zootopia
+2016|The Secret Life of Pets
+2016|Finding Dory
+2017|Ferdinand
+2022|Puss in Boots: The Last Wish
+2004|Смешарики
+2006|Лунтик и его друзья
+2011|Барбоскины
+2009|Маша и медведь`},
+{key:'cg-princess',type:'genre',entries:`1937|Snow White and the Seven Dwarfs
+1950|Cinderella
+1959|Sleeping Beauty
+1989|The Little Mermaid
+1991|Beauty and the Beast
+1992|Aladdin
+1995|Pocahontas
+1997|Anastasia
+1998|Mulan
+2004|Winx Club
+2009|The Princess and the Frog
+2010|Tangled
+2012|Brave
+2013|Frozen
+2015|Star vs. the Forces of Evil
+2016|Moana
+2017|Tangled: The Series
+2017|Rapunzel's Tangled Adventure
+2019|Frozen II
+2021|Raya and the Last Dragon
+2023|Wish
+2024|Moana 2`},
+{key:'cg-friendship',type:'genre',entries:`1995|Toy Story
+1999|Toy Story 2
+2010|Toy Story 3
+2019|Toy Story 4
+2001|Monsters, Inc.
+2013|Monsters University
+2002|Lilo & Stitch
+2004|Foster's Home for Imaginary Friends
+2009|Up
+2010|Adventure Time
+2011|The Amazing World of Gumball
+2015|Inside Out
+2024|Inside Out 2
+2021|Luca
+2022|Turning Red
+2017|Coco
+2004|Смешарики
+2006|Лунтик и его друзья
+1996|Hey Arnold!
+1994|Life with Louie
+2000|The Kids from Room 402
+2012|Gravity Falls
+2015|We Bare Bears`},
+{key:'cg-preschool',type:'genre',entries:`2000|Clifford the Big Red Dog
+1999|Dragon Tales
+2004|Peppa Pig
+2006|Mickey Mouse Clubhouse
+2007|Shaun the Sheep
+2009|Dinosaur Train
+2010|Octonauts
+2010|The Octonauts
+2012|Daniel Tiger's Neighborhood
+2013|PAW Patrol
+2006|Лунтик и его друзья
+2015|Малышарики
+2009|Маша и Медведь
+2011|Барбоскины`},
+{key:'cg-tech',type:'genre',entries:`1999|The Iron Giant
+2005|Robots
+2008|WALL-E
+2014|Big Hero 6
+2021|The Mitchells vs. the Machines
+2024|The Wild Robot
+1996|Dexter's Laboratory
+2005|Ben 10
+2004|Megas XLR
+2010|Generator Rex
+2010|Фиксики|The Fixies
+2012|Смешарики. ПИН-код|Kikoriki: Pin-Code`},
 {key:'cg-superhero',type:'genre',entries:`1992|Batman: The Animated Series
 1992|X-Men
 1994|Spider-Man
@@ -682,9 +800,10 @@ const imdbTags:Record<string,string[]> = {
   tt1146431:['channel:cn','genre:cg-superhero'], tt2290147:['channel:cn','genre:cg-superhero'], tt13186528:['channel:cn','genre:cg-superhero'],
   tt0114709:['studio:pixar'], tt0120623:['studio:pixar'], tt0266543:['studio:pixar'], tt0198781:['studio:pixar'], tt0317705:['studio:pixar','genre:cg-superhero'],
   tt0126029:['studio:dreamworks'], tt0268380:['studio:bluesky'], 
-  tt0206512:['channel:nick'], tt1865718:['channel:disneytv']
+  tt0206512:['channel:nick'], tt1865718:['channel:disneytv'], tt0853174:['studio:peterburg','channel:russtv','genre:cg-animals','genre:cg-friendship'], tt0984586:['studio:melnitsa','channel:russtv','genre:cg-preschool','genre:cg-learning'], tt3968624:['studio:melnitsa','channel:russtv','genre:cg-preschool'], tt0112047:['channel:jetix','genre:cg-friendship'], tt0242210:['channel:jetix','genre:cg-friendship']
 }
-const networkAliases:Record<string,string>={cartoonnetwork:'cn',nickelodeon:'nick',nicktoons:'nick',disneychannel:'disneytv',disneyxd:'disneytv',toondisney:'disneytv',jetix:'jetix',foxkids:'jetix',boomerang:'boomerang',pbskids:'pbs',kidswb:'kidswb'}
+const tvmazeTags:Record<number,string[]>={69972:['studio:peterburg','channel:russtv','genre:cg-animals','genre:cg-friendship'],38199:['channel:russtv','genre:cg-learning','genre:cg-tech'],27963:['studio:melnitsa','channel:russtv','genre:cg-preschool','genre:cg-learning'],30534:['studio:melnitsa','channel:russtv','genre:cg-preschool'],8915:['channel:jetix','genre:cg-friendship'],7442:['channel:jetix','genre:cg-friendship'],24884:['studio:peterburg','channel:russtv','genre:cg-learning','genre:cg-tech'],10998:['studio:peterburg','genre:cg-preschool','genre:cg-learning']}
+const networkAliases:Record<string,string>={стс:'russtv',карусель:'russtv',мульт:'russtv',cartoonnetwork:'cn',nickelodeon:'nick',nicktoons:'nick',disneychannel:'disneytv',disneyxd:'disneytv',toondisney:'disneytv',jetix:'jetix',foxkids:'jetix',boomerang:'boomerang',pbskids:'pbs',kidswb:'kidswb'}
 const studioAliases:Record<string,string>={pixar:'pixar',pixaranimationstudios:'pixar',waltdisneyanimationstudios:'disney',dreamworksanimation:'dreamworks',blueskystudios:'bluesky',illumination:'illumination',illuminationentertainment:'illumination',sonypicturesanimation:'sony',warnerbrosanimation:'warner',hannabarbera:'hanna',aardmananimations:'aardman',laika:'laika',soyuzmultfilm:'soyuz',союзмультфильм:'soyuz',мельница:'melnitsa'}
 export function cartoonTags(film:CatalogSummary){
   const tags=new Set<string>()
@@ -692,6 +811,7 @@ export function cartoonTags(film:CatalogSummary){
   const year=Number(film.release_year)
   for(const title of [film.original_title,film.title])for(const tag of index.get(year+':'+normalize(title))??[])tags.add(tag)
   for(const tag of imdbTags[String(film.imdb_id)]??[])tags.add(tag)
+  for(const tag of tvmazeTags[Number(film.tvmaze_id)]??[])tags.add(tag)
   for(const value of String(film.networks||film.network||'').split('|')){const key=networkAliases[normalize(value)];if(key)tags.add('channel:'+key)}
   for(const value of String(film.production_companies||'').split('|')){const key=studioAliases[normalize(value)];if(key)tags.add('studio:'+key)}
   const genres=String(film.genres||'').split(/,\s*/)

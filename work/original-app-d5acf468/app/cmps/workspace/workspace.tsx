@@ -446,7 +446,7 @@ export function Workspace() {
     if (!profile) { setProfileSection('library'); setLibraryFilter('diary'); setCollectionId('');setSharedCollectionId('') }
   }, [profile])
 
-  const genres = useMemo(() => kind==='cartoon' ? Object.keys(cartoonGenreLabels) : [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && !Object.hasOwn(cartoonGenreLabels,item) && (includeAdult || item !== 'Adult')), ...selectedGenres])]
+  const genres = useMemo(() => kind==='cartoon' ? [...new Set([...(catalog?.cartoonOptions ? catalog.genres : Object.keys(cartoonGenreLabels)),...selectedGenres])] : [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && !Object.hasOwn(cartoonGenreLabels,item) && (includeAdult || item !== 'Adult')), ...selectedGenres])]
     .sort((a, b) => (genreNames[a] || a).localeCompare(genreNames[b] || b, 'ru')), [kind,catalog, selectedGenres, includeAdult])
   const saved = useMemo(() => profile ? savedFilms(profileCatalog, library.films, library.collections) : [], [profile, profileCatalog, library.films, library.collections])
   const selectedCollection = library.collections.find(collection => collection.id === collectionId)
@@ -788,11 +788,11 @@ export function Workspace() {
                 <button type='button' className='workspace-actor-filter' aria-pressed={!!cartoonChildhood} onClick={()=>setCatalogFilters({cartoonChildhood:!cartoonChildhood})}>Мультфильмы детства</button>
                 <Select value={cartoonChannel||'all'} onValueChange={value=>setCatalogFilters({cartoonChannel:value==='all'?undefined:value})}>
                   <SelectTrigger aria-label='Телеканалы мультфильмов' className='workspace-genre-trigger cartoon-category-trigger'><SelectValue placeholder='Телеканалы' /></SelectTrigger>
-                  <SelectContent className='workspace-genre-menu cinema-catalog-menu'><SelectItem value='all'>Все телеканалы</SelectItem>{Object.entries(cartoonChannelLabels).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>
+                  <SelectContent className='workspace-genre-menu cinema-catalog-menu'><SelectItem value='all'>Все телеканалы</SelectItem>{Object.entries(cartoonChannelLabels).filter(([key])=>key===cartoonChannel||!catalog?.cartoonOptions||!!catalog.cartoonOptions.channels[key]).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>
                 </Select>
                 <Select value={cartoonStudio||'all'} onValueChange={value=>setCatalogFilters({cartoonStudio:value==='all'?undefined:value})}>
                   <SelectTrigger aria-label='Студии мультфильмов' className='workspace-genre-trigger cartoon-category-trigger'><SelectValue placeholder='Студии' /></SelectTrigger>
-                  <SelectContent className='workspace-genre-menu cinema-catalog-menu'><SelectItem value='all'>Все студии</SelectItem>{Object.entries(cartoonStudioLabels).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>
+                  <SelectContent className='workspace-genre-menu cinema-catalog-menu'><SelectItem value='all'>Все студии</SelectItem>{Object.entries(cartoonStudioLabels).filter(([key])=>key===cartoonStudio||!catalog?.cartoonOptions||!!catalog.cartoonOptions.studios[key]).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>
                 </Select>
                 {(cartoonChannel||cartoonStudio||cartoonChildhood)&&<button type='button' className='workspace-actor-filter' onClick={()=>setCatalogFilters({cartoonChannel:undefined,cartoonStudio:undefined,cartoonChildhood:false})}>Сбросить подборки <X size={12}/></button>}
               </>}

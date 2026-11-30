@@ -69,6 +69,11 @@ try {
   assert.ok(pixar.total>=5,'Pixar collection unexpectedly small')
   const childhood=await(await fetch(base+'/api/catalog?kind=cartoon&cartoonChildhood=1')).json()
   assert.ok(childhood.items.every(f=>Number(f.release_year)<=2015),'new release in childhood selection')
+  for(const title of ['Смешарики','Фиксики','Лунтик и его друзья','Барбоскины','Детки из класса 402','Жизнь с Луи']){
+    const result=await(await fetch(base+'/api/catalog?kind=cartoon&cartoonChildhood=1&q='+encodeURIComponent(title))).json()
+    assert.ok(result.items.some(f=>f.title===title),'Missing childhood title '+title)
+  }
+  assert.ok(animation.cartoonOptions.studios.peterburg>=2,'empty Petersburg studio')
   console.log('Animation filters:',JSON.stringify(animation.cartoonOptions))
   for(const group of curatedFranchises){
     const known=data.localCatalog.filter(f=>group.ids.includes(f.id)&&f.tmdb_type!=='tv')
