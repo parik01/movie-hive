@@ -144,7 +144,7 @@ function FriendCollections({code}:{code:string}){
   useEffect(()=>{
     const request=new AbortController()
     if(!accountClient)return
-    const load=()=>void accountClient!.rpc('read_movie_hive_friend_collections',{friend_code:code}).abortSignal(request.signal).then(({data,error})=>{
+    const load=()=>void Promise.resolve(accountClient!.rpc('read_movie_hive_friend_collections',{friend_code:code}).abortSignal(request.signal)).then(({data,error})=>{
       if(request.signal.aborted)return
       if(error){setCollections([]);setFailed(true);return}
       setFailed(false);setCollections(Array.isArray(data)?data:[])

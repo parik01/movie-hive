@@ -21,7 +21,7 @@ export function CollectionAccessFields({owner,value,onChange,disabled=false}:{ow
     if(value.mode!=='selected'||!accountClient)return
     const request=new AbortController()
     setFriends(undefined);setFailed(false)
-    void accountClient.rpc('get_friends_directory').abortSignal(request.signal).then(({data,error})=>{
+    void Promise.resolve(accountClient.rpc('get_friends_directory').abortSignal(request.signal)).then(({data,error})=>{
       if(request.signal.aborted)return
       if(error){setFailed(true);return}
       setFriends((data as Friend[]??[]).filter(f=>f.account_id!==owner))
@@ -47,7 +47,7 @@ export function CollectionAccessSettings({owner,id}:{owner:string;id:string}){
   useEffect(()=>{
     const request=new AbortController()
     if(!accountClient){setStatus('Настройки доступа недоступны');return}
-    void accountClient.from('personal_collection_access').select('mode,allowed_accounts').eq('owner_id',owner).eq('collection_id',id).abortSignal(request.signal).maybeSingle().then(({data,error})=>{
+    void Promise.resolve(accountClient.from('personal_collection_access').select('mode,allowed_accounts').eq('owner_id',owner).eq('collection_id',id).abortSignal(request.signal).maybeSingle()).then(({data,error})=>{
       if(request.signal.aborted)return
       if(error){setStatus('Не удалось загрузить настройки доступа');return}
       setValue(data as CollectionAccess??privateAccess)
