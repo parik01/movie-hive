@@ -11,7 +11,7 @@ it('keeps the latest focused film when earlier metadata arrives last', async () 
   const listeners = new Map<string, (event: unknown) => Promise<void>>()
   const setFilm = vi.fn()
   mocks.getState.mockReturnValue({
-    setFilm, filmBatches: new Map(), mode: 0,
+    setFilm, setFilmLoadState:vi.fn(), filmBatches: new Map(), mode: 0,
     configUniforms: { main: new Map(), transitioning: new Map() },
     voroforce: { controls: { listen: (name: string, listener: (event: unknown) => Promise<void>) => listeners.set(name, listener) } },
   })
@@ -35,7 +35,7 @@ it('does not replace a selected film with a later neighbour focus', async () => 
   const listeners = new Map<string, (event: unknown) => Promise<void>>()
   const setFilm = vi.fn()
   mocks.getState.mockReturnValue({
-    setFilm, filmBatches:new Map(), mode:0, configUniforms:{main:new Map(),transitioning:new Map()},
+    setFilm, setFilmLoadState:vi.fn(), filmBatches:new Map(), mode:0, configUniforms:{main:new Map(),transitioning:new Map()},
     voroforce:{controls:{listen:(name:string, listener:(event:unknown)=>Promise<void>)=>listeners.set(name,listener)}},
   })
   let finish!: (film: unknown)=>void
@@ -54,4 +54,20 @@ it('does not replace a selected film with a later neighbour focus', async () => 
   mocks.getCellFilm.mockResolvedValueOnce({title:'Neighbour'})
   await listeners.get('selected')!({cell:undefined})
   expect(setFilm).toHaveBeenLastCalledWith({title:'Neighbour'})
+})
+
+it('offers a retry instead of leaving a selected missing batch in a permanent loading state', async () => {
+  const listeners = new Map<string, (event: unknown)=>Promise<void>>()
+  const setFilm=vi.fn(), setFilmLoadState=vi.fn()
+  mocks.getState.mockReturnValue({
+    setFilm,setFilmLoadState,filmBatches:new Map(),mode:0,configUniforms:{main:new Map(),transitioning:new Map()},
+    voroforce:{controls:{listen:(name:string,listener:(event:unknown)=>Promise<void>)=>listeners.set(name,listener)}},
+  })
+  mocks.getCellFilm.mockResolvedValueOnce(undefined).mockResolvedValueOnce({title:'Recovered'})
+  handleControls()
+  await listeners.get('selected')!({cell:{index:1,subgrid:0,subgridIndex:1}})
+  const [failed,retry]=setFilmLoadState.mock.calls.at(-1)!
+  expect(failed).toBe(true)
+  retry()
+  await vi.waitFor(()=>expect(setFilm).toHaveBeenLastCalledWith({title:'Recovered'}))
 })

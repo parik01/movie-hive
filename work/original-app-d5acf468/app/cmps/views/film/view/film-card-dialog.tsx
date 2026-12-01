@@ -53,8 +53,8 @@ function FilmFrame({ page, hasBack, close, children }: { page: boolean; hasBack:
 }
 
 export function FilmCardDialog() {
-  const { activeFilm: hiveFilm, open: hiveOpen, close: closeHive } = useShallowState(state => ({
-    activeFilm: state.film, open: selectIsSelectMode(state), close: state.exitSelectMode,
+  const { activeFilm: hiveFilm, open: hiveOpen, close: closeHive, filmLoadError, retryFilm } = useShallowState(state => ({
+    activeFilm: state.film, open: selectIsSelectMode(state), close: state.exitSelectMode, filmLoadError:state.filmLoadError,retryFilm:state.retryFilm,
   }))
   const { selectedFilm, filmPageId, filmHasBack, resumeFilm, page, closeFilm, browseCatalog } = useWorkspace()
   const isCatalogPage = filmPageId !== undefined
@@ -97,6 +97,7 @@ export function FilmCardDialog() {
     if (!record) return summary
     return new Film(summary ? {...snapshotFilm(summary),...record}:record)
   }, [summary, currentDetails, basicDetails, filmId])
+  const hiveMetadataError = page==='hive' && hiveOpen && !selectedFilm && filmId===undefined && filmLoadError
   const catalogError = filmId !== undefined && failedId === filmId
   const loading = filmId !== undefined && !currentDetails && !catalogError
   const entry = film ? library.films[film.tmdbId] ?? {} : {}
@@ -473,8 +474,8 @@ export function FilmCardDialog() {
             </div>
           </div>
         </> : <div className='film-card-loading'>
-          {isCatalogPage ? <h1>{catalogError ? 'Фильм недоступен' : 'Загружаем фильм…'}</h1> : <Dialog.Title>Загружаем фильм…</Dialog.Title>}
-          {catalogError ? <button type='button' onClick={() => setRetry(value => value + 1)}>Повторить</button>
+          {isCatalogPage ? <h1>{catalogError ? 'Фильм недоступен' : 'Загружаем фильм…'}</h1> : <Dialog.Title>{hiveMetadataError ? 'Не удалось загрузить фильм' : 'Загружаем фильм…'}</Dialog.Title>}
+          {hiveMetadataError ? <button type='button' onClick={retryFilm}>Повторить</button> : catalogError ? <button type='button' onClick={() => setRetry(value => value + 1)}>Повторить</button>
             : <div id='film-card-description' role='status'>
               <span className='sr-only'>Получаем данные фильма.</span>
               <div className='film-card-skeleton' aria-hidden='true'><span /><span /><span /></div>

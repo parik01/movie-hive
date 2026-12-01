@@ -7,6 +7,7 @@ import { getCellFilm } from '../utils'
 export const handleControls = () => {
   const {
     setFilm,
+    setFilmLoadState,
     voroforce,
     filmBatches,
     configUniforms: {
@@ -33,12 +34,16 @@ export const handleControls = () => {
     currentKey = key
     loaded = false
     pending = undefined
+    setFilmLoadState(false)
     // A cached focus is retained when it becomes selected, rather than flashing an empty card.
     const cached = cell && filmBatches.get(cell.subgrid)?.[cell.subgridIndex]
     if (!cached) setFilm(undefined)
     if (!cell) return Promise.resolve()
     const task = getCellFilm(cell, filmBatches, selected).then(film => {
-      if (request === filmRequest) { loaded = !!film; setFilm(film) }
+      if (request === filmRequest) {
+        loaded = !!film; setFilm(film)
+        if (!film) setFilmLoadState(true, () => { void updateFilm(selectedCell ?? focusedCell, !!selectedCell) })
+      }
     }).finally(() => { if (request === filmRequest) pending = undefined })
     pending = task
     return task
