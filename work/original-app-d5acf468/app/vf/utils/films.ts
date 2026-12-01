@@ -61,20 +61,22 @@ export class Film {
 
 const MAX_CACHED_FILM_BATCHES = 32
 const pendingBatches = new WeakMap<FilmBatches, Map<number, Promise<FilmBatch | undefined>>>()
+const staticBase=String(import.meta.env.VITE_HIVE_STATIC_BASE||'')
+const staticBatches=new Set<number>(Array.isArray(import.meta.env.VITE_HIVE_STATIC_METADATA)?import.meta.env.VITE_HIVE_STATIC_METADATA:[])
 
 const loadCellFilmBatch = async (batchIndex: number, selected = false): Promise<FilmBatch | undefined> => {
-  const url = `${import.meta.env.VITE_FILM_INFO_BASE_URL}/${batchIndex}.json`
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(6500), priority: selected ? 'high' : 'auto' })
-    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`)
-    const data = await response.json()
-    if (!Array.isArray(data)) throw new Error('Invalid film batch')
-    return data as FilmBatch
-  } catch (error) {
-    console.log('batchIndex', batchIndex)
-    console.error('Error loading JSON:', error)
-    return undefined
+  const remote = `${import.meta.env.VITE_FILM_INFO_BASE_URL}/${batchIndex}.json`
+  const urls = staticBase && staticBatches.has(batchIndex) ? [staticBase+'/json/'+batchIndex+'.json',remote] : [remote]
+  for(const url of urls){
+    try {
+      const response = await fetch(url, {signal:AbortSignal.timeout(url===remote?6500:3000),priority:selected?'high':'auto'})
+      if(!response.ok)throw Error('HTTP '+response.status)
+      const data=await response.json()
+      if(!Array.isArray(data)||!data.length)throw Error('Invalid film batch')
+      return data as FilmBatch
+    }catch(error){if(url===remote)console.warn('Film metadata unavailable',batchIndex,error)}
   }
+  return undefined
 }
 
 async function getFilmBatch(batchIndex: number, filmBatches: FilmBatches, selected = false): Promise<FilmBatch | undefined> {
@@ -121,4 +123,10 @@ export const getCellFilm = async (
   return filmBatch?.[cell.subgridIndex]
     ? new Film(filmBatch[cell.subgridIndex])
     : undefined
+}
+
+export function warmHiveMetadata(filmBatches:FilmBatches){
+  // The center subgrid is populated first; start its metadata request before
+  // the user can click a poster. Avoid fetching all 241 batches into memory.
+  if(staticBase&&staticBatches.has(0))void getFilmBatch(0,filmBatches)
 }

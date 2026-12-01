@@ -3,6 +3,8 @@ const mediaBaseUrl = import.meta.env.VITE_TEXTURES_BASE_URL ?? '/media'
 const mediaConfig = {
   enabled: true,
   baseUrl: import.meta.env.VITE_DDS_ATLAS_BASE_URL ?? mediaBaseUrl,
+  staticBase: String(import.meta.env.VITE_HIVE_STATIC_BASE||''),
+  staticLayers: Array.isArray(import.meta.env.VITE_HIVE_STATIC_ATLAS)?import.meta.env.VITE_HIVE_STATIC_ATLAS:[],
   preload: 'v0', // Reveal the base poster atlas first; sharper layers load as needed.
   compressionFormat: 'dds', // or 'ktx'
   versions: [

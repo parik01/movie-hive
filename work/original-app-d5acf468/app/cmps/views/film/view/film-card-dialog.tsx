@@ -152,7 +152,7 @@ export function FilmCardDialog() {
     setDetails(cached?{id,data:cached}:undefined)
     setBasicDetails(undefined)
     setFailedId(undefined)
-    if(!cached) void loadCatalogBasic(id,AbortSignal.any([request.signal,AbortSignal.timeout(10000)])).then(data=>{if(!request.signal.aborted&&data.film)setBasicDetails({id,data})}).catch(()=>{})
+    if(!cached && !summary) void loadCatalogBasic(id,AbortSignal.any([request.signal,AbortSignal.timeout(10000)])).then(data=>{if(!request.signal.aborted&&data.film)setBasicDetails({id,data})}).catch(()=>{})
     loadCatalogDetails(id, AbortSignal.any([request.signal, AbortSignal.timeout(12000)]))
       .then(data => {
         if (request.signal.aborted) return

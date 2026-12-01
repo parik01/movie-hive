@@ -23,6 +23,7 @@ export class Loader extends CustomEventTarget {
     this.mediaQueue = []
     this.activeMedia = 0
     this.maxConcurrentMedia = 3
+    this.staticLayers = new Set(this.config.staticLayers ?? [])
   }
 
   preloadAllMediaLayersVersion0(onLoad) {
@@ -88,6 +89,13 @@ export class Loader extends CustomEventTarget {
     const signal = this.controller.signal
     let acquired = false
     const fetchLayer = async (src, read) => {
+      const suffix = src.match(/\/(low|mid|high)\/(dds|ktx)\/(\d+\.\2)$/)?.[0]?.slice(1)
+      if(suffix&&this.config.staticBase&&this.staticLayers.has(suffix)){
+        try{
+          const response=await fetch(this.config.staticBase+'/atlas/'+suffix,{signal:AbortSignal.any([signal,AbortSignal.timeout(4000)]),priority:versionIndex===0?'high':'low'})
+          if(response.ok)return await read(response)
+        }catch(error){signal.throwIfAborted()}
+      }
       // A stalled or transiently unavailable atlas must not permanently blank the Hive.
       // Retry both the request and body read, with an independent timeout per attempt.
       for (let attempt = 0; attempt < 3; attempt++) {

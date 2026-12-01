@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
+import { readFileSync } from 'node:fs'
 import upstream from './vite.config'
 import { createCatalogApi } from './catalog-api'
 import { createVoteRoomApi } from './vote-room-api'
@@ -68,6 +69,11 @@ const assetProxy: Record<string, ProxyOptions> = {
 
 // Local environment adapter only; original application, shaders and UI are unchanged.
 export default defineConfig(async context => {
+  let hiveStatic:{revision:string;metadata:number[];atlas:string[]}|undefined
+  try {
+    const candidate=JSON.parse(readFileSync(new URL('./public/hive-static/manifest.json',import.meta.url),'utf8'))
+    if(/^[a-f0-9]{20}$/.test(candidate.revision)&&Array.isArray(candidate.metadata)&&Array.isArray(candidate.atlas))hiveStatic=candidate
+  } catch {}
   const atlasVersion = process.env.MOVIE_HIVE_ATLAS_VERSION
   if (atlasVersion && !/^[a-f0-9]{20}$/.test(atlasVersion)) throw new Error('Invalid Movie Hive atlas version')
   const publicAccountEnv = loadEnv(context.mode, process.cwd(), 'VITE_SUPABASE_')
@@ -132,6 +138,9 @@ export default defineConfig(async context => {
       'import.meta.env.VITE_TEXTURES_BASE_URL': JSON.stringify('/original-assets/media'),
       'import.meta.env.VITE_DDS_ATLAS_BASE_URL': atlasVersion ? JSON.stringify(`/original-assets/atlas/${atlasVersion}`) : 'undefined',
       'import.meta.env.VITE_FILM_INFO_BASE_URL': JSON.stringify('/original-localized/json'),
+      'import.meta.env.VITE_HIVE_STATIC_BASE': JSON.stringify(hiveStatic?'/hive-static/'+hiveStatic.revision:''),
+      'import.meta.env.VITE_HIVE_STATIC_METADATA': JSON.stringify(hiveStatic?.metadata??[]),
+      'import.meta.env.VITE_HIVE_STATIC_ATLAS': JSON.stringify(hiveStatic?.atlas??[]),
       'import.meta.env.VITE_MEDIA_VERSION_0_LAYERS': JSON.stringify('1'),
       'import.meta.env.VITE_MEDIA_VERSION_1_LAYERS': JSON.stringify('10'),
       'import.meta.env.VITE_MEDIA_VERSION_2_LAYERS': JSON.stringify('241'),

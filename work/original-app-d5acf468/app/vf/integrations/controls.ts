@@ -3,6 +3,7 @@ import { store } from '../../store'
 import { VOROFORCE_MODE } from '../consts'
 import type { VoroforceCell, VoroforceInstance } from '../types'
 import { getCellFilm } from '../utils'
+import { warmHiveMetadata } from '../utils/films'
 
 export const handleControls = () => {
   const {
@@ -20,6 +21,7 @@ export const handleControls = () => {
   if (!voroforce?.controls) return
 
   const { controls } = voroforce
+  warmHiveMetadata(filmBatches)
   let filmRequest = 0
   let selectedCell: VoroforceCell | undefined
   let focusedCell: VoroforceCell | undefined

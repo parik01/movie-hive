@@ -1,8 +1,17 @@
 {
   "installCommand": "npm ci --ignore-scripts --prefix work/original-app-d5acf468 && node work/original-app-d5acf468/scripts/bundle-catalog-server.mjs",
-  "buildCommand": "npm --prefix work/original-app-d5acf468 run build",
+  "buildCommand": "node work/original-app-d5acf468/scripts/prepare-hive-assets.mjs && npm --prefix work/original-app-d5acf468 run build",
   "outputDirectory": "work/original-app-d5acf468/dist",
   "headers": [
+    {
+      "source": "/hive-static/:revision([a-f0-9]{20})/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
     {
       "source": "/api/catalog",
       "headers": [
