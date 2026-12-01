@@ -50,3 +50,13 @@ describe('connected stories', () => {
     expect(result?.items[1].relation).toBe('Фильм-продолжение')
   })
 })
+
+import { playbackQualityTier, playbackQualityLabel } from './series-playback'
+it('labels cropped widescreen streams without inventing resolution',()=>{
+  expect(playbackQualityLabel(1920,800)).toBe('1080p (1920×800)')
+  expect(playbackQualityLabel(1280,544)).toBe('720p (1280×544)')
+  expect(playbackQualityLabel(1920,1080)).toBe('1080p')
+  expect(playbackQualityLabel(0,800)).toBe('800p')
+  expect(playbackQualityTier(1440,800)).toBe(800)
+  expect(playbackQualityLabel(0,0,1500000)).toBe('1500 кбит/с')
+})

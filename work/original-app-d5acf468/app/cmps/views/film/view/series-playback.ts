@@ -69,3 +69,22 @@ export function createNextPreparation() {
     },
   }
 }
+
+// A widescreen encode can have the usual HD/FHD/UHD width but fewer rows
+// because black bars are omitted. Keep the actual dimensions visible.
+export function playbackQualityTier(width: number, height: number) {
+  if (!Number.isFinite(height) || height <= 0) return 0
+  if (width > 0 && width / height >= 16 / 9 - .02) {
+    if (width === 3840 && height <= 2160) return 2160
+    if (width === 2560 && height <= 1440) return 1440
+    if (width === 1920 && height <= 1080) return 1080
+    if (width === 1280 && height <= 720) return 720
+  }
+  return height
+}
+export function playbackQualityLabel(width: number, height: number, bitrate = 0) {
+  const tier = playbackQualityTier(width, height)
+  if (!tier) return bitrate > 0 ? Math.round(bitrate / 1000) + ' кбит/с' : 'Неизвестное разрешение'
+  const resolution = width > 0 ? width + '×' + height : ''
+  return tier === height ? tier + 'p' : tier + 'p (' + resolution + ')'
+}

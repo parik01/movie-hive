@@ -13,7 +13,7 @@ import { PlayerChrome, type PartNavigation, type PlayerSetting } from './player-
 import type Hls from 'hls.js'
 import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
-import { createSourceHealth, createNextPreparation, playbackQuery, type PlaybackReply, type PlaybackSource } from './series-playback'
+import { createSourceHealth, createNextPreparation, playbackQuery, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
 
 type Source = PlaybackSource
 type AudioOption = { index: number; label: string; language: string; dubbed: boolean }
@@ -32,7 +32,7 @@ const movieProviders: Record<string, string> = { veoveo: 'VeoVeo' }
 const animeProviders: Record<string, string> = { aniliberty: 'AniLiberty', kodik: 'Kodik', ...movieProviders }
 const animeMovieProviders: Record<string, string> = { kodik: 'Kodik', ...movieProviders }
 
-export function FilmCardPlayback({ film, progress, autoResume = false, previousPart, nextPart }: { film: Film; progress?: EpisodeProgress | null; autoResume?: boolean; previousPart?: PartNavigation; nextPart?: PartNavigation }) {
+export function FilmCardPlayback({ film, progress, autoResume = false }: { film: Film; progress?: EpisodeProgress | null; autoResume?: boolean; previousPart?: PartNavigation; nextPart?: PartNavigation }) {
   const episodic = film.mediaType === 'tv'
   const entry = useLibrary(state => state.films[film.tmdbId])
   const [libraryOwner] = useState(() => useLibrary.getState().ownerId)
@@ -75,6 +75,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const [fallbackNote, setFallbackNote] = useState('')
   const [hlsLevels, setHlsLevels] = useState<{ index: number; label: string }[]>([])
   const [hlsLevel, setHlsLevel] = useState(-1)
+  const [actualResolution, setActualResolution] = useState<{width:number;height:number}>()
   const [audioOptions, setAudioOptions] = useState<AudioOption[]>([])
   const [audioIndex, setAudioIndex] = useState(-1)
   const preferredAudio = useRef<typeof settings.lastAudio>(undefined)
@@ -215,6 +216,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     video.addEventListener('pause', onPause)
     video.addEventListener('seeking', onPause)
     video.addEventListener('error', onVideoError)
+    const updateResolution = () => { if(video.videoWidth > 0 && video.videoHeight > 0) setActualResolution({width:video.videoWidth,height:video.videoHeight}) }
+    video.addEventListener('loadedmetadata',updateResolution)
+    video.addEventListener('resize',updateResolution)
+    setActualResolution(undefined)
     setHlsLevels([])
     setHlsLevel(-1)
     setAudioOptions([])
@@ -274,10 +279,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
         hls.on(HlsPlayer.Events.AUDIO_TRACK_SWITCHED, (_event, { id }) => { if (!controller.signal.aborted) setAudioIndex(id) })
         instance.on(HlsPlayer.Events.MANIFEST_PARSED, () => {
           if (!instance || controller.signal.aborted) return
-          const levels = instance.levels.map((level, index) => ({ index, label: level.height ? `${level.height}p` : `${Math.round(level.bitrate / 1000)} кбит/с` }))
+          const levels = instance.levels.map((level, index) => ({ index, label: playbackQualityLabel(level.width, level.height, level.bitrate) }))
           setHlsLevels(levels)
           const quality = rememberedQuality() ?? settings.playbackQuality ?? 'auto'
-          const preferred = quality === 'auto' ? -1 : closestQuality(instance.levels.map(level => level.height), Number(quality))
+          const preferred = quality === 'auto' ? -1 : closestQuality(instance.levels.map(level => playbackQualityTier(level.width,level.height)), Number(quality))
           instance.startLevel = preferred
           setHlsLevel(preferred)
           if (preferred >= 0) instance.loadLevel = preferred
@@ -327,6 +332,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       video.removeEventListener('pause', onPause)
       video.removeEventListener('seeking', onPause)
       video.removeEventListener('error', onVideoError)
+      video.removeEventListener('loadedmetadata',updateResolution)
+      video.removeEventListener('resize',updateResolution)
       metrics.finish()
       if (initializedVideo.current === video) initializedVideo.current = null
       instance?.destroy()
@@ -445,8 +452,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   }]
   if (episodic) playerSettings.push({ label: 'Автопереход', value: settings.autoplayNextEpisode ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('autoplayNextEpisode', value === 'on')) } })
   if (episodic) playerSettings.push({ label: 'Вы ещё смотрите?', value: settings.playbackCheckIn ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('playbackCheckIn', value === 'on')) } })
+  const actualQuality = actualResolution ? playbackQualityLabel(actualResolution.width, actualResolution.height) : undefined
+  const sourceQualityLabel = (item: Source, index: number) => index === quality && actualQuality && !/^(авто|auto)$/i.test(item.label) ? actualQuality : item.label
   if (sources.length > 1) playerSettings.push({
-    label: 'Качество видео', value: String(quality), options: sources.map((item, index) => ({ value: String(index), label: item.label })),
+    label: 'Качество видео', value: String(quality), options: sources.map((item, index) => ({ value: String(index), label: sourceQualityLabel(item,index) })), note: actualQuality,
     change: value => {
       const index = Number(value)
       const label = sources[index]?.label ?? ''
@@ -455,13 +464,14 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       selectQuality(index)
     },
   })
-  else if (hlsLevels.length > 1) playerSettings.push({
-    label: 'Качество видео', value: String(hlsLevel),
+  if (hlsLevels.length > 1) playerSettings.push({
+    label: sources.length > 1 ? 'Качество потока' : 'Качество видео', value: String(hlsLevel), note: actualQuality,
     options: [{ value: '-1', label: 'Авто' }, ...hlsLevels.map(level => ({ value: String(level.index), label: level.label }))],
     change: value => {
       const level = Number(value)
       setHlsLevel(level)
-      const height = hlsRef.current?.levels[level]?.height
+      const selected = hlsRef.current?.levels[level]
+      const height = selected && playbackQualityTier(selected.width, selected.height)
       if (level === -1 || height) rememberPreference({ quality: level === -1 ? 'auto' : String(height) })
       if (hlsRef.current) hlsRef.current.nextLevel = level
     },
@@ -479,7 +489,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     },
   })
 
-  if (!playerSettings.some(s=>s.label==='Качество видео')) playerSettings.push({label:'Качество видео',value:'current',options:[{value:'current',label:source?.label||'Авто'}],change:()=>{},disabled:true})
+  if (!playerSettings.some(s=>s.label==='Качество видео')) playerSettings.push({label:'Качество видео',value:'current',options:[{value:'current',label:actualQuality || hlsLevels[0]?.label || source?.label || 'Авто'}],change:()=>{},disabled:true,note:source && (actualQuality || hlsLevels.length === 1) ? 'Источник предлагает одно качество' : undefined})
   if (!playerSettings.some(s=>s.label==='Озвучка')) playerSettings.push({label:'Озвучка',value:'current',options:[{value:'current',label:source?'По умолчанию':'После запуска'}],change:()=>{},disabled:true})
   const settingOrder=['Источник','Качество видео','Озвучка','Автопереход','Вы ещё смотрите?']
   playerSettings.sort((a,b)=>settingOrder.indexOf(a.label)-settingOrder.indexOf(b.label))
@@ -502,8 +512,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       </button>
     </form>}
     <PlayerChrome videoRef={player} session={sessionId + ':' + (source?.url ?? '')} available={!!source} loading={loading} error={error}
-      previous={episodic ? episodeNavigation(-1) : previousPart && { title: 'Предыдущая часть · ' + previousPart.title, open: previousPart.open }}
-      next={episodic ? episodeNavigation(1) : nextPart && { title: 'Следующая часть · ' + nextPart.title, open: nextPart.open }} settings={playerSettings} segments={source} upNext={upNext && { label: (settings.playbackCheckIn && consecutiveEpisodes.current >= 3 ? 'Вы ещё смотрите? · ' : '') + 'Сезон ' + upNext.target.season + ' · Серия ' + upNext.target.episode, seconds: upNext.seconds, open: () => { consecutiveEpisodes.current = 0; void start(provider, upNext.target) }, cancel: () => setUpNext(undefined) }}>
+      previous={episodic ? episodeNavigation(-1) : undefined}
+      next={episodic ? episodeNavigation(1) : undefined} settings={playerSettings} segments={source} upNext={upNext && { label: (settings.playbackCheckIn && consecutiveEpisodes.current >= 3 ? 'Вы ещё смотрите? · ' : '') + 'Сезон ' + upNext.target.season + ' · Серия ' + upNext.target.episode, seconds: upNext.seconds, open: () => { consecutiveEpisodes.current = 0; void start(provider, upNext.target) }, cancel: () => setUpNext(undefined) }}>
     {source && <video key={sessionId + ':' + source.url} ref={player} playsInline preload='metadata'
       onPause={event => { flushWatchTime(); watchTracker.reset(); if (event.currentTarget === player.current) savePosition(event.currentTarget, playbackTarget) }}
       onSeeking={() => watchTracker.reset()}
