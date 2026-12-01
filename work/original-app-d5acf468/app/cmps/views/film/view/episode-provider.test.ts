@@ -58,3 +58,32 @@ it('requests provider specials but does not invent numbers for unnumbered specia
   expect(mock.mock.calls.some(([url])=>url.endsWith('/episodes?specials=1'))).toBe(true)
   expect(result.map(({season,episode})=>[season,episode])).toEqual([[0,1],[1,1]])
 })
+
+describe('provider identity regression coverage', () => {
+  it('looks up the IMDb identity before interpreting a legacy local ID', async () => {
+    const mock=vi.fn(async (url:string)=>new Response(JSON.stringify(url.includes('/lookup/')?{id:587}:url.endsWith('/seasons')?[]:[{season:1,number:1,name:'Pilot'}])))
+    vi.stubGlobal('fetch',mock)
+    const episodes=await fetchProviderEpisodes(-1000999,'tt0165598',new AbortController().signal)
+    expect(mock.mock.calls[0][0]).toContain('/lookup/shows?imdb=tt0165598')
+    expect(mock.mock.calls.slice(1).every(([url])=>url.includes('/shows/587/'))).toBe(true)
+    expect(episodes[0].name).toBe('Pilot')
+  })
+  it('does not silently return episodes for a different show when IMDb lookup fails',async()=>{
+    const mock=vi.fn(async()=>new Response('',{status:404}))
+    vi.stubGlobal('fetch',mock)
+    expect(await fetchProviderEpisodes(-1000999,'tt1234567',new AbortController().signal)).toEqual([])
+    expect(mock).toHaveBeenCalledTimes(1)
+  })
+  it('keeps only the requested Ranger arc and preserves normalized API episode metadata', async()=>{
+    const mock=vi.fn(async()=>new Response(JSON.stringify(Array.from({length:45},(_,i)=>({season:1,episode:i+1,name:'Turbo '+(i+1)})))))
+    vi.stubGlobal('fetch',mock)
+    const episodes=await loadCatalogEpisodes(2000118436,'tt0118436',new AbortController().signal,{seasonCounts:'[[1,60],[5,45],[6,43]]'})
+    expect(episodes).toHaveLength(45)
+    expect(episodes[0]).toEqual({season:1,episode:1,name:'Turbo 1'})
+    expect(mock).toHaveBeenCalledTimes(1)
+  })
+  it('maps an original TVmaze season to the requested standalone arc',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify([{season:5,number:1,name:'Turbo'},{season:6,number:1,name:'Space'},{season:14,number:1,name:'Mystic'}]))))
+    expect(await fetchProviderEpisodes(2000120575,'tt0120575',new AbortController().signal)).toEqual([{season:1,episode:1,name:'Space',image:undefined,airdate:undefined,runtime:undefined}])
+  })
+})

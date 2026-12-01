@@ -223,7 +223,9 @@ export async function loadCatalogEpisodes(id: number, imdbId: string | undefined
     const payload = await response.json()
     if (!Array.isArray(payload)) throw new Error('Invalid episode data')
     // Legacy combined records must not leak unrelated Ranger seasons.
-    catalog = ranger ? mergeEpisodeLists(payload.filter(e=>e?.season===ranger[0]&&e.episode<=ranger[1]).map(e=>({...e,season:1}))) : mergeEpisodeLists(payload)
+    catalog = ranger
+      ? mergeEpisodeLists(payload.filter(e=>e?.season===(legacy?ranger[0]:1)&&e.episode<=ranger[1]).map(e=>({...e,season:1})))
+      : mergeEpisodeLists(payload)
   } catch (error) { signal.throwIfAborted(); failed = error }
   // The server normally reconciles providers; on old/unavailable APIs or a
   // partial response against known counts, independently recover missing data.

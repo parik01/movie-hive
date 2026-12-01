@@ -104,12 +104,16 @@ export async function fetchProviderEpisodes(id: number, imdbId: string | undefin
     const total = Math.min(10000, Math.max(0, Math.floor(Number(anime?.status==='ongoing'||anime?.status==='anons'?anime.episodes_aired:anime?.episodes) || 0)))
     return Array.from({ length: total }, (_, index) => ({ season: 1, episode: index + 1 }))
   }
-  let tvmazeId = trustedTvmazeId ?? (id <= -1000000 && id > -2000000 ? -1000000 - id : curatedShowIds.get(id))
+  // Explicit provider metadata takes precedence. A negative local ID is a legacy
+  // namespace hint, not proof of identity when an IMDb ID is available.
+  let tvmazeId = trustedTvmazeId
   if (!tvmazeId && /^tt\d+$/.test(String(imdbId))) {
     const show = await providerJson<{ id: number }>(`https://api.tvmaze.com/lookup/shows?imdb=${imdbId}`, signal)
-    tvmazeId = show?.id
+    tvmazeId = Number.isSafeInteger(show?.id) && show!.id > 0 ? show!.id : undefined
+  } else if (!tvmazeId) {
+    tvmazeId = id <= -1000000 && id > -2000000 ? -1000000 - id : curatedShowIds.get(id)
   }
-  if (!tvmazeId) return []
+  if (!tvmazeId || tvmazeId <= 0) return []
   const [episodes, seasonDetails] = await Promise.all([
     providerJson<{ season: number; number: number | null; name?: string; image?: { medium?: string }; airdate?: string; runtime?: number; rating?: { average?: number } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/episodes?specials=1`, signal),
     providerJson<{ number: number; premiereDate?: string; image?: { medium?: string; original?: string } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/seasons`, signal).catch(() => undefined),

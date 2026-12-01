@@ -22,6 +22,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Bundle and smoke-test deployed catalog engine
         run: node scripts/bundle-catalog-server.mjs
+      - name: Audit assembled series identity and episode coverage
+        run: node scripts/audit-series-identities.mjs
       - run: npm run build
       - run: npm test
       - name: Install isolated browser test runner

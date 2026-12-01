@@ -6,7 +6,7 @@ import { ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catal
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
-import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
+import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, requestedRangerSeason, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
 
 import { knownFilmSeriesFor, orderedFilmParts } from './app/cmps/views/film/view/franchise-order'
 
@@ -96,7 +96,8 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   function loadEpisodes(film: CatalogFilm): Promise<CatalogEpisode[]> {
     const imdb = String(film.imdb_id ?? '')
     const tvmazeId = Number(film.tvmaze_id)
-    const snapshot = episodesFromSeasonCounts(mergeSeasonCounts(film.tmdb_seasons, knownSeasonCounts(film.id,imdb)))
+    const ranger = requestedRangerSeason(imdb)
+    const snapshot = episodesFromSeasonCounts(ranger ? knownSeasonCounts(film.id,imdb) : mergeSeasonCounts(film.tmdb_seasons, knownSeasonCounts(film.id,imdb)))
     // Shikimori counts episodes per anime entry, not per TMDB season.
     // Do not combine their incompatible numbering if we already have a snapshot.
     if (film.id <= -2000000 && !tvmazeId && snapshot.length && (film.id!==-2061469 || process.env.MOVIE_HIVE_BUILD_AUDIT==='1')) return Promise.resolve(snapshot)
@@ -106,7 +107,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     record.request = fetchProviderEpisodes(film.id, imdb, AbortSignal.timeout(8000), tvmazeId)
       .then(provider => {
         if (!provider.length) record.expires = Date.now() + 60_000
-        return mergeEpisodeLists(snapshot, provider)
+        return mergeEpisodeLists(snapshot, provider).filter(e=>!ranger||(e.season===1&&e.episode<=ranger[1]))
       }).catch(error => {
         // Retry unavailable providers later; never discard a valid local snapshot.
         if (episodeCache.get(film.id) === record) episodeCache.delete(film.id)
