@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Film } from '@/vf/utils/films'
 import { episodeKey, isEpisodeComplete, movieReachedCredits, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
-import { isRussianDub } from '@/utils/playback-audio'
+import { isRussianDub, isTheaterAudio } from '@/utils/playback-audio'
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
 import { loadCatalogEpisodes } from './local-catalog'
 import { mergeEpisodeLists, type CatalogEpisode } from './episode-provider'
@@ -16,7 +16,7 @@ import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybac
 import { createSourceHealth, createNextPreparation, playbackQuery, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
 
 type Source = PlaybackSource
-type AudioOption = { index: number; label: string; language: string; dubbed: boolean }
+type AudioOption = { index: number; label: string; language: string; dubbed: boolean; theaterAudio: boolean }
 const nextEpisodeDelay = 5
 
 function closestQuality(heights: number[], preferred: number) {
@@ -262,14 +262,17 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
           const options = hls.audioTracks.flatMap((track, index) => {
             const name = track.name?.trim()
             const dubbed = isRussianDub(name ?? '', track.lang)
-            return [{ index, label: name || track.lang || `Дорожка ${index + 1}`, language: track.lang ?? '', dubbed }]
+            return [{ index, label: name || track.lang || `Дорожка ${index + 1}`, language: track.lang ?? '', dubbed, theaterAudio: isTheaterAudio(name ?? '') }]
           })
           setAudioOptions(options)
 
           const remembered = preferredAudio.current ?? (audioPreference === 'last' ? settings.lastAudio : undefined)
-          const preferred = options.find(option => option.label === remembered?.label && option.language === remembered?.language)
-          const active = options.find(option => option.index === hls.audioTrack)
-          const selected = preferred ?? (audioPreference === 'dub' ? options.find(option => option.dubbed) : undefined) ?? active ?? options[0]
+          const clean = options.filter(option => !option.theaterAudio)
+          const candidates = clean.length ? clean : options
+          const preferred = candidates.find(option => option.label === remembered?.label && option.language === remembered?.language)
+          const active = candidates.find(option => option.index === hls.audioTrack)
+          const russian = candidates.find(option => /^(?:ru|rus|russian)(?:[-_]|$)/i.test(option.language) || /русск/i.test(option.label))
+          const selected = preferred ?? (audioPreference === 'dub' ? candidates.find(option => option.dubbed) ?? russian : undefined) ?? active ?? candidates[0]
           setAudioIndex(selected?.index ?? -1)
           if (selected && selected.index !== hls.audioTrack) hls.audioTrack = selected.index
         }
@@ -477,7 +480,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     },
   })
   if (audioOptions.length > 0) playerSettings.push({
-    label: 'Озвучка', disabled:audioOptions.length===1, value: String(audioOptions.some(option=>option.index===audioIndex)?audioIndex:audioOptions[0].index), options: audioOptions.map(option => ({ value: String(option.index), label: option.label })),
+    label: 'Озвучка', disabled:audioOptions.length===1, value: String(audioOptions.some(option=>option.index===audioIndex)?audioIndex:audioOptions[0].index), options: audioOptions.map(option => ({ value: String(option.index), label: option.label + (option.theaterAudio ? ' · звук из кинотеатра' : '') })),
     change: value => {
       const option = audioOptions.find(item => item.index === Number(value))
       const hls = hlsRef.current
