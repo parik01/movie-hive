@@ -345,21 +345,24 @@ const matchesStory = (member: Story, film: Pick<CatalogSummary,'id'> & { imdb_id
 export function storyGroupFor(film: Pick<CatalogSummary,'id'> & { imdb_id?: unknown }) {
   return connectedStories.find(group => group.members.some(member => matchesStory(member,film)))
 }
-export async function resolveStoryGroup(film: CatalogSummary, lookup: (ids: string, signal: AbortSignal) => Promise<CatalogSummary[]>, signal: AbortSignal) {
+export async function resolveStoryGroup(film: CatalogSummary, lookup: (ids: string, signal: AbortSignal) => Promise<CatalogSummary[]>, signal: AbortSignal, existing: CatalogSummary[] = []) {
   const group = storyGroupFor(film)
   if (!group) return
-  const ids = group.members.flatMap(member => matchesStory(member,film) ? [] : [...(member.id === undefined ? [] : [member.id]), ...(member.aliases ?? [])])
-  const imdbs = group.members.filter(member => member.imdb && !matchesStory(member,film))
+  const has = (member:Story) => existing.some(item=>matchesStory(member,item))
+  const ids = group.members.flatMap(member => matchesStory(member,film) || has(member) ? [] : [...(member.id === undefined ? [] : [member.id]), ...(member.aliases ?? [])])
+  const imdbs = group.members.filter(member => member.imdb && !matchesStory(member,film) && !has(member))
   const [byId, byImdb] = await Promise.all([
     ids.length ? lookup(ids.join(','), signal).catch(() => []) : Promise.resolve([]),
     imdbs.length ? fetch('/api/catalog/import-match', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(imdbs.map(member=>({imdb:member.imdb}))),signal })
       .then(async response => response.ok ? await response.json() as CatalogSummary[][] : []).catch(() => []) : Promise.resolve([]),
   ])
   signal.throwIfAborted()
+  byId.push(...existing)
+  const allByImdb=[...byImdb.flat(),...existing]
   const entries = group.members.flatMap<CatalogSummary & { relation: string }>(member => {
     const item = matchesStory(member,film) ? film : member.id !== undefined
-      ? byId.find(item => item.id === member.id) ?? byId.find(item=>matchesStory(member,item)) ?? byImdb.flat().find(item=>!!member.imdb && item.imdb_id === member.imdb)
-      : byImdb.flat().find(item=>item.imdb_id === member.imdb)
+      ? byId.find(item => item.id === member.id) ?? byId.find(item=>matchesStory(member,item)) ?? allByImdb.find(item=>!!member.imdb && item.imdb_id === member.imdb)
+      : allByImdb.find(item=>item.imdb_id === member.imdb)
     return item && item.id !== film.id ? [{ ...item, relation: member.role }] : []
   })
   return { key: group.key, title: group.title, items: [...new Map(entries.map(item=>[item.id,item])).values()].sort((a,b)=>(Number(a.release_year)||9999)-(Number(b.release_year)||9999)||a.id-b.id) }

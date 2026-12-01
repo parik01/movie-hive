@@ -42,3 +42,11 @@ describe('hive metadata batch cache', () => {
     expect(fetchMock).toHaveBeenCalledTimes(33)
   })
 })
+
+it('bounds selected poster metadata requests and marks them high priority', async () => {
+  const mock=vi.fn(async (_url:string,_init?:RequestInit)=>response())
+  vi.stubGlobal('fetch',mock)
+  await getCellFilm(cell(4),new Map(),true)
+  expect(mock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+  expect(mock.mock.calls[0][1]?.priority).toBe('high')
+})

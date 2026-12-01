@@ -73,3 +73,26 @@ it('recovers a transient atlas failure and loads its texture once', async () => 
   expect(failed).not.toHaveBeenCalled()
   expect(loader.failedLayers.size).toBe(0)
 })
+
+it('caps atlas concurrency and prioritizes the base texture over queued HD layers', async () => {
+  const data = new Uint8Array(5)
+  const low = new Uint8Array(1)
+  const loader = new Loader({sharedLoadedMediaVersionLayersData:[{data:low},{data}]},{
+    media:{compressionFormat:'dds',baseUrl:'',versions:[{layers:1,layerSrcFormat:'low-{INDEX}'},{layers:5,layerSrcFormat:'high-{INDEX}'}]}
+  })
+  const requests=[]
+  const fetch=vi.fn((url)=>new Promise(resolve=>requests.push({url,resolve})))
+  vi.stubGlobal('fetch',fetch)
+  const high=Array.from({length:5},(_,i)=>loader.loadMediaLayer(1,i))
+  const base=loader.loadMediaLayer(0,0)
+  await Promise.resolve()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  requests[0].resolve({ok:false,status:404})
+  await high[0]
+  await Promise.resolve()
+  expect(requests[3].url).toBe('low-0')
+  loader.dispose()
+  for(const request of requests)request.resolve({ok:false,status:404})
+  await Promise.all([...high,base])
+  expect(loader.loadingMediaLayers).toBe(0)
+})

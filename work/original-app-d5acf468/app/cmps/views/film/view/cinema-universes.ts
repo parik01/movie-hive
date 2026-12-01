@@ -98,10 +98,23 @@ export function matchesCinemaUniverse(group:Universe,id:number,imdbId?:unknown,m
   if(mediaType==='tv'&&Number(tvmazeId)>0&&group.seriesIds?.includes(-1000000-Number(tvmazeId)))return true
   return mediaType!=='tv'&&(group.ids.includes(id)||Number(tmdbId)>0&&group.ids.includes(Number(tmdbId)))
 }
-export const cinemaUniverseFor = (id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown,tvmazeId?:unknown) => {
-  const exact=typeof imdbId==='string'?cinemaUniverses.find(group=>group.imdbIds?.includes(imdbId)):undefined
-  return exact??cinemaUniverses.find(group=>matchesCinemaUniverse(group,id,imdbId,mediaType,tmdbId,tvmazeId))
+const universeOrder=new Map(cinemaUniverses.map((group,index)=>[group,index]))
+const imdbWorld=new Map<string,Universe>()
+const movieWorld=new Map<number,Universe>()
+const seriesWorld=new Map<number,Universe>()
+for(const group of cinemaUniverses){
+  for(const imdb of group.imdbIds??[])if(!imdbWorld.has(imdb))imdbWorld.set(imdb,group)
+  for(const id of group.ids)if(!movieWorld.has(id))movieWorld.set(id,group)
+  for(const id of group.seriesIds??[])if(!seriesWorld.has(id))seriesWorld.set(id,group)
 }
+export const cinemaUniverseFor = (id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown,tvmazeId?:unknown) => {
+  const exact=typeof imdbId==='string'?imdbWorld.get(imdbId):undefined
+  if(exact)return exact
+  const candidates=[seriesWorld.get(id),mediaType==='tv'&&Number(tvmazeId)>0?seriesWorld.get(-1000000-Number(tvmazeId)):undefined,
+    mediaType!=='tv'?movieWorld.get(id):undefined,mediaType!=='tv'&&Number(tmdbId)>0?movieWorld.get(Number(tmdbId)):undefined].filter((group):group is Universe=>!!group)
+  return candidates.reduce<Universe|undefined>((best,group)=>!best||universeOrder.get(group)!<universeOrder.get(best)!?group:best,undefined)
+}
+
 
 
 

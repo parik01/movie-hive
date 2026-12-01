@@ -288,9 +288,22 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   // Build cross-media shelves once on the server from exact identities.
   const worldMembers=new Map<string,CatalogFilm[]>()
   const worldByKey=new Map(cinemaUniverses.map(group=>[group.key,group]))
+  const worldCandidates=new Map<string,Set<typeof cinemaUniverses[number]>>()
+  const indexWorld=(key:string,world:typeof cinemaUniverses[number])=>{
+    const groups=worldCandidates.get(key)??new Set()
+    groups.add(world);worldCandidates.set(key,groups)
+  }
+  for(const world of cinemaUniverses){
+    for(const id of world.ids)indexWorld('m:'+id,world)
+    for(const id of world.seriesIds??[])indexWorld('s:'+id,world)
+    for(const imdb of world.imdbIds??[])indexWorld('i:'+imdb,world)
+  }
   for(const film of catalog){
     if(film.catalog_duplicate_of)continue
-    for(const world of cinemaUniverses){
+    const keys=['s:'+film.id,...(film.imdb_id?['i:'+film.imdb_id]:[]),
+      ...(film.tmdb_type==='tv'?['s:'+(-1000000-Number(film.tvmaze_id))]:['m:'+film.id,'m:'+film.tmdb_id])]
+    const candidates=new Set(keys.flatMap(key=>[...(worldCandidates.get(key)??[])]))
+    for(const world of candidates){
       if(!matchesCinemaUniverse(world,film.id,film.imdb_id,film.tmdb_type,film.tmdb_id,film.tvmaze_id))continue
       const list=worldMembers.get(world.key)??[]
       if(!list.some(other=>other.id===film.id||(film.imdb_id&&other.imdb_id===film.imdb_id)||(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)))list.push(film)

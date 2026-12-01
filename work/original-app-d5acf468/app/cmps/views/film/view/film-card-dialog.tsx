@@ -89,7 +89,7 @@ export function FilmCardDialog() {
   const [trailerOpen,setTrailerOpen]=useState(false)
   const library = useLibrary()
   const userId = useAccount(state => state.userId)
-  const summary = isCatalogPage ? selectedFilm : selection
+  const summary = isCatalogPage ? selectedFilm : selection ?? activeFilm
   const filmId = isCatalogPage ? filmPageId : summary?.tmdbId
   const currentDetails = details && details.id === filmId ? details.data : undefined
   const film = useMemo(() => {
@@ -136,12 +136,12 @@ export function FilmCardDialog() {
       if (!captured.current) shown.current = new Set()
       captured.current = true
       shown.current.add(filmPageId)
-    } else if (!captured.current && activeFilm) {
+    } else if (activeFilm && (!captured.current || selection?.tmdbId !== activeFilm.tmdbId)) {
       captured.current = true
       setSelection(activeFilm)
       shown.current = new Set([activeFilm.tmdbId])
     }
-  }, [open, activeFilm, filmPageId])
+  }, [open, activeFilm, filmPageId, selection?.tmdbId])
 
   useEffect(() => {
     if (!open || filmId === undefined) return
@@ -152,7 +152,7 @@ export function FilmCardDialog() {
     setBasicDetails(undefined)
     setFailedId(undefined)
     if(!cached) void loadCatalogBasic(id,AbortSignal.any([request.signal,AbortSignal.timeout(10000)])).then(data=>{if(!request.signal.aborted&&data.film)setBasicDetails({id,data})}).catch(()=>{})
-    loadCatalogDetails(id, request.signal)
+    loadCatalogDetails(id, AbortSignal.any([request.signal, AbortSignal.timeout(12000)]))
       .then(data => {
         if (request.signal.aborted) return
         if (data.film) setDetails({ id, data })

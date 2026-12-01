@@ -62,10 +62,10 @@ export class Film {
 const MAX_CACHED_FILM_BATCHES = 32
 const pendingBatches = new WeakMap<FilmBatches, Map<number, Promise<FilmBatch | undefined>>>()
 
-const loadCellFilmBatch = async (batchIndex: number): Promise<FilmBatch | undefined> => {
+const loadCellFilmBatch = async (batchIndex: number, selected = false): Promise<FilmBatch | undefined> => {
   const url = `${import.meta.env.VITE_FILM_INFO_BASE_URL}/${batchIndex}.json`
   try {
-    const response = await fetch(url)
+    const response = await fetch(url, { signal: AbortSignal.timeout(6500), priority: selected ? 'high' : 'auto' })
     if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`)
     const data = await response.json()
     if (!Array.isArray(data)) throw new Error('Invalid film batch')
@@ -77,7 +77,7 @@ const loadCellFilmBatch = async (batchIndex: number): Promise<FilmBatch | undefi
   }
 }
 
-async function getFilmBatch(batchIndex: number, filmBatches: FilmBatches): Promise<FilmBatch | undefined> {
+async function getFilmBatch(batchIndex: number, filmBatches: FilmBatches, selected = false): Promise<FilmBatch | undefined> {
   const cached = filmBatches.get(batchIndex)
   if (cached !== undefined) {
     filmBatches.delete(batchIndex)
@@ -94,7 +94,7 @@ async function getFilmBatch(batchIndex: number, filmBatches: FilmBatches): Promi
   if (existing) return existing
 
   const requests = pending
-  const request = loadCellFilmBatch(batchIndex).then(batch => {
+  const request = loadCellFilmBatch(batchIndex, selected).then(batch => {
     // A failed network request must remain retryable.
     if (batch !== undefined) {
       filmBatches.delete(batchIndex)
@@ -114,9 +114,10 @@ async function getFilmBatch(batchIndex: number, filmBatches: FilmBatches): Promi
 export const getCellFilm = async (
   cell: VoroforceCell,
   filmBatches: FilmBatches,
+  selected = false,
 ) => {
   if (!cell) return
-  const filmBatch = await getFilmBatch(cell.subgrid, filmBatches)
+  const filmBatch = await getFilmBatch(cell.subgrid, filmBatches, selected)
   return filmBatch?.[cell.subgridIndex]
     ? new Film(filmBatch[cell.subgridIndex])
     : undefined

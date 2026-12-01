@@ -20,25 +20,38 @@ export const handleControls = () => {
 
   const { controls } = voroforce
   let filmRequest = 0
-  const updateFilm = async (cell?: VoroforceCell) => {
+  let selectedCell: VoroforceCell | undefined
+  let focusedCell: VoroforceCell | undefined
+  let currentKey: string | undefined
+  let pending: Promise<void> | undefined
+  let loaded = false
+  const keyOf = (cell: VoroforceCell) => cell.subgrid + ':' + cell.subgridIndex + ':' + cell.index
+  const updateFilm = (cell?: VoroforceCell, selected = false): Promise<void> => {
+    const key = cell && keyOf(cell)
+    if (key !== undefined && key === currentKey && (pending || loaded)) return pending ?? Promise.resolve()
     const request = ++filmRequest
-    setFilm(undefined)
-    if (!cell) return
-    const film = await getCellFilm(cell, filmBatches)
-    if (request === filmRequest) setFilm(film)
+    currentKey = key
+    loaded = false
+    pending = undefined
+    // A cached focus is retained when it becomes selected, rather than flashing an empty card.
+    const cached = cell && filmBatches.get(cell.subgrid)?.[cell.subgridIndex]
+    if (!cached) setFilm(undefined)
+    if (!cell) return Promise.resolve()
+    const task = getCellFilm(cell, filmBatches, selected).then(film => {
+      if (request === filmRequest) { loaded = !!film; setFilm(film) }
+    }).finally(() => { if (request === filmRequest) pending = undefined })
+    pending = task
+    return task
   }
 
   controls.listen('focused', (async ({ cell }: { cell: VoroforceCell }) => {
-    await updateFilm(cell)
+    focusedCell = cell
+    if (!selectedCell) await updateFilm(cell)
   }) as unknown as EventListener)
 
-  controls.listen('selected', (async ({ cell }: { cell: VoroforceCell }) => {
-    if (cell) {
-      await updateFilm(cell)
-      // controls.pinPointer()
-    } else {
-      // controls.unpinPointer()
-    }
+  controls.listen('selected', (async ({ cell }: { cell?: VoroforceCell }) => {
+    selectedCell = cell
+    await updateFilm(cell ?? focusedCell, !!cell)
   }) as unknown as EventListener)
 
   controls.listen('pointerFrozenChange', (async ({

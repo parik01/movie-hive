@@ -150,7 +150,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
       const wanted = new Set(ids.split(',').map(Number))
       const resolved = [...real, ...[...candidates.values()].filter(item => wanted.has(item.id) && !real.some(found => sameCatalogIdentity(found, item)))]
       return resolved
-    }, AbortSignal.any([transportSignal, AbortSignal.timeout(6000)])).catch(() => undefined)
+    }, AbortSignal.any([transportSignal, AbortSignal.timeout(6000)]), [...candidates.values()]).catch(() => undefined)
     transportSignal.throwIfAborted()
     const sameWorld = !!connected && connected.key === world?.key
     const relationById = new Map(sameWorld ? connected!.items.map(item => [item.id, item.relation] as const) : [])

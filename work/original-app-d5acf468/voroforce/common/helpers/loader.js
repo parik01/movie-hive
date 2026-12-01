@@ -20,6 +20,9 @@ export class Loader extends CustomEventTarget {
     this.controller = new AbortController()
     this.disposed = false
     this.failedLayers = new Set()
+    this.mediaQueue = []
+    this.activeMedia = 0
+    this.maxConcurrentMedia = 3
   }
 
   preloadAllMediaLayersVersion0(onLoad) {
@@ -33,7 +36,7 @@ export class Loader extends CustomEventTarget {
       }
     }
     for (let i = 0; i < count; i++) {
-      void this.loadMediaLayer(0, i, onLoadLayer)
+      void this.loadMediaLayer(0, i).finally(onLoadLayer)
     }
   }
 
@@ -52,8 +55,26 @@ export class Loader extends CustomEventTarget {
     for (let i = 0; i < count; i++) {
       const type = this.config.versions[i].type
       if (type && type !== 'compressed-grid') continue
-      void this.loadMediaLayer(i, 0, onLoadLayer)
+      void this.loadMediaLayer(i, 0).finally(onLoadLayer)
     }
+  }
+
+  acquireMedia(versionIndex) {
+    if (this.disposed) return Promise.reject(this.controller.signal.reason)
+    if (this.activeMedia < this.maxConcurrentMedia) {
+      this.activeMedia++
+      return Promise.resolve()
+    }
+    return new Promise((resolve, reject) => {
+      this.mediaQueue.push({versionIndex, resolve, reject})
+      this.mediaQueue.sort((a,b)=>a.versionIndex-b.versionIndex)
+    })
+  }
+
+  releaseMedia() {
+    const next = this.mediaQueue.shift()
+    if (next && !this.disposed) next.resolve()
+    else this.activeMedia--
   }
 
   async loadMediaLayer(versionIndex, layerIndex, onLoad) {
@@ -65,6 +86,7 @@ export class Loader extends CustomEventTarget {
     data[layerIndex] = 1
     this.loadingMediaLayers++
     const signal = this.controller.signal
+    let acquired = false
     const fetchLayer = async (src, read) => {
       // A stalled or transiently unavailable atlas must not permanently blank the Hive.
       // Retry both the request and body read, with an independent timeout per attempt.
@@ -72,7 +94,7 @@ export class Loader extends CustomEventTarget {
         signal.throwIfAborted()
         try {
           const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(15_000)])
-          const response = await fetch(src, { signal: requestSignal, cache: attempt ? 'reload' : 'default' })
+          const response = await fetch(src, { signal: requestSignal, cache: attempt ? 'reload' : 'default', priority: versionIndex === 0 ? 'high' : 'low' })
           if (!response.ok) {
             const error = new Error(`Media layer HTTP ${response.status}`)
             error.permanent = response.status < 500 && ![408, 425, 429].includes(response.status)
@@ -93,6 +115,9 @@ export class Loader extends CustomEventTarget {
     }
     try {
 
+    await this.acquireMedia(versionIndex)
+    acquired = true
+    signal.throwIfAborted()
     const baseUrl = this.config.baseUrl
     const config = this.config.versions[versionIndex]
     const ext =
@@ -230,6 +255,7 @@ export class Loader extends CustomEventTarget {
         this.dispatchEvent(new LoaderEvent('mediaLayerError', { versionIndex, layerIndex, error }))
       }
     } finally {
+      if (acquired) this.releaseMedia()
       this.loadingMediaLayers--
       if (!this.disposed) this.checkFinish()
     }
@@ -238,6 +264,7 @@ export class Loader extends CustomEventTarget {
   dispose() {
     this.disposed = true
     this.controller.abort()
+    for (const queued of this.mediaQueue.splice(0)) queued.reject(this.controller.signal.reason)
     this.failedLayers.clear()
   }
 
