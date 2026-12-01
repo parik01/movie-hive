@@ -60,7 +60,14 @@ export function mergeEpisodeLists(...lists: unknown[]): CatalogEpisode[] {
   return [...records.values()].sort((a,b) => a.season-b.season || a.episode-b.episode)
 }
 
+const rangerSeasonByImdb: Record<string,[number,number]> = {'tt0118436':[5,45],'tt0120575':[6,43],'tt0451469':[14,32]}
+export function requestedRangerSeason(imdbId?: string): [number,number] | undefined {
+  return rangerSeasonByImdb[String(imdbId??'')]
+}
 export function knownSeasonCounts(id: number, imdbId?: string): string | undefined {
+  const ranger=requestedRangerSeason(imdbId)
+  if(ranger)return JSON.stringify([[1,ranger[1]]])
+  if(imdbId==='tt0165598')return '[[1,25],[2,26],[3,25],[4,27],[5,25],[6,25],[7,25],[8,22]]'
   const curatedAnime=animeSeriesRegistry.find(item=>item.id===id&&item.tmdb_type==='tv')
   if(curatedAnime?.tmdb_seasons)return String(curatedAnime.tmdb_seasons)
   if(id===jojoCombinedId)return jojoCombinedSeasons
@@ -84,6 +91,13 @@ async function providerJson<T>(url: string, signal: AbortSignal): Promise<T | un
 }
 
 export async function fetchProviderEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, explicitTvmazeId?: number): Promise<CatalogEpisode[]> {
+  const ranger=requestedRangerSeason(imdbId)
+  if(ranger){
+    // The arc uses one local season; TVmaze identifies its original season
+    // inside the combined series. Fetch only that arc's episode metadata.
+    const episodes=await providerJson<{season:number;number:number|null;name?:string;image?:{medium?:string};airdate?:string;runtime?:number}[]>('https://api.tvmaze.com/shows/794/episodes',signal)
+    return (episodes??[]).flatMap(e=>e.season===ranger[0]&&Number.isSafeInteger(e.number)&&e.number!>=1&&e.number!<=ranger[1]?[{season:1,episode:e.number!,name:e.name,image:e.image?.medium,airdate:e.airdate||undefined,runtime:e.runtime??undefined}]:[])
+  }
   const trustedTvmazeId = Number.isSafeInteger(explicitTvmazeId) && explicitTvmazeId! > 0 ? explicitTvmazeId : undefined
   if (id <= -2000000 && !trustedTvmazeId) {
     const anime = await providerJson<{ episodes?: number; episodes_aired?:number; status?:string }>(`https://shikimori.one/api/animes/${-2000000 - id}`, signal)

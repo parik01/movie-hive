@@ -4,7 +4,7 @@ import { cinemaUniverseFor, cinemaWorldRelation } from './cinema-universes'
 import { resolveStoryGroup } from './connected-stories'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
-import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, type CatalogEpisode } from './episode-provider'
+import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, requestedRangerSeason, type CatalogEpisode } from './episode-provider'
 import { createSharedCatalogRequest } from './shared-catalog-request'
 
 export interface CatalogSummary extends FilmData { id: number; title: string }
@@ -211,7 +211,8 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   return result
 }
 export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, metadata?: { seasonCounts?: string; tvmazeId?: number }): Promise<CatalogEpisode[]> {
-  const snapshot = episodesFromSeasonCounts(mergeSeasonCounts(metadata?.seasonCounts, knownSeasonCounts(id,imdbId)))
+  const ranger=requestedRangerSeason(imdbId)
+  const snapshot = episodesFromSeasonCounts(ranger?knownSeasonCounts(id,imdbId):mergeSeasonCounts(metadata?.seasonCounts, knownSeasonCounts(id,imdbId)))
   let catalog: CatalogEpisode[] = []
   let failed: unknown
   let legacy = false
@@ -221,7 +222,8 @@ export async function loadCatalogEpisodes(id: number, imdbId: string | undefined
     legacy = response.headers.get('X-Movie-Hive-Catalog') === 'legacy-vps'
     const payload = await response.json()
     if (!Array.isArray(payload)) throw new Error('Invalid episode data')
-    catalog = mergeEpisodeLists(payload)
+    // Legacy combined records must not leak unrelated Ranger seasons.
+    catalog = ranger ? mergeEpisodeLists(payload.filter(e=>e?.season===ranger[0]&&e.episode<=ranger[1]).map(e=>({...e,season:1}))) : mergeEpisodeLists(payload)
   } catch (error) { signal.throwIfAborted(); failed = error }
   // The server normally reconciles providers; on old/unavailable APIs or a
   // partial response against known counts, independently recover missing data.
@@ -234,7 +236,7 @@ export async function loadCatalogEpisodes(id: number, imdbId: string | undefined
     } catch (error) { signal.throwIfAborted(); failed ??= error }
   }
   signal.throwIfAborted()
-  const result = mergeEpisodeLists(snapshot, catalog)
+  const result = mergeEpisodeLists(snapshot, catalog).filter(e=>!ranger||(e.season===1&&e.episode<=ranger[1]))
   if (!result.length && failed) throw failed
   return result
 }

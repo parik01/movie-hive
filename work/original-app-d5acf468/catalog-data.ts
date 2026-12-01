@@ -418,6 +418,93 @@ export function loadCatalogData(workRoot: URL) {
     if(channelById.has(item.id))continue
     localCatalog.push({...item});channelById.set(item.id,item);channelByImdb.set(String(item.imdb_id),item)
   }
+  // Requested exact TV identities. IMDb treats these Ranger arcs as separate shows,
+  // whereas TVmaze/TMDB group them into seasons of Power Rangers (1993).
+  const requestedSeries: CatalogFilm[] = [
+  {
+    "id": 1000000052,
+    "tmdb_id": 52,
+    "tvmaze_id": 587,
+    "imdb_id": "tt0165598",
+    "title": "Шоу 70-х",
+    "original_title": "That '70s Show",
+    "release_year": 1998,
+    "kind": "tv",
+    "tmdb_type": "tv",
+    "genres": "Comedy, Drama",
+    "cast": "",
+    "tmdb_seasons": "[[1,25],[2,26],[3,25],[4,27],[5,25],[6,25],[7,25],[8,22]]",
+    "search_aliases": "Шоу 70-х|Шоу 70х|That 70s Show"
+  },
+  {
+    "id": 2000118436,
+    "imdb_id": "tt0118436",
+    "title": "Могучие рейнджеры: Турбо",
+    "original_title": "Power Rangers Turbo",
+    "release_year": 1997,
+    "kind": "tv",
+    "tmdb_type": "tv",
+    "genres": "Action, Adventure, Science Fiction",
+    "cast": "",
+    "tmdb_seasons": "[[1,45]]",
+    "search_aliases": "Могучие рейнджеры|Могучие рейнджеры Турбо|Power Rangers Turbo"
+  },
+  {
+    "id": 2000120575,
+    "imdb_id": "tt0120575",
+    "title": "Могучие рейнджеры: В космосе",
+    "original_title": "Power Rangers in Space",
+    "release_year": 1998,
+    "kind": "tv",
+    "tmdb_type": "tv",
+    "genres": "Action, Adventure, Science Fiction",
+    "cast": "",
+    "tmdb_seasons": "[[1,43]]",
+    "search_aliases": "Могучие рейнджеры|Могучие рейнджеры в космосе|Power Rangers in Space"
+  },
+  {
+    "id": 2000451469,
+    "imdb_id": "tt0451469",
+    "title": "Могучие рейнджеры: Мистическая сила",
+    "original_title": "Power Rangers Mystic Force",
+    "release_year": 2006,
+    "kind": "tv",
+    "tmdb_type": "tv",
+    "genres": "Action, Adventure, Fantasy",
+    "cast": "",
+    "tmdb_seasons": "[[1,32]]",
+    "search_aliases": "Могучие рейнджеры|Могучие рейнджеры Мистическая сила|Power Rangers Mystic Force"
+  }
+]
+  const normalizeRequestedTitle=(value:unknown)=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+  const retainedRangers = new Set<number>()
+  for(const item of requestedSeries){
+    const row=localCatalog.find(f=>f.tmdb_type==='tv'&&!f.catalog_duplicate_of&&(f.imdb_id===item.imdb_id || (item.tmdb_id&&Number(f.tmdb_id)===item.tmdb_id) || (Number(f.release_year)===item.release_year&&[f.title,f.original_title].some(t=>[item.title,item.original_title].some(v=>normalizeRequestedTitle(t)===normalizeRequestedTitle(v))))))
+    if(!row&&localCatalog.some(f=>f.id===item.id))throw Error('Requested catalog ID collision: '+item.id)
+    const target=row??{...item}
+    if(!row)localCatalog.push(target)
+    Object.assign(target,{title:item.title,original_title:item.original_title,imdb_id:item.imdb_id,kind:'tv',tmdb_type:'tv',tmdb_seasons:item.tmdb_seasons,search_aliases:[target.search_aliases,item.search_aliases].filter(Boolean).join('|')})
+    if(item.tmdb_id)target.tmdb_id=item.tmdb_id
+    if(item.tvmaze_id)target.tvmaze_id=item.tvmaze_id
+    if(String(item.imdb_id)!=='tt0165598'){
+      retainedRangers.add(target.id)
+      // Do not confuse a single arc with the combined 30-season provider record.
+      if(Number(target.tmdb_id)===2328)delete target.tmdb_id
+      if(Number(target.tvmaze_id)===794)delete target.tvmaze_id
+    }
+  }
+  // Keep only the three requested TV arcs in the public catalog. Raw import
+  // snapshots and personal library data are untouched.
+  for(let i=localCatalog.length-1;i>=0;i--){
+    const f=localCatalog[i]
+    if(f.tmdb_type!=='tv'||retainedRangers.has(f.id))continue
+    if([f.title,f.original_title].some(t=>/^(?:power\s+rangers|mighty\s+morphin\s+(?:power|alien)\s+rangers|могучие\s+рейнджеры|могучие\s+морфины)/i.test(String(t??'').trim())) || Number(f.tmdb_id)===2328 || Number(f.tvmaze_id)===794 || f.imdb_id==='tt0106064')localCatalog.splice(i,1)
+  }
+  // Keep explicit search aliases even if a source used a different Russian title.
+  for(const item of curatedFranchiseMovies.filter(f=>[7191,333371,384521,207703,343668,476669,27902].includes(f.id))){
+    const row=localCatalog.find(f=>f.id===item.id)
+    if(row)row.search_aliases=[row.search_aliases,item.search_aliases].filter(Boolean).join('|')
+  }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt0417299: 'Аватар: Легенда об Аанге|Легенда об Аанге|Аанг|Avatar The Last Airbender|ATLA',
