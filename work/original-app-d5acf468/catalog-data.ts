@@ -7,6 +7,7 @@ import { narutoMovies, narutoMovieMalIds } from './app/cmps/views/film/view/naru
 import { catalogAdditions, familyUniverseAdditions, verifiedUniverseAdditions, childhoodCartoonAdditions } from './app/cmps/views/film/view/catalog-additions'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { cinemaUniverses } from './app/cmps/views/film/view/cinema-universes'
+import { extraSeriesIdentities } from './app/cmps/views/film/view/connected-stories'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
 
 // Shared metadata snapshot for Vite and the isolated preview catalog API.
@@ -250,7 +251,7 @@ export function loadCatalogData(workRoot: URL) {
     const row=rowsById.get(item.id)
     if(row){
       if(Math.abs(Number(row.release_year)-Number(item.release_year))>1)throw Error('Anime identity mismatch: '+item.id+' '+row.title+' / '+item.title)
-      Object.assign(row,{tmdb_type:item.tmdb_type,kind:'anime',tmdb_seasons:item.tmdb_seasons,search_aliases:[row.search_aliases,item.title,item.original_title,item.search_aliases].filter(Boolean).join('|')})
+      Object.assign(row,{tmdb_type:item.tmdb_type,kind:'anime',...(item.tmdb_seasons?{tmdb_seasons:mergeSeasonCounts(row.tmdb_seasons,item.tmdb_seasons)}:{}),search_aliases:[row.search_aliases,item.title,item.original_title,item.search_aliases].filter(Boolean).join('|')})
       if(!row.poster_url&&!row.poster_path&&item.poster_url)row.poster_url=item.poster_url
     }else{const added={...item};localCatalog.push(added);rowsById.set(added.id,added)}
   }
@@ -300,6 +301,15 @@ export function loadCatalogData(workRoot: URL) {
     const label=russianLabels[String(id)]?.title||wikiData[String(id)]?.title||String(source.title)
     const animation=String(source.genres||'').split(',').some(g=>g.trim()==='Animation')
     restoreWorldRow({...source,id,tmdb_id:id,tmdb_type:'movie',kind:animation?'cartoon':'movie',title:label,original_title:String(source.title),cast:filmCredits[String(id)]?.cast||'',director:filmCredits[String(id)]?.director||'',...(wikiData[String(id)]?.overview&&{overview:wikiData[String(id)].overview})})
+  }
+  for(const item of extraSeriesIdentities){
+    const existing=localCatalog.find(f=>f.id===item.id||f.tmdb_type==='tv'&&Number(f.tvmaze_id)===item.tvmaze_id)
+    if(existing){
+      if(!existing.tvmaze_id)existing.tvmaze_id=item.tvmaze_id
+      existing.search_aliases=[existing.search_aliases,item.search_aliases].filter(Boolean).join('|')
+      // Preserve current catalog IDs; a second card for the same provider identity is not needed.
+      if(!existing.poster_path&&!existing.poster_url)existing.poster_url='/api/catalog/poster?id='+existing.id
+    }else restoreWorldRow({...item,poster_url:'/api/catalog/poster?id='+item.id})
   }
   for(const world of cinemaUniverses){
     for(const id of world.ids){

@@ -123,18 +123,21 @@ try {
     const missingPosters=present.filter(f=>!f.poster_url&&!f.poster_path).map(f=>({id:f.id,title:f.title}))
     const missingSeasons=present.filter(f=>f.tmdb_type==='tv'&&!f.tmdb_seasons).map(f=>({id:f.id,title:f.title}))
     const missingLinks=[]
+    const mismatchedWorlds=[]
+    const absentSeriesIds=(group.seriesIds??[]).filter(id=>!byId.has(id))
     for(const member of present){
       const response=await fetch(base+'/api/catalog/item?id='+member.id+'&basic=1')
       const detail=await response.json()
       const linked=new Set((detail.cinematicUniverse?.items??[]).flatMap(item=>[String(item.id),item.imdb_id].filter(Boolean)))
       const missing=present.filter(item=>item.id!==member.id&&!(item.imdb_id&&item.imdb_id===member.imdb_id)&&!linked.has(String(item.id))&&!(item.imdb_id&&linked.has(item.imdb_id))).map(item=>({id:item.id,title:item.title}))
-      if(missing.length&&detail.cinematicUniverse?.key===group.key)missingLinks.push({id:member.id,missing})
+      if(missing.length)missingLinks.push({id:member.id,missing})
+      if(detail.cinematicUniverse?.key!==group.key)mismatchedWorlds.push({id:member.id,actual:detail.cinematicUniverse?.key??null})
     }
-    if(absentMovies.length||absentImdb.length||missingPosters.length||missingSeasons.length||missingLinks.length)universeGaps.push({key:group.key,title:group.title,absentMovies,absentImdb,missingPosters,missingSeasons,missingLinks})
+    if(absentMovies.length||absentSeriesIds.length||absentImdb.length||missingPosters.length||missingSeasons.length||missingLinks.length||mismatchedWorlds.length)universeGaps.push({key:group.key,title:group.title,absentMovies,absentSeriesIds,absentImdb,missingPosters,missingSeasons,missingLinks,mismatchedWorlds})
   }
   writeFileSync(new URL('../../catalog-runtime/universe-audit.json',import.meta.url),JSON.stringify(universeGaps,null,2))
   console.log('Universe coverage audit:',cinemaUniverses.length,'groups,',universeGaps.length,'with gaps')
-  for(const gap of universeGaps)console.log('UNIVERSE_GAP '+JSON.stringify({key:gap.key,absentMovies:gap.absentMovies,absentImdb:gap.absentImdb,missingPosters:gap.missingPosters.map(f=>f.id),missingSeasons:gap.missingSeasons.map(f=>f.id),missingLinks:gap.missingLinks.length}))
+  for(const gap of universeGaps)console.log('UNIVERSE_GAP '+JSON.stringify({key:gap.key,absentMovies:gap.absentMovies,absentImdb:gap.absentImdb,absentSeriesIds:gap.absentSeriesIds,mismatchedWorlds:gap.mismatchedWorlds.length,missingPosters:gap.missingPosters.map(f=>f.id),missingSeasons:gap.missingSeasons.map(f=>f.id),missingLinks:gap.missingLinks.length}))
   // Every core entry must resolve the same franchise, without duplicates or unrelated adaptations.
   for(const key of ['avatar-airbender','ben-10']){
     const group=cinemaUniverses.find(g=>g.key===key)

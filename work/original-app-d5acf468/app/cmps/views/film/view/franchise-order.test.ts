@@ -59,3 +59,13 @@ it('links every member of repaired film collections and generates one achievemen
   expect(await indexedFilmIds(425)).not.toContain(774825)
   expect(await indexedFilmIds(277834)).not.toContain(1108427)
 })
+
+
+it('restores additional exact film continuities without mixing spin-offs or remakes', async () => {
+  const expected=[[402431,967941],[116149,346648,516729],[97,20526,533533],[98,558449],[9737,8961,38700,573435],[449443,604685],[447332,520763],[546554,661374,812583],[524047,840464],[302946,870028],[475557,889737],[4011,917496],[460465,931285],[848326,934632],[484247,974573],[615457,1007734],[760104,949423,1023922],[592834,1048241],[536554,1071585],[756999,1197137],[507089,1228246],[1771,100402,271110,822119],[1366,1367,1371,1374,1375,1246],[312221,480530,677179],[156022,345887,926393],[9659,8810,9355,76341],[620,2978,425909,967847],[420818,762509],[137106,280217],[675445,893723,1185806],[615453,980477],[502356,1226863],[533,929204]]
+  for(const ids of expected) for(const id of ids) expect(await indexedFilmIds(id)).toEqual(ids)
+  expect(await indexedFilmIds(447332)).not.toContain(762441)
+  expect(await indexedFilmIds(76341)).not.toContain(786892)
+  expect(await indexedFilmIds(137106)).not.toContain(324849)
+  expect(await indexedFilmIds(312221)).not.toContain(1366)
+})
