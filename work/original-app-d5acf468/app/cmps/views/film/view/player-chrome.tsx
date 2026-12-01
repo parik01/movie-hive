@@ -170,6 +170,28 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     // Some browsers block the fullscreen API. Still enlarge the actual video to the viewport.
     setExpanded(true)
   }
+  useEffect(() => {
+    if (!available) return
+    const onPlaybackKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || native) return
+      const video = videoRef.current
+      const area = surface.current
+      if (!video || !area?.isConnected || area.closest('[hidden],[inert],[aria-hidden="true"]')) return
+      const target=event.target instanceof Element?event.target:null
+      if (target?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"],[role="slider"]')) return
+      const dialog=target?.closest('[role="dialog"]')
+      if(dialog&&!dialog.contains(area))return
+      if(document.fullscreenElement&&!document.fullscreenElement.contains(area))return
+      if (![' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return
+      if(event.key===' '&&event.repeat){event.preventDefault();return}
+      event.preventDefault()
+      if(event.key===' '){toggle();return}
+      if(event.key==='ArrowLeft'||event.key==='ArrowRight'){seek(video.currentTime+(event.key==='ArrowRight'?10:-10));return}
+      volumeBy(event.key==='ArrowUp'?.1:-.1)
+    }
+    document.addEventListener('keydown',onPlaybackKey,true)
+    return()=>document.removeEventListener('keydown',onPlaybackKey,true)
+  },[available,session,native,videoRef])
   const immersive=fullscreen||expanded||theater
   return <><div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined} data-fill={fill || undefined}
     data-controls={visible || (immersive&&optionsOpen) || state.paused || loading || !available || !!error || !!upNext ? 'visible' : 'hidden'}
@@ -177,10 +199,6 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     onKeyDown={event => {
       reveal()
       if ((event.target as HTMLElement).closest('button,input,select,textarea,a')) return
-      if (event.key === ' ') { event.preventDefault(); toggle() }
-      if (event.key === 'ArrowLeft') { event.preventDefault(); seek(state.time - 10) }
-      if (event.key === 'ArrowRight') { event.preventDefault(); seek(state.time + 10) }
-      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); volumeBy(event.key === 'ArrowUp' ? .1 : -.1) }
       if (event.key.toLowerCase() === 'm' && videoRef.current) { event.preventDefault(); videoRef.current.muted = !videoRef.current.muted }
       if (event.key.toLowerCase() === 't') { event.preventDefault(); setTheater(value => !value) }
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); void toggleFullscreen() }
