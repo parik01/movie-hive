@@ -39,16 +39,17 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
 const sharedPages = createSharedCatalogRequest<string, CatalogPage>()
 let serverEraPolicy: boolean | undefined
 export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = [], included: number[] = []) {
+  const globalSearch = !!filters.query.trim() && !filters.personal
   const params = new URLSearchParams({
-    q: filters.query, kind: filters.kind, genre: filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
+    q: filters.query, kind: globalSearch ? 'all' : filters.kind, genre: globalSearch ? '' : filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
     sort: filters.sort ?? '', decade: filters.decade ?? '', minRating: filters.minRating ?? '',
   })
-  for (const genre of filters.genres ?? []) params.append('genres', genre)
+  for (const genre of globalSearch ? [] : filters.genres ?? []) params.append('genres', genre)
   if (filters.includeAdult) params.set('adult', '1')
   if (filters.beforeYear) params.set('beforeYear', filters.beforeYear)
   if (filters.maxRuntime) params.set('maxRuntime', filters.maxRuntime)
   if (filters.seed) params.set('seed', filters.seed)
-  if(filters.kind==='cartoon'){
+  if(!globalSearch&&filters.kind==='cartoon'){
     if(filters.cartoonChannel)params.set('cartoonChannel',filters.cartoonChannel)
     if(filters.cartoonStudio)params.set('cartoonStudio',filters.cartoonStudio)
     if(filters.cartoonChildhood)params.set('cartoonChildhood','1')
@@ -72,7 +73,7 @@ export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSig
       if (!response.ok) throw new Error('Catalog unavailable')
       return await response.json() as CatalogPage
     }
-    const needsLegacyExclusion = filters.kind === 'all' || filters.kind === 'movie' || !filters.kind
+    const needsLegacyExclusion = globalSearch || filters.kind === 'all' || filters.kind === 'movie' || !filters.kind
     const legacyIds = [...new Set([...excluded, ...legacyArchivedMovieIds])]
     const usedLegacy = needsLegacyExclusion && serverEraPolicy === false
     let result = await request(usedLegacy ? legacyIds : excluded)

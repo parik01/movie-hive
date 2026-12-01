@@ -383,9 +383,9 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const maxRuntime = Number(param('maxRuntime'))
           const includeAdult = param('adult') === '1'
           const query = param('q')
-          const moreGenres = url.searchParams.getAll('genres').slice(0, 3).map(value => value.slice(0, 120))
-          const kind = param('kind') || 'all'
-          const genre = param('genre')
+          const moreGenres = query.trim() && !personalSelection ? [] : url.searchParams.getAll('genres').slice(0, 3).map(value => value.slice(0, 120))
+          const kind = query.trim() && !personalSelection ? 'all' : param('kind') || 'all'
+          const genre = query.trim() && !personalSelection ? '' : param('genre')
           const cartoonGenreKeys=kind==='cartoon'?[genre,...moreGenres].filter(g=>Object.hasOwn(cartoonGenreLabels,g)):[]
           const sourceGenre=cartoonGenreKeys.includes(genre)?'':genre
           const sourceMoreGenres=moreGenres.filter(g=>!cartoonGenreKeys.includes(g))

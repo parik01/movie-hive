@@ -712,13 +712,13 @@ export function Workspace() {
             </div>}
           </> : <>
             <div className='workspace-title-row'><div><span className='workspace-eyebrow catalog-eyebrow'>КИНОТЕКА</span><h1>Каталог</h1></div>{activeCatalog && <span className='workspace-catalog-count'>{activeCatalog.total.toLocaleString('ru')} {pluralWorks(activeCatalog.total)}</span>}</div>
-            <div className='catalog-control-panel'><div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={kind === id}
+            <div className='catalog-control-panel'><div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={!query.trim() && kind === id}
                 onPointerEnter={event => { if (event.pointerType === 'mouse' && kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onFocus={() => { if (kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
               <div className='workspace-search-wrap'>
                 <label className='workspace-search'><Search size={16} /><input aria-label='Поиск по названию, актёру или режиссёру'
-                  placeholder='Название, актёр или режиссёр' maxLength={120} value={query} onChange={event => setCatalogFilters({ query: event.target.value })}
+                  placeholder='Поиск по всем категориям' maxLength={120} value={query} onChange={event => setCatalogFilters({ query: event.target.value })}
                   onKeyDown={event => { if (event.key === 'Enter') rememberSearch(query) }} />
                   {query && <button type='button' onClick={() => setCatalogFilters({ query: '' })} aria-label='Очистить поиск'><X size={14} /></button>}</label>
                 {query.trim().length >= 2 && !!activeCatalog?.items.length && <ul className='workspace-search-suggestions' aria-label='Подсказки по поиску'>
