@@ -4,7 +4,7 @@ import { cinemaUniverseFor, cinemaWorldRelation } from './cinema-universes'
 import { resolveStoryGroup } from './connected-stories'
 import { indexedFilmIds, knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import type { FilmData, Film } from '../../../../vf/utils/films'
-import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, requestedRangerSeason, type CatalogEpisode } from './episode-provider'
+import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, requestedRangerSeason, isCombinedRangers, selectedRangerCounts, requestedSeriesEpisodes, type CatalogEpisode } from './episode-provider'
 import { createSharedCatalogRequest } from './shared-catalog-request'
 
 export interface CatalogSummary extends FilmData { id: number; title: string }
@@ -212,7 +212,8 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
 }
 export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, metadata?: { seasonCounts?: string; tvmazeId?: number }): Promise<CatalogEpisode[]> {
   const ranger=requestedRangerSeason(imdbId)
-  const snapshot = episodesFromSeasonCounts(ranger?knownSeasonCounts(id,imdbId):mergeSeasonCounts(metadata?.seasonCounts, knownSeasonCounts(id,imdbId)))
+  const combined = isCombinedRangers(id,imdbId,metadata?.tvmazeId)
+  const snapshot = episodesFromSeasonCounts(combined?selectedRangerCounts:ranger?knownSeasonCounts(id,imdbId):mergeSeasonCounts(metadata?.seasonCounts, knownSeasonCounts(id,imdbId)))
   let catalog: CatalogEpisode[] = []
   let failed: unknown
   let legacy = false
@@ -238,7 +239,7 @@ export async function loadCatalogEpisodes(id: number, imdbId: string | undefined
     } catch (error) { signal.throwIfAborted(); failed ??= error }
   }
   signal.throwIfAborted()
-  const result = mergeEpisodeLists(snapshot, catalog).filter(e=>!ranger||(e.season===1&&e.episode<=ranger[1]))
+  const result = requestedSeriesEpisodes(id,imdbId,mergeEpisodeLists(snapshot, catalog).filter(e=>!ranger||(e.season===1&&e.episode<=ranger[1])),metadata?.tvmazeId)
   if (!result.length && failed) throw failed
   return result
 }

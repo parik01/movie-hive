@@ -64,7 +64,20 @@ const rangerSeasonByImdb: Record<string,[number,number]> = {'tt0118436':[5,45],'
 export function requestedRangerSeason(imdbId?: string): [number,number] | undefined {
   return rangerSeasonByImdb[String(imdbId??'')]
 }
+export const selectedRangerCounts = '[[5,45],[6,43],[14,32]]'
+export function isCombinedRangers(id:number,imdbId?:string,tvmazeId?:number):boolean {
+  return imdbId==='tt0106064'||tvmazeId===794||id===-1000794
+}
+export function requestedSeriesEpisodes(id:number,imdbId:string|undefined,items:CatalogEpisode[],tvmazeId?:number):CatalogEpisode[]{
+  if(!isCombinedRangers(id,imdbId,tvmazeId))return items
+  const counts=new Map(readSeasonCounts(selectedRangerCounts))
+  return items.filter(e=>counts.has(e.season)&&e.episode>=1&&e.episode<=counts.get(e.season)!)
+}
+export function rangerSeasonLabel(season:number):string|undefined{
+  return ({5:'Турбо',6:'В космосе',14:'Мистическая сила'} as Record<number,string>)[season]
+}
 export function knownSeasonCounts(id: number, imdbId?: string): string | undefined {
+  if(isCombinedRangers(id,imdbId))return selectedRangerCounts
   const ranger=requestedRangerSeason(imdbId)
   if(ranger)return JSON.stringify([[1,ranger[1]]])
   if(imdbId==='tt0165598')return '[[1,25],[2,26],[3,25],[4,27],[5,25],[6,25],[7,25],[8,22]]'
@@ -121,7 +134,7 @@ export async function fetchProviderEpisodes(id: number, imdbId: string | undefin
   signal.throwIfAborted()
   const seasons = new Map((seasonDetails ?? []).map(item => [item.number, item]))
   const keys = new Set<string>()
-  return (episodes ?? []).flatMap(item => {
+  const result = (episodes ?? []).flatMap(item => {
     if (!Number.isSafeInteger(item.number) || !item.number || item.number < 1 || !Number.isSafeInteger(item.season) || item.season < 0) return []
     const key = `${item.season}:${item.number}`
     if (keys.has(key)) return []
@@ -129,4 +142,5 @@ export async function fetchProviderEpisodes(id: number, imdbId: string | undefin
     const season = seasons.get(item.season)
     return [{ season: item.season, episode: item.number, name: item.name, image: item.image?.medium, airdate: item.airdate || undefined, runtime: item.runtime ?? undefined, rating: item.rating?.average ?? undefined, seasonPoster: season?.image?.medium || season?.image?.original, seasonPremiere: season?.premiereDate || undefined }]
   }).sort((a, b) => a.season - b.season || a.episode - b.episode)
+  return requestedSeriesEpisodes(id,imdbId,result,tvmazeId)
 }

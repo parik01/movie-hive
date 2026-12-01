@@ -87,3 +87,10 @@ describe('provider identity regression coverage', () => {
     expect(await fetchProviderEpisodes(2000120575,'tt0120575',new AbortController().signal)).toEqual([{season:1,episode:1,name:'Space',image:undefined,airdate:undefined,runtime:undefined}])
   })
 })
+
+it('keeps the combined Power Rangers card in original provider season numbering',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify([{season:1,episode:1},{season:5,episode:1},{season:6,episode:1},{season:14,episode:1},{season:15,episode:1}]))))
+  const result=await loadCatalogEpisodes(-1000794,'tt0106064',new AbortController().signal,{seasonCounts:'[[1,60],[5,45],[6,43],[14,32]]',tvmazeId:794})
+  expect([...new Set(result.map(e=>e.season))]).toEqual([5,6,14])
+  expect(result).toHaveLength(120)
+})

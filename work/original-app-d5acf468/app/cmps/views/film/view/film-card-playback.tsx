@@ -42,8 +42,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   const providerNames = film.kind === 'anime' ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
   const [settings, setSettings] = useState(getPersistentSettings)
   const audioPreference = settings.audioPreference ?? 'dub'
-  const [season, setSeason] = useState(String(nextEpisode?.season ?? lastEpisode?.[0] ?? progress?.season ?? 1))
-  const [episode, setEpisode] = useState(String(nextEpisode?.episode ?? lastEpisode?.[1] ?? progress?.episode ?? 1))
+  const rangerCombined = film.imdbId==='tt0106064'||film.providerTvmazeId===794
+  const initialSeason = nextEpisode?.season ?? lastEpisode?.[0] ?? progress?.season ?? (rangerCombined?5:1)
+  const [season, setSeason] = useState(String(rangerCombined&&![5,6,14].includes(initialSeason)?5:initialSeason))
+  const [episode, setEpisode] = useState(String(rangerCombined&&![5,6,14].includes(initialSeason)?1:nextEpisode?.episode ?? lastEpisode?.[1] ?? progress?.episode ?? 1))
   const [episodes, setEpisodes] = useState<CatalogEpisode[]>()
   const onEnrichEpisodes = useCallback((items: CatalogEpisode[]) => setEpisodes(previous => mergeEpisodeLists(previous, items)), [])
   const [sources, setSources] = useState<Source[]>([])

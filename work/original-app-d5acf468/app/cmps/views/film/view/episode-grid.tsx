@@ -3,7 +3,7 @@ import { getPersistentSettings } from '@/utils/settings'
 import { Check, Film as FilmIcon } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { episodeKey, isEpisodeComplete, type EpisodeProgress, type FilmEntry } from '@/store/library'
-import { fetchProviderEpisodes, mergeEpisodeLists, type CatalogEpisode } from './episode-provider'
+import { fetchProviderEpisodes, mergeEpisodeLists, isCombinedRangers, rangerSeasonLabel, requestedSeriesEpisodes, type CatalogEpisode } from './episode-provider'
 
 const PAGE_SIZE = 12
 
@@ -57,10 +57,10 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
     fetchProviderEpisodes(filmId, imdbId, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), tvmazeId).then(items => { if (!controller.signal.aborted) { setEnriched(items); if (items.length) onEnrich(items) } }).catch(() => { if (!controller.signal.aborted) setEnriched([]) })
     return () => controller.abort()
   }, [opened, enriched, filmId, imdbId, tvmazeId, episodes, onEnrich])
-  const allEpisodes = mergeEpisodeLists(episodes, enriched)
+  const allEpisodes = requestedSeriesEpisodes(filmId,imdbId,mergeEpisodeLists(episodes, enriched),tvmazeId)
   const seasons = [...new Set(allEpisodes.map(item => item.season))]
   const originalMoneyHeist = (imdbId === 'tt6468322' || filmId === -1027436) && seasons.includes(1) && !seasons.includes(2) && seasons.includes(3) && allEpisodes.filter(item => item.season === 1).length === 15
-  const seasonLabel = (number: number) => number === 0 ? 'Спецвыпуски' : originalMoneyHeist ? (number === 1 ? 'Части 1–2 (оригинал)' : 'Часть ' + number) : 'Сезон ' + number
+  const seasonLabel = (number: number) => (isCombinedRangers(filmId,imdbId,tvmazeId)?rangerSeasonLabel(number):undefined) ?? (number === 0 ? 'Спецвыпуски' : originalMoneyHeist ? (number === 1 ? 'Части 1–2 (оригинал)' : 'Часть ' + number) : 'Сезон ' + number)
   const seasonEpisodes = allEpisodes.filter(item => item.season === season)
   const selectedIndex = season === selected.season ? seasonEpisodes.findIndex(item => item.episode === selected.episode) : 0
   const currentPage = page ?? Math.floor(Math.max(0, selectedIndex) / PAGE_SIZE)
