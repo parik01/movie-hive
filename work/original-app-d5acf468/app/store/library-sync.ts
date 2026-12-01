@@ -4,7 +4,7 @@ import { accountClient } from './account'
 import { createLibraryTransport, libraryRetryDelay } from './library-sync-transport'
 import { buildLibraryPatch } from './library-patch'
 import {
-  emptyLibrary, LIBRARY_KEY, parseLibrary, readLibrary, snapshotLibrary, useLibrary,
+  completeHistoricalMovies, emptyLibrary, LIBRARY_KEY, parseLibrary, readLibrary, snapshotLibrary, useLibrary,
   type Collection, type FilmEntry, type LibraryData,
 } from './library'
 
@@ -84,12 +84,12 @@ function mergeLibrary(remote: LibraryData, local: LibraryData, baseline?: Librar
   }
   const featuredTicket = baseline && local.featuredTicket !== baseline.featuredTicket
     ? local.featuredTicket : remote.featuredTicket ?? (!baseline ? local.featuredTicket : null)
-  return {
+  return completeHistoricalMovies({
     version: 1, films, collections: mergeCollections(remote.collections, local.collections, deleted, baseline?.collections),
     deletedCollections: [...deleted],
     earnedTickets, featuredTicket, ticketDates, togetherResults: { ...remote.togetherResults, ...local.togetherResults },
     firstTicketOpened: earnedTickets.includes('first-session') || undefined,
-  }
+  })
 }
 
 export function importGuestLibrary(ownerId: string) {

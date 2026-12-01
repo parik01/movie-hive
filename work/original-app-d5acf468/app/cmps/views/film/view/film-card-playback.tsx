@@ -2,7 +2,7 @@ import { Play } from 'lucide-react'
 import { createWatchActivityTracker, localWatchDay } from '@/store/watch-history'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Film } from '@/vf/utils/films'
-import { episodeKey, isEpisodeComplete, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
+import { episodeKey, isEpisodeComplete, movieReachedCredits, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { isRussianDub } from '@/utils/playback-audio'
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
@@ -141,6 +141,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
     if (!Number.isFinite(video.duration) || video.duration <= 0 || video.currentTime < 1) return
     const key = positionKey(target)
     const existing = useLibrary.getState().films[film.tmdbId]?.playback?.[key]
+    const reachedCredits = !episodic && !target && movieReachedCredits(video.currentTime, video.duration, source?.credits)
+    if (reachedCredits) {
+      if (existing?.completed && existing.time === 0 && useLibrary.getState().films[film.tmdbId]?.watched) return
+      completed = true
+    }
     if (!completed && existing?.completed && video.currentTime >= video.duration - 1) return
     if (!completed && existing && !existing.completed && existing.time === Math.floor(video.currentTime)
       && existing.duration === Math.round(video.duration)) { lastSaved.current = Date.now(); return }

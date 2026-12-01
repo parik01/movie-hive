@@ -16,6 +16,32 @@ export interface PlaybackProgress {
   seriesEnded?: boolean
 }
 export const episodeKey = (season: number, episode: number) => `${season}:${episode}`
+
+// Credits metadata wins when it is plausible. Without it, use a conservative
+// fallback: both 95% of the runtime and no more than eight minutes remaining.
+export function movieReachedCredits(time: number, duration: number, credits?: { start: number; end: number }) {
+  if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0 || time < 0 || time > duration + 1) return false
+  if (credits && Number.isFinite(credits.start) && Number.isFinite(credits.end) &&
+      credits.start >= duration * .8 && credits.end > credits.start && credits.end <= duration + 1) return time >= credits.start
+  return time >= duration * .95 && duration - time <= 480
+}
+
+// Repair historical movie positions only when viewing activity was recorded.
+// Do not override explicit unwatched flags, invent viewing dates or touch episodes.
+export function completeHistoricalMovies(data: LibraryData): LibraryData {
+  let films: LibraryData['films'] | undefined
+  for (const [id, entry] of Object.entries(data.films)) {
+    const movie = entry.playback?.movie
+    if (!movie || movie.time <= 0 || entry.watched === false || !movieReachedCredits(movie.time, movie.duration)) continue
+    const actualViewing = Object.values(entry.watchDays ?? {}).some(day => day.movie === true) ||
+      Object.values(entry.watchSessions ?? {}).some(day => Object.values(day).some(session => session.key === 'movie' && session.seconds >= 30))
+    if (!actualViewing && !movie.completed) continue
+    films ??= { ...data.films }
+    films[id] = { ...entry, watched: true, watchedAt: entry.watchedAt ?? movie.updatedAt,
+      playback: { ...entry.playback, movie: { ...movie, time: 0, completed: true } } }
+  }
+  return films ? { ...data, films } : data
+}
 export function latestPlayback(entry: FilmEntry | undefined) {
   return Object.entries(entry?.playback ?? {}).sort((a, b) => b[1].updatedAt - a[1].updatedAt)[0]
 }
@@ -97,7 +123,7 @@ interface LibraryState extends LibraryData {
 export const emptyLibrary = (): LibraryData => ({ version: 1, films: {}, collections: [], earnedTickets: [], featuredTicket: null })
 export function readLibrary(storage: Pick<Storage, 'getItem'>, key = LIBRARY_KEY): LibraryData {
   const raw = storage.getItem(key)
-  return raw ? parseLibrary(JSON.parse(raw)) : emptyLibrary()
+  return raw ? completeHistoricalMovies(parseLibrary(JSON.parse(raw))) : emptyLibrary()
 }
 
 export function parseLibrary(value: unknown): LibraryData {

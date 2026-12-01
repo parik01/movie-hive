@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { LIBRARY_KEY, readLibrary, selectShowcaseTicket, useLibrary } from './library'
+import { LIBRARY_KEY, completeHistoricalMovies, emptyLibrary, movieReachedCredits, readLibrary, resumablePlayback, selectShowcaseTicket, useLibrary } from './library'
 
 beforeEach(() => {
   localStorage.removeItem(LIBRARY_KEY)
@@ -80,4 +80,32 @@ it('unlocks a franchise achievement only when every confirmed part is watched', 
   expect(readLibrary(localStorage).films['19995'].franchiseAwards?.['franchise:19995']).toMatchObject({ title: 'Аватар', total: 3 })
   useLibrary.getState().updateFilm(76600, { watched: false })
   expect(readLibrary(localStorage).films['19995'].franchiseAwards?.['franchise:19995']).toBeDefined()
+})
+
+it('marks movies at the end credits but not during the main story', () => {
+  expect(movieReachedCredits(9750, 10080)).toBe(true)
+  expect(movieReachedCredits(9500, 10000)).toBe(false)
+  expect(movieReachedCredits(5700, 6000)).toBe(true)
+  expect(movieReachedCredits(5400, 6000)).toBe(false)
+  expect(movieReachedCredits(5300, 6000, { start: 5300, end: 6000 })).toBe(true)
+  expect(movieReachedCredits(5299, 6000, { start: 5300, end: 6000 })).toBe(false)
+  expect(movieReachedCredits(0, Infinity)).toBe(false)
+})
+
+it('repairs watched-to-credits movie history without touching episodes or manual unwatched flags', () => {
+  const progress = { time: 9750, duration: 10080, completed: false, updatedAt: 1234 }
+  const film = { playback: { movie: progress }, watchDays: { '2026-12-01': { movie: true as const } }, rating: 4 }
+  const data = { ...emptyLibrary(), films: {
+    '1': film,
+    '2': { ...film, watched: false },
+    '3': { playback: { '1:1': progress } },
+    '4': { playback: { movie: progress } },
+  } }
+  const result = completeHistoricalMovies(data)
+  expect(result.films['1']).toMatchObject({ watched: true, watchedAt: 1234, rating: 4, playback: { movie: { time: 0, completed: true } } })
+  expect(resumablePlayback(result.films['1'])).toBeUndefined()
+  expect(result.films['2']).toEqual(data.films['2'])
+  expect(result.films['3']).toEqual(data.films['3'])
+  expect(result.films['4']).toEqual(data.films['4'])
+  expect(completeHistoricalMovies(result)).toBe(result)
 })
