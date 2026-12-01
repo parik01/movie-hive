@@ -83,4 +83,36 @@ const multi = [...groups.values()].filter(ids => ids.length > 1).map(ids => ids.
 // Output candidates for review, not the live map or client index.
 await atomicWrite(mapPath + '.candidate', JSON.stringify(state.byFilm, null, 2) + '\n')
 await atomicWrite(indexPath + '.candidate', '// Generated from verified TMDB collection metadata.\nexport const indexedCollections: readonly (readonly number[])[] = ' + JSON.stringify(multi) + '\n')
+// A membership index alone cannot detect films absent from the local catalog.
+const catalogTmdb = new Set(movies.values())
+const missingParts = [], unverifiedCollections = []
+for (const collection of [...groups.keys()].sort((a,b)=>a-b)) {
+  try {
+    let response
+    for (let attempt=0; attempt<3; attempt++) {
+      response=await fetch('https://api.themoviedb.org/3/collection/'+collection, {
+        headers:{Authorization:'Bearer '+token}, signal:AbortSignal.timeout(10_000),
+      })
+      if(response.status===401||response.status===403) throw Object.assign(new Error('TMDB authorization failed'),{fatal:true})
+      if(response.status!==429&&response.status<500) break
+      const delay=Number(response.headers.get('retry-after'))
+      await sleep(Number.isFinite(delay)&&delay>0?Math.min(delay*1000,60_000):2000*(attempt+1))
+    }
+    if(!response.ok) throw new Error('HTTP '+response.status)
+    const result=await response.json()
+    if(result.id!==collection||!Array.isArray(result.parts)) throw new Error('Collection identity mismatch')
+    for(const part of result.parts){
+      if(!Number.isSafeInteger(part.id)||part.id<=0||catalogTmdb.has(part.id)) continue
+      const released=typeof part.release_date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(part.release_date)&&part.release_date<=new Date().toISOString().slice(0,10)
+      missingParts.push({collection,collectionName:result.name,tmdbId:part.id,title:part.title,releaseDate:part.release_date||null,status:released?'released':'upcoming-or-unknown'})
+    }
+  } catch(error) {
+    if(error.fatal) throw error
+    unverifiedCollections.push({collection,error:String(error)})
+  }
+  await sleep(250)
+}
+await atomicWrite(mapPath+'.coverage-report.json',JSON.stringify({checkedCollections:groups.size-unverifiedCollections.length,missingParts,unverifiedCollections},null,2)+'\n')
+console.log('Collection coverage report:',missingParts.length,'absent parts,',unverifiedCollections.length,'unverified collections. Review released titles; do not import upcoming or unrelated entries automatically.')
+if(unverifiedCollections.length) throw new Error('Collection completeness audit incomplete; review report before publishing.')
 console.log('Review candidate files before replacing the current index:', multi.length, 'collections.')

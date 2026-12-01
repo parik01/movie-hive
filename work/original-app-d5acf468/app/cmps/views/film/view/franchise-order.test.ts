@@ -45,3 +45,17 @@ it('links both Space Jam movies in release order from either card', async () => 
     expect(await indexedFilmIds(id)).toEqual([2300,379686])
   }
 })
+
+
+it('links every member of repaired film collections and generates one achievement per continuity', async () => {
+  const expected = [[150540,1022789],[9806,260513],[109445,330457],[277834,1241982],[82690,404368],[76492,159824,400155,585083],[335797,438695],[328111,412117],[49519,529203],[136799,446893,901362],[295693,459151],[11836,228165,400160,991494],[629542,1175942],[335983,580489,912649],[293660,383498,533535],[75656,291805,425274],[19908,338967],[245891,324552,458156,603692],[454626,675353,939243],[438631,693134],[324857,569094],[585,62211],[329,330,331,135397,351286,507086,1234821]]
+  const registry = await loadFranchiseRegistry()
+  for (const ids of expected) {
+    for (const id of ids) expect(await indexedFilmIds(id)).toEqual(ids)
+    expect(registry.filter(group => group.ids.some(id => ids.includes(id)))).toEqual([expect.objectContaining({ ids })])
+  }
+  expect(await indexedFilmIds(245891)).not.toContain(541671)
+  expect(await indexedFilmIds(10191)).not.toContain(638507)
+  expect(await indexedFilmIds(425)).not.toContain(774825)
+  expect(await indexedFilmIds(277834)).not.toContain(1108427)
+})

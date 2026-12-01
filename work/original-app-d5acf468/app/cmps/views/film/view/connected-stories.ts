@@ -19,9 +19,12 @@ export const connectedStories: Group[] = [
   {key:'kung-fu-panda',title:'Кунг-фу Панда',members:[movie(9502),movie(49444),movie(140300),movie(1011985),show('tt1545214','Мультсериал'),show('tt18783984','Мультсериал')]},
   {key:'shrek',title:'Мир Шрека',members:[movie(808),movie(809),movie(810),movie(10192),movie(417859,'Спин-офф'),movie(315162,'Продолжение спин-оффа')]},
   {key:'madagascar',title:'Мадагаскар',members:[movie(953),movie(10527),movie(80321),movie(270946,'Спин-офф'),show('tt0892700','Мультсериал'),show('tt3807022','Мультсериал')]},
-  {key:'dragons',title:'Как приручить дракона',members:[movie(10191),movie(82702),movie(166428),show('tt2325846','Мультсериал')]},
+  {key:'dragons',title:'Как приручить дракона',members:[movie(10191),movie(82702),movie(166428),movie(638507,'Спецвыпуск'),show('tt2325846','Мультсериал')]},
   {key:'despicable-me',title:'Гадкий я и Миньоны',members:[movie(20352),movie(93456),movie(324852),movie(519182),movie(211672,'Спин-офф'),movie(438148,'Спин-офф')]},
   {key:'rocky',title:'Рокки и Крид',members:[movie(1366),movie(1367),movie(1371),movie(1374),movie(1369),movie(1246),movie(312221,'Спин-офф'),movie(480530,'Продолжение спин-оффа'),movie(677179,'Продолжение спин-оффа')]},
+  {key:'ice-age-world',title:'Вселенная Ледникового периода',members:[movie(425),movie(950),movie(8355),movie(57800),movie(278154),movie(774825,'Спин-офф')]},
+  {key:'boss-baby-world',title:'Вселенная Босса-молокососа',members:[movie(295693),movie(459151),show('tt7741824','Мультсериал'),show('tt19361940','Мультсериал')]},
+  {key:'spongebob-world',title:'Вселенная Губки Боба',members:[movie(11836),movie(228165),movie(400160),movie(991494),show('tt0206512','Основной мультсериал'),show('tt10436284','Спин-офф')]},
   {key:'john-wick',title:'Джон Уик',members:[movie(245891),movie(324552),movie(458156),movie(603692),movie(541671,'Спин-офф'),show('tt6486762','Приквел-сериал')]},
 ]
 const matchesStory = (member: Story, film: Pick<CatalogSummary,'id'> & { imdb_id?: unknown }) => member.id === film.id || !!member.aliases?.includes(film.id) || (!!member.imdb && member.imdb === film.imdb_id)

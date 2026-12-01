@@ -88,8 +88,14 @@ try {
     const known=data.localCatalog.filter(f=>group.ids.includes(f.id)&&f.tmdb_type!=='tv')
     const missing=group.ids.filter(id=>!known.some(f=>f.id===id))
     assert.equal(missing.length,0,group.title+' missing IDs: '+missing.join(','))
-    const result=await (await fetch(base+'/api/catalog/item?id='+group.ids[0]+'&basic=1')).json()
-    assert.equal(result.related.filter(f=>group.ids.includes(f.id)).length,group.ids.length-1,group.title+' incomplete links')
+    // Check reciprocal links from every installment, not only the first card.
+    for(const id of group.ids){
+      const response=await fetch(base+'/api/catalog/item?id='+id+'&basic=1')
+      assert.ok(response.ok,group.title+' detail failed: '+id)
+      const result=await response.json()
+      assert.equal(result.film?.id,id,group.title+' missing detail: '+id)
+      assert.deepEqual(result.related.map(f=>f.id),group.ids.filter(part=>part!==id),group.title+' wrong or incomplete links: '+id)
+    }
     console.log('Franchise audit:',group.title,known.length+'/'+group.ids.length,'posters:',known.filter(f=>f.poster_path||f.poster_url).length)
   }
   // Regression: both Space Jam cards must expose the other film; aliases must find both.
