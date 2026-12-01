@@ -212,6 +212,22 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     if(tvPosters.size>=512)tvPosters.delete(tvPosters.keys().next().value!)
     tvPosters.set(film.id,entry);return entry.task
   }
+  const moviePosters=new Map<number,{expires:number;task:Promise<string|undefined>}>()
+  function resolveMoviePoster(film:CatalogFilm,tmdb:number){
+    const token=process.env.MOVIE_HIVE_TMDB_TOKEN
+    if(!token)return Promise.resolve(undefined)
+    const cached=moviePosters.get(tmdb);if(cached&&cached.expires>Date.now())return cached.task
+    const entry={expires:Date.now()+86400000,task:Promise.resolve(undefined as string|undefined)}
+    entry.task=(async()=>{try{
+      const response=await fetch('https://api.themoviedb.org/3/movie/'+tmdb,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(4500)})
+      if(!response.ok)throw Error('TMDB unavailable')
+      const data=await response.json() as {id:number;poster_path?:string;imdb_id?:string}
+      if(data.id!==tmdb||film.imdb_id&&data.imdb_id!==film.imdb_id||!data.poster_path||!/^\/[A-Za-z0-9._-]+$/.test(data.poster_path))throw Error('Poster identity mismatch')
+      return 'https://image.tmdb.org/t/p/w500'+data.poster_path
+    }catch{entry.expires=Date.now()+60000;return undefined}})()
+    if(moviePosters.size>=512)moviePosters.delete(moviePosters.keys().next().value!)
+    moviePosters.set(tmdb,entry);return entry.task
+  }
   const importFilms = new Map<string, CatalogFilm[]>()
   for (const film of catalog) {
     const aliases = [film.title, film.original_title, ...String(film.search_aliases ?? '').split('|')]
@@ -227,7 +243,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
   const searchCatalog = createCatalogFilter(publicCatalog)
-  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id))))
+  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
   const cartoonIndex=new Map(catalog.filter(f=>f.kind==='cartoon'&&!f.catalog_duplicate_of).map(f=>[f.id,cartoonTags(f)]))
@@ -275,14 +291,14 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   for(const film of catalog){
     if(film.catalog_duplicate_of)continue
     for(const world of cinemaUniverses){
-      if(!matchesCinemaUniverse(world,film.id,film.imdb_id,film.tmdb_type,film.tmdb_id))continue
+      if(!matchesCinemaUniverse(world,film.id,film.imdb_id,film.tmdb_type,film.tmdb_id,film.tvmaze_id))continue
       const list=worldMembers.get(world.key)??[]
       if(!list.some(other=>other.id===film.id||(film.imdb_id&&other.imdb_id===film.imdb_id)||(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)))list.push(film)
       worldMembers.set(world.key,list)
     }
   }
   function cinematicShelf(film:CatalogFilm){
-    const key=cinemaUniverseFor(film.id,film.imdb_id,film.tmdb_type,film.tmdb_id)?.key
+    const key=cinemaUniverseFor(film.id,film.imdb_id,film.tmdb_type,film.tmdb_id,film.tvmaze_id)?.key
     const world=key?worldByKey.get(key):undefined
     if(!world)return {}
     const items=(worldMembers.get(world.key)??[]).filter(other=>other.id!==film.id&&!(film.imdb_id&&other.imdb_id===film.imdb_id)&&!(film.tmdb_id&&film.tmdb_type===other.tmdb_type&&film.tmdb_id===other.tmdb_id)).sort((a,b)=>Number(a.release_year)-Number(b.release_year)||a.id-b.id).map(item=>({...summarize(item),relation:cinemaWorldRelation(item.imdb_id)}))
@@ -445,8 +461,9 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const film=byId.get(id)
         const mal=film?.kind==='anime'?(id<=-2000000?-2000000-id:narutoMovieMalIds[Number(film.tmdb_id)]):undefined
         const tvmazeId=film?.tmdb_type==='tv'?Number(film.tvmaze_id):0
-        if(!film||(!mal&&!(Number.isSafeInteger(tvmazeId)&&tvmazeId>0))){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
-        return void (mal?resolveAnimePoster(id,mal):resolveTvPoster(film,tvmazeId)).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
+        const tmdb=film?.tmdb_type==='movie'?Number(film.tmdb_id):0
+        if(!film||(!mal&&!(Number.isSafeInteger(tvmazeId)&&tvmazeId>0)&&!(Number.isSafeInteger(tmdb)&&tmdb>0))){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
+        return void (mal?resolveAnimePoster(id,mal):tvmazeId>0?resolveTvPoster(film,tvmazeId):resolveMoviePoster(film,tmdb)).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
       }
       case '/api/catalog/item': {
         const { universe, members, known } = seriesFor(id)

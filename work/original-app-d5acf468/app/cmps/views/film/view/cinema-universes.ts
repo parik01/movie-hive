@@ -92,14 +92,15 @@ for(const group of allUniverseDefinitions){
   universeMap.set(group.key,{key:group.key,title:prior.title,ids:[...new Set([...prior.ids,...group.ids])],seriesIds:[...new Set([...(prior.seriesIds??[]),...(group.seriesIds??[])])],imdbIds:[...new Set([...(prior.imdbIds??[]),...(group.imdbIds??[])])]})
 }
 export const cinemaUniverses: readonly Universe[]=[...universeMap.values()]
-export function matchesCinemaUniverse(group:Universe,id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown){
+export function matchesCinemaUniverse(group:Universe,id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown,tvmazeId?:unknown){
   if(typeof imdbId==='string'&&group.imdbIds?.includes(imdbId))return true
   if(group.seriesIds?.includes(id))return true
+  if(mediaType==='tv'&&Number(tvmazeId)>0&&group.seriesIds?.includes(-1000000-Number(tvmazeId)))return true
   return mediaType!=='tv'&&(group.ids.includes(id)||Number(tmdbId)>0&&group.ids.includes(Number(tmdbId)))
 }
-export const cinemaUniverseFor = (id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown) => {
+export const cinemaUniverseFor = (id:number,imdbId?:unknown,mediaType?:unknown,tmdbId?:unknown,tvmazeId?:unknown) => {
   const exact=typeof imdbId==='string'?cinemaUniverses.find(group=>group.imdbIds?.includes(imdbId)):undefined
-  return exact??cinemaUniverses.find(group=>matchesCinemaUniverse(group,id,imdbId,mediaType,tmdbId))
+  return exact??cinemaUniverses.find(group=>matchesCinemaUniverse(group,id,imdbId,mediaType,tmdbId,tvmazeId))
 }
 
 

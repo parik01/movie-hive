@@ -9,13 +9,13 @@ describe('series metadata completeness', () => {
     expect(mergeSeasonCounts('[[1,12],[2,12],[3,12]]','[[1,10],[2,12]]')).toBe('[[1,12],[2,12],[3,12]]')
   })
   it('adds new seasons without inventing missing seasons or accepting invalid counts', () => {
-    expect(mergeSeasonCounts('[[1,6]]','[[3,8],[0,5],[4,-1],[5,10001]]')).toBe('[[1,6],[3,8]]')
+    expect(mergeSeasonCounts('[[1,6]]','[[3,8],[0,5],[4,-1],[5,10001]]')).toBe('[[0,5],[1,6],[3,8]]')
     expect(readSeasonCounts('invalid')).toEqual([])
     expect(episodesFromSeasonCounts('[[2,2]]')).toEqual([{season:2,episode:1},{season:2,episode:2}])
   })
   it('deduplicates episode numbers and preserves metadata when a source lacks it', () => {
     expect(mergeEpisodeLists([{season:1,episode:1,name:'Pilot'}],[{season:2,episode:1},{season:1,episode:1,name:undefined,image:'poster'},{season:0,episode:1}])).toEqual([
-      {season:1,episode:1,name:'Pilot',image:'poster'},{season:2,episode:1}
+      {season:0,episode:1},{season:1,episode:1,name:'Pilot',image:'poster'},{season:2,episode:1}
     ])
   })
   it('uses the verified TVmaze ID instead of interpreting an unrelated catalog ID', async () => {
@@ -25,7 +25,7 @@ describe('series metadata completeness', () => {
     vi.stubGlobal('fetch',mock)
     const result=await fetchProviderEpisodes(1000999999,'tt1234567',new AbortController().signal,161)
     expect(mock.mock.calls.every(([url])=>url.includes('/shows/161/'))).toBe(true)
-    expect(result.map(({season,episode})=>[season,episode])).toEqual([[1,1],[2,1]])
+    expect(result.map(({season,episode})=>[season,episode])).toEqual([[0,1],[1,1],[2,1]])
   })
   it('recovers additional seasons from a partial legacy API for any series', async () => {
     vi.stubGlobal('fetch',vi.fn(async (url:string) => {
@@ -48,4 +48,13 @@ describe('series metadata completeness', () => {
     expect(result).toHaveLength(24)
     expect(mock).toHaveBeenCalledTimes(1)
   })
+})
+
+
+it('requests provider specials but does not invent numbers for unnumbered specials', async () => {
+  const mock=vi.fn(async (url:string)=>new Response(JSON.stringify(url.endsWith('/seasons')?[]:[{season:0,number:1,name:'Special'},{season:1,number:null,name:'Unnumbered special'},{season:1,number:1,name:'Pilot'}])))
+  vi.stubGlobal('fetch',mock)
+  const result=await fetchProviderEpisodes(-1000713,undefined,new AbortController().signal,713)
+  expect(mock.mock.calls.some(([url])=>url.endsWith('/episodes?specials=1'))).toBe(true)
+  expect(result.map(({season,episode})=>[season,episode])).toEqual([[0,1],[1,1]])
 })

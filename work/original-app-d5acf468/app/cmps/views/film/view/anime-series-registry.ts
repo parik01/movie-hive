@@ -1279,7 +1279,7 @@ export const animeStoryGroups: {key:string;title:string;english:string;members:{
   {"key":"code-geass","title":"Код Гиас","english":"Code Geass","members":[{"id":-2001575,"role":"Основной сериал"},{"id":-2002904,"role":"Продолжение"},{"id":-2034437,"role":"Фильм · альтернативная ветка"}]},
   {"key":"steins-gate","title":"Врата Штейна","english":"Steins;Gate","members":[{"id":-2009253,"role":"Основной сериал"},{"id":-2030484,"role":"Продолжение"},{"id":-2011577,"role":"Фильм"}]},
   {"key":"kuroko","title":"Баскетбол Куроко","english":"Kuroko no Basket","members":[{"id":-2011771,"role":"Основной сериал"},{"id":-2016894,"role":"Продолжение"},{"id":-2024415,"role":"Продолжение"},{"id":-2031658,"role":"Фильм"}]},
-  {"key":"chainsaw","title":"Человек-бензопила","english":"Chainsaw Man","members":[{"id":-2044511,"role":"Основной сериал"},{"id":-2057555,"role":"Фильм"}]},
+  {"key":"chainsaw","title":"Человек-бензопила","english":"Chainsaw Man","members":[{"id":-2044511,"role":"Основной сериал"},{"id":1218925,"role":"Фильм"}]},
   {"key":"kaiju-eight","title":"Кайдзю № 8","english":"Kaiju No. 8","members":[{"id":-2052588,"role":"Основной сериал"},{"id":-2059177,"role":"Продолжение"}]},
   {"key":"made-in-abyss","title":"Созданный в Бездне","english":"Made in Abyss","members":[{"id":-2034599,"role":"Основной сериал"},{"id":-2036862,"role":"Фильм-продолжение"},{"id":-2041084,"role":"Продолжение"}]},
   {"key":"black-clover","title":"Чёрный клевер","english":"Black Clover","members":[{"id":-2034572,"role":"Основной сериал"},{"id":-2048585,"role":"Фильм"}]},
@@ -1292,7 +1292,7 @@ export const animeStoryGroups: {key:string;title:string;english:string;members:{
   {"key":"spice-wolf-original","title":"Волчица и пряности · оригинал","english":"Spice and Wolf","members":[{"id":-2002966,"role":"Основной сериал"},{"id":-2005341,"role":"Продолжение"}]},
   {"key":"neverland","title":"Обещанный Неверленд","english":"The Promised Neverland","members":[{"id":-2037779,"role":"Основной сериал"},{"id":-2039617,"role":"Продолжение"}]},
   {"key":"assassination-classroom","title":"Класс убийц","english":"Assassination Classroom","members":[{"id":-2024833,"role":"Основной сериал"},{"id":-2030654,"role":"Продолжение"}]},
-  {"key":"blue-lock","title":"Синяя тюрьма: Блю Лок","english":"Blue Lock","members":[{"id":-2049596,"role":"Основной сериал"},{"id":-2054865,"role":"Продолжение"},{"id":-2054866,"role":"Фильм"}]},
+  {"key":"blue-lock","title":"Синяя тюрьма: Блю Лок","english":"Blue Lock","members":[{"id":-2049596,"role":"Основной сериал"},{"id":-2054865,"role":"Продолжение"},{"id":1104844,"role":"Фильм"}]},
   {"key":"rent-girlfriend","title":"Девушка на час","english":"Rent-a-Girlfriend","members":[{"id":-2040839,"role":"Основной сериал"},{"id":-2042963,"role":"Продолжение"},{"id":-2053050,"role":"Продолжение"},{"id":-2059124,"role":"Продолжение"},{"id":-2062485,"role":"Продолжение"}]},
   {"key":"gintama","title":"Гинтама","english":"Gintama","members":[{"id":-2000918,"role":"Основной сериал"},{"id":-2009969,"role":"Продолжение"},{"id":-2015417,"role":"Продолжение"},{"id":-2028977,"role":"Продолжение"},{"id":-2034096,"role":"Продолжение"},{"id":-2035843,"role":"Продолжение"},{"id":-2036838,"role":"Продолжение"},{"id":-2037491,"role":"Продолжение"},{"id":-2007472,"role":"Фильм"},{"id":-2015335,"role":"Фильм"},{"id":-2039486,"role":"Фильм"}]},
   {"key":"blue-exorcist","title":"Синий экзорцист","english":"Blue Exorcist","members":[{"id":-2009919,"role":"Основной сериал"},{"id":-2011266,"role":"Фильм"},{"id":-2033506,"role":"Продолжение"},{"id":-2053889,"role":"Продолжение"},{"id":-2058317,"role":"Продолжение"},{"id":-2059226,"role":"Продолжение"}]},
@@ -2004,4 +2004,4 @@ export const animeStoryGroups: {key:string;title:string;english:string;members:{
     ]
   }
 ]
-export const duplicateAnimeIds = new Map<number,number>([[-2048561,810693],[-2040456,635302],[-2000030,-1001925]])
+export const duplicateAnimeIds = new Map<number,number>([[-2048561,810693],[-2040456,635302],[-2000030,-1001925],[-2057555,1218925],[-2054866,1104844],[1012201,-2052742],[1014505,-2048896],[1311031,-2059192],[1159311,-2057503],[1338799,-2059654]])

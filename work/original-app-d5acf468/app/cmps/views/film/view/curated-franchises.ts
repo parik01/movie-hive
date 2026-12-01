@@ -2,6 +2,7 @@ import type { CatalogFilm } from './local-catalog'
 // Exact catalog identities. The anime IDs use the existing Shikimori namespace.
 // Release order, not story chronology. See Toei, Pokémon, TMS and franchise filmographies.
 export const curatedFranchises: readonly {key:string;title:string;ids:readonly number[];seriesIds:readonly number[]}[] = [
+  {key:'megamind-films',title:'Мегамозг',ids:[38055,1239251],seriesIds:[]},
   {"key":"wicked","title":"Злая","ids":[402431,967941],"seriesIds":[]},
   {"key":"paddington","title":"Приключения Паддингтона","ids":[116149,346648,516729],"seriesIds":[]},
   {"key":"tron","title":"Трон","ids":[97,20526,533533],"seriesIds":[]},
@@ -487,6 +488,7 @@ export const curatedFranchises: readonly {key:string;title:string;ids:readonly n
   }
 ]
 export const curatedFranchiseMovies: CatalogFilm[] = [
+  {id:1239251,tmdb_id:1239251,tmdb_type:'movie',kind:'cartoon',title:'Мегамозг против Синдиката Рока',original_title:'Megamind vs. the Doom Syndicate',release_year:2024,imdb_id:'tt31122323',genres:'Animation, Comedy, Family',cast:''},
   {"id":402431,"tmdb_id":402431,"tmdb_type":"movie","kind":"movie","title":"Злая: Сказка о ведьме Запада","original_title":"Wicked","overview":"Эльфаба, которая с самого детства подвергалась нападкам из-за своей зелёной кожи, заводит дружбу с популярной Глиндой в университете Шиз страны Оз. Но после встречи с Удивительным волшебником Оз их дружба подвергается испытанию.","release_year":2024,"release_date":"2024-11-20","poster_path":"/sPaDLsXmgIqkRbJxB6ourUD7Ajc.jpg","backdrop_path":"/w22GVYotTIVC1dUd58mRhwPqiS.jpg","vote_average":6.902,"vote_count":3342,"popularity":18.3591,"genres":"Drama, Romance, Fantasy","cast":"","search_aliases":"Злая: Сказка о ведьме Запада|Wicked"},
   {"id":967941,"tmdb_id":967941,"tmdb_type":"movie","kind":"movie","title":"Злая: Часть 2","original_title":"Wicked: For Good","overview":"Эльфаба теперь известна как Злая Ведьма Запада и находится в изгнании в лесах страны Оз. Она продолжает борьбу за права животных, чьи голоса подавлены, и пытается обнародовать правду о Волшебнике. Волшебница Глинда становится публичным символом добра, живёт во дворце Изумрудного города и пользуется преимуществами своей популярности. По указанию мадам Моррибл, она выступает перед жителями Оз, заверяя их в стабильности при правлении Волшебника. По мере роста известности Глинды и её подготовки к свадьбе с принцем Фиеро, волшебницу начинает беспокоить разрыв отношений с Эльфабой. Попытки Глинды примирить Эльфабу с Волшебником оказываются безуспешными, что лишь углубляет их конфликт.","release_year":2025,"release_date":"2025-11-19","poster_path":"/tIRXszqWPJBVAbDudEtfLW8Px0Z.jpg","backdrop_path":"/cGbPBHKSFO7hSIjxkb3KOaGdOep.jpg","vote_average":6.572,"vote_count":1239,"popularity":10.1901,"genres":"Fantasy, Adventure, Romance","cast":"","search_aliases":"Злая: Часть 2|Wicked: For Good"},
   {"id":116149,"tmdb_id":116149,"tmdb_type":"movie","kind":"movie","title":"Приключения Паддингтона","original_title":"Paddington","release_year":2014,"genres":"","cast":"","search_aliases":"Приключения Паддингтона|Paddington"},

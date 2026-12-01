@@ -29,7 +29,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   disabled: boolean
   onSelect: (episode: EpisodeProgress) => void
 }) {
-  const readSeason = () => { const value = Number(new URLSearchParams(location.search).get('season')); return location.pathname === '/film/' + filmId && Number.isSafeInteger(value) && value > 0 && value <= 9999 ? value : undefined }
+  const readSeason = () => { const raw = new URLSearchParams(location.search).get('season'); const value = Number(raw); return raw !== null && raw !== '' && location.pathname === '/film/' + filmId && Number.isSafeInteger(value) && value >= 0 && value <= 9999 ? value : undefined }
   const [opened, setOpened] = useState<number | undefined>(readSeason)
   const [season, setSeason] = useState(opened ?? selected.season)
   const section = useRef<HTMLElement>(null)
@@ -37,7 +37,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
     setOpened(value); setSeason(value ?? selected.season); setPage(undefined)
     if (location.pathname === '/film/' + filmId) {
       const url = new URL(location.href)
-      if (value) url.searchParams.set('season', String(value)); else url.searchParams.delete('season')
+      if (value !== undefined) url.searchParams.set('season', String(value)); else url.searchParams.delete('season')
       history.pushState(history.state, '', url.pathname + url.search + url.hash)
     }
   }
@@ -46,13 +46,13 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
     window.addEventListener('popstate', restore)
     return () => window.removeEventListener('popstate', restore)
   }, [filmId, selected.season])
-  useEffect(() => { if (opened) section.current?.scrollIntoView({ block: 'start' }) }, [opened])
-  useEffect(() => { if (!opened) { setSeason(selected.season); setPage(undefined) } }, [selected.season, selected.episode, opened])
+  useEffect(() => { if (opened !== undefined) section.current?.scrollIntoView({ block: 'start' }) }, [opened])
+  useEffect(() => { if (opened === undefined) { setSeason(selected.season); setPage(undefined) } }, [selected.season, selected.episode, opened])
   const [hideSpoilers, setHideSpoilers] = useState(() => getPersistentSettings().hideEpisodeSpoilers !== false)
   const [page, setPage] = useState<number>()
   const [enriched, setEnriched] = useState<CatalogEpisode[]>()
   useEffect(() => {
-    if (!opened || enriched !== undefined || (filmId <= -2000000 && !tvmazeId) || episodes.every(item=>item.seasonPoster || item.seasonPremiere || item.airdate)) return
+    if (opened === undefined || enriched !== undefined || (filmId <= -2000000 && !tvmazeId) || episodes.every(item=>item.seasonPoster || item.seasonPremiere || item.airdate)) return
     const controller = new AbortController()
     fetchProviderEpisodes(filmId, imdbId, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), tvmazeId).then(items => { if (!controller.signal.aborted) { setEnriched(items); if (items.length) onEnrich(items) } }).catch(() => { if (!controller.signal.aborted) setEnriched([]) })
     return () => controller.abort()
@@ -60,7 +60,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   const allEpisodes = mergeEpisodeLists(episodes, enriched)
   const seasons = [...new Set(allEpisodes.map(item => item.season))]
   const originalMoneyHeist = (imdbId === 'tt6468322' || filmId === -1027436) && seasons.includes(1) && !seasons.includes(2) && seasons.includes(3) && allEpisodes.filter(item => item.season === 1).length === 15
-  const seasonLabel = (number: number) => originalMoneyHeist ? (number === 1 ? 'Части 1–2 (оригинал)' : 'Часть ' + number) : 'Сезон ' + number
+  const seasonLabel = (number: number) => number === 0 ? 'Спецвыпуски' : originalMoneyHeist ? (number === 1 ? 'Части 1–2 (оригинал)' : 'Часть ' + number) : 'Сезон ' + number
   const seasonEpisodes = allEpisodes.filter(item => item.season === season)
   const selectedIndex = season === selected.season ? seasonEpisodes.findIndex(item => item.episode === selected.episode) : 0
   const currentPage = page ?? Math.floor(Math.max(0, selectedIndex) / PAGE_SIZE)
@@ -70,13 +70,13 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   const ratings = seasonEpisodes.map(item => item.rating).filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
   const year = (seasonInfo?.seasonPremiere || seasonInfo?.airdate)?.slice(0,4)
   const next = seasonEpisodes.find(item => !isEpisodeComplete(entry, item)) ?? seasonEpisodes[0]
-  return <section ref={section} className='film-episode-grid' data-season-page={!!opened || undefined} aria-label={opened ? 'Страница сезона' : 'Серии'}>
-    {opened ? <div className='film-season-hero'><button type='button' onClick={() => openSeason()}>← Все сезоны</button><div className='film-season-heading'>{(seasonInfo?.seasonPoster || fallback) && <img src={seasonInfo?.seasonPoster || fallback} alt={seasonInfo?.seasonPoster ? 'Постер сезона' : 'Постер сериала'} loading='lazy'/>}<div><small>{title}</small><h3>{seasonLabel(season)}</h3><p>{year && year + ' · '}{seasonEpisodes.length} серий{ratings.length > 0 && ' · Средняя оценка серий ' + (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)}</p><progress value={completed} max={seasonEpisodes.length || 1}/><p>{completed} из {seasonEpisodes.length} просмотрено</p>{next && <button type='button' className='film-card-jump' disabled={disabled} onClick={() => onSelect(next)}>{completed === seasonEpisodes.length ? 'Пересмотреть сезон' : 'Продолжить сезон'}</button>}</div></div></div> : <div className='film-season-list' aria-label='Сезоны'>{seasons.map(number => { const items = allEpisodes.filter(item => item.season === number); const done = items.filter(item => isEpisodeComplete(entry,item)).length; const image = items.find(item=>item.seasonPoster)?.seasonPoster || fallback; return <button type='button' key={number} onClick={()=>openSeason(number)}>{image && <img src={image} alt='' loading='lazy'/>}<strong>{seasonLabel(number)}</strong><small>{done} / {items.length} серий</small><progress value={done} max={items.length}/></button> })}</div>}
+  return <section ref={section} className='film-episode-grid' data-season-page={opened !== undefined || undefined} aria-label={opened !== undefined ? 'Страница сезона' : 'Серии'}>
+    {opened !== undefined ? <div className='film-season-hero'><button type='button' onClick={() => openSeason()}>← Все сезоны</button><div className='film-season-heading'>{(seasonInfo?.seasonPoster || fallback) && <img src={seasonInfo?.seasonPoster || fallback} alt={seasonInfo?.seasonPoster ? 'Постер сезона' : 'Постер сериала'} loading='lazy'/>}<div><small>{title}</small><h3>{seasonLabel(season)}</h3><p>{year && year + ' · '}{seasonEpisodes.length} серий{ratings.length > 0 && ' · Средняя оценка серий ' + (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)}</p><progress value={completed} max={seasonEpisodes.length || 1}/><p>{completed} из {seasonEpisodes.length} просмотрено</p>{next && <button type='button' className='film-card-jump' disabled={disabled} onClick={() => onSelect(next)}>{completed === seasonEpisodes.length ? 'Пересмотреть сезон' : 'Продолжить сезон'}</button>}</div></div></div> : <div className='film-season-list' aria-label='Сезоны'>{seasons.map(number => { const items = allEpisodes.filter(item => item.season === number); const done = items.filter(item => isEpisodeComplete(entry,item)).length; const image = items.find(item=>item.seasonPoster)?.seasonPoster || fallback; return <button type='button' key={number} onClick={()=>openSeason(number)}>{image && <img src={image} alt='' loading='lazy'/>}<strong>{seasonLabel(number)}</strong><small>{done} / {items.length} серий</small><progress value={done} max={items.length}/></button> })}</div>}
     {originalMoneyHeist && <p className='film-card-hint'>Первые две части объединены в 15 оригинальных испанских серий. Части 3–5 сохранены с исходной нумерацией.</p>}
     <div className='film-episode-grid-heading'>
       <h4>Серии <small>{count} из {allEpisodes.length} просмотрено</small></h4>
       <label className='film-spoiler-toggle'><input type='checkbox' checked={hideSpoilers} onChange={event => setHideSpoilers(event.target.checked)} /> Без спойлеров</label>
-      {seasons.length > 1 && <Select value={String(season)} onValueChange={value => { if (opened) openSeason(Number(value)); else { setSeason(Number(value)); setPage(undefined) } }}>
+      {seasons.length > 1 && <Select value={String(season)} onValueChange={value => { if (opened !== undefined) openSeason(Number(value)); else { setSeason(Number(value)); setPage(undefined) } }}>
         <SelectTrigger className='film-card-quality-trigger' aria-label='Сезон'><SelectValue /></SelectTrigger>
         <SelectContent className='workspace-genre-menu film-card-quality-menu'>
           {seasons.map(number => <SelectItem key={number} value={String(number)}>{seasonLabel(number)}</SelectItem>)}

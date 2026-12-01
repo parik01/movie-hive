@@ -23,7 +23,7 @@ export function readSeasonCounts(value: unknown): [number, number][] {
   for (const row of parsed) {
     if (!Array.isArray(row) || row.length !== 2) continue
     const [season, count] = row
-    if (!Number.isSafeInteger(season) || season < 1 || season > 9999 ||
+    if (!Number.isSafeInteger(season) || season < 0 || season > 9999 ||
         !Number.isSafeInteger(count) || count < 1 || count > 10000) continue
     seasons.set(season, Math.max(seasons.get(season) ?? 0, count))
   }
@@ -49,7 +49,7 @@ export function mergeEpisodeLists(...lists: unknown[]): CatalogEpisode[] {
   for (const list of lists) {
     if (!Array.isArray(list)) continue
     for (const item of list) {
-      if (!item || !Number.isSafeInteger(item.season) || item.season < 1 || item.season > 9999 ||
+      if (!item || !Number.isSafeInteger(item.season) || item.season < 0 || item.season > 9999 ||
           !Number.isSafeInteger(item.episode) || item.episode < 1 || item.episode > 10000) continue
       const key = item.season + ':' + item.episode
       if (records.size >= 10000 && !records.has(key)) continue
@@ -97,14 +97,14 @@ export async function fetchProviderEpisodes(id: number, imdbId: string | undefin
   }
   if (!tvmazeId) return []
   const [episodes, seasonDetails] = await Promise.all([
-    providerJson<{ season: number; number: number | null; name?: string; image?: { medium?: string }; airdate?: string; runtime?: number; rating?: { average?: number } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/episodes`, signal),
+    providerJson<{ season: number; number: number | null; name?: string; image?: { medium?: string }; airdate?: string; runtime?: number; rating?: { average?: number } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/episodes?specials=1`, signal),
     providerJson<{ number: number; premiereDate?: string; image?: { medium?: string; original?: string } }[]>(`https://api.tvmaze.com/shows/${tvmazeId}/seasons`, signal).catch(() => undefined),
   ])
   signal.throwIfAborted()
   const seasons = new Map((seasonDetails ?? []).map(item => [item.number, item]))
   const keys = new Set<string>()
   return (episodes ?? []).flatMap(item => {
-    if (!Number.isSafeInteger(item.number) || !item.number || item.number < 1 || !Number.isSafeInteger(item.season) || item.season < 1) return []
+    if (!Number.isSafeInteger(item.number) || !item.number || item.number < 1 || !Number.isSafeInteger(item.season) || item.season < 0) return []
     const key = `${item.season}:${item.number}`
     if (keys.has(key)) return []
     keys.add(key)

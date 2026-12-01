@@ -114,7 +114,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     if (!details.film) return details
     const isTv = details.film.tmdb_type === 'tv' || (details.film.tmdb_type !== 'movie' && (details.film.kind === 'tv' || details.film.kind === 'anime'))
     const group = isTv ? undefined : knownFilmSeriesFor(id)
-    const world = cinemaUniverseFor(id, details.film.imdb_id, isTv ? 'tv' : 'movie', details.film.tmdb_id)
+    const world = cinemaUniverseFor(id, details.film.imdb_id, isTv ? 'tv' : 'movie', details.film.tmdb_id, details.film.tvmaze_id)
     const ids: readonly number[] | undefined = isTv ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
     transportSignal.throwIfAborted()
     const candidates = new Map([...details.related, ...(details.cinematicUniverse?.items??[])].map(item => [item.id, item]))
@@ -144,7 +144,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
       ? !!ids?.includes(item.id)
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
     const universeItems = details.cinematicUniverse?.items ?? orderedFilmParts([...candidates.values()].filter(item => !sameCatalogIdentity(item, details.film!) && (
-      !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type, item.tmdb_id)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
+      !!world && cinemaUniverseFor(item.id, item.imdb_id, item.tmdb_type === 'tv' || item.kind === 'tv' ? 'tv' : item.tmdb_type, item.tmdb_id, item.tvmaze_id)?.key === world.key || !!legacyUniverse && details.related.some(old => old.id === item.id))))
     const connected = await resolveStoryGroup(details.film, async (ids, signal) => {
       const real = await lookupCatalog(ids, signal, false)
       const wanted = new Set(ids.split(',').map(Number))

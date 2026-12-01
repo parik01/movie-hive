@@ -29,7 +29,7 @@ export function EpisodeProgress({ film, watched, progress, save }: {
   }, [tmdbId, imdbId, retry])
 
   const seasons = [...new Set(episodes.map(item => item.season))]
-  const season = selectedSeason ?? (seasons.includes(progress?.season ?? 0) ? progress?.season : seasons[0])
+  const season = selectedSeason ?? (progress && seasons.includes(progress.season) ? progress.season : seasons.find(number=>number>0) ?? seasons[0])
   const seasonEpisodes = episodes.filter(item => item.season === season)
   const preferredEpisode = selectedEpisode ?? (season === progress?.season ? progress?.episode : undefined)
   const episode = seasonEpisodes.find(item => item.episode === preferredEpisode)?.episode ?? seasonEpisodes[0]?.episode
@@ -48,7 +48,7 @@ export function EpisodeProgress({ film, watched, progress, save }: {
         }}>
           <SelectTrigger aria-label='Сезон'><SelectValue /></SelectTrigger>
           <SelectContent className='workspace-genre-menu film-card-quality-menu' data-voroforce-input-ignore>{seasons.map(value =>
-            <SelectItem key={value} value={String(value)}>Сезон {value}</SelectItem>)}</SelectContent>
+            <SelectItem key={value} value={String(value)}>{value===0?'Спецвыпуски':'Сезон '+value}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={String(episode)} onValueChange={value => setSelectedEpisode(Number(value))}>
           <SelectTrigger aria-label='Серия'><SelectValue /></SelectTrigger>

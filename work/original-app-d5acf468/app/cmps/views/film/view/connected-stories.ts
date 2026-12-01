@@ -61,7 +61,8 @@ export const extraSeriesIdentities = [
     "cast": "",
     "search_aliases": "Босс-молокосос: Снова в колыбели|The Boss Baby: Back in the Crib",
     "source_tvmaze": "https://www.tvmaze.com/shows/61910",
-    "source_metadata_license": "CC BY-SA 4.0"
+    "source_metadata_license": "CC BY-SA 4.0",
+    "tmdb_seasons": "[[1,12],[2,16]]"
   },
   {
     "id": -1082759,
@@ -215,7 +216,8 @@ export const extraSeriesIdentities = [
     "cast": "",
     "search_aliases": "Босс-молокосос: Снова в деле|The Boss Baby: Back in Business",
     "source_tvmaze": "https://www.tvmaze.com/shows/35181",
-    "source_metadata_license": "CC BY-SA 4.0"
+    "source_metadata_license": "CC BY-SA 4.0",
+    "tmdb_seasons": "[[1,13],[2,13],[3,11],[4,12]]"
   },
   {
     "id": -1026020,
@@ -272,6 +274,34 @@ export const extraSeriesIdentities = [
     "search_aliases": "Полиция Чикаго|Chicago P.D.",
     "source_tvmaze": "https://www.tvmaze.com/shows/56",
     "source_metadata_license": "CC BY-SA 4.0"
+  },
+  {
+    "id": -1046849,
+    "tvmaze_id": 46849,
+    "title": "Время приключений: Далёкие земли",
+    "original_title": "Adventure Time: Distant Lands",
+    "release_year": 2020,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "genres": "Animation",
+    "cast": "",
+    "tmdb_seasons": "[[1,4]]",
+    "source_tvmaze": "https://www.tvmaze.com/shows/46849/adventure-time-distant-lands",
+    "source_metadata_license": "CC BY-SA 4.0"
+  },
+  {
+    "id": -1042437,
+    "tvmaze_id": 42437,
+    "title": "Лагерь Коралл: Детство Губки Боба",
+    "original_title": "Kamp Koral: SpongeBob's Under Years",
+    "release_year": 2021,
+    "kind": "cartoon",
+    "tmdb_type": "tv",
+    "genres": "Animation",
+    "cast": "",
+    "tmdb_seasons": "[[1,26],[2,13]]",
+    "source_tvmaze": "https://www.tvmaze.com/shows/42437/kamp-koral-spongebobs-under-years",
+    "source_metadata_license": "CC BY-SA 4.0"
   }
 ] satisfies import('./local-catalog').CatalogFilm[]
 const tvmaze = (id:number,role='Сериал'):Story=>({id:-1000000-id,role})
@@ -282,10 +312,10 @@ export const connectedStories: Group[] = [
   {key:'good-wife',title:'Вселенная Хорошей жены',members:[show('tt1442462','Основной сериал'),show('tt5853176','Спин-офф'),tvmaze(66869,'Спин-офф')]},
   {key:'spartacus',title:'Вселенная Спартака',members:[{...tvmaze(716,'Основной сериал'),imdb:'tt1442449'},{...tvmaze(358,'Приквел'),imdb:'tt1758429'},tvmaze(72619,'Альтернативное ответвление')]},
   {key:'law-order',title:'Вселенная Закона и порядка',members:[show('tt0098844'),show('tt0203259'),show('tt0275140'),show('tt12677870'),show('tt14212076')]},
-  {key:'adventure-time',title:'Вселенная Времени приключений',members:[{...tvmaze(290,'Основной мультсериал'),imdb:'tt1305826'},show('tt11165358','Спецвыпуски'),tvmaze(56904,'Спин-офф')]},
+  {key:'adventure-time',title:'Вселенная Времени приключений',members:[{...tvmaze(290,'Основной мультсериал'),imdb:'tt1305826'},{...tvmaze(46849,'Спецвыпуски'),imdb:'tt11165358'},tvmaze(56904,'Спин-офф')]},
   {key:'steven-universe',title:'Вселенная Стивена',members:[{...tvmaze(1615,'Основной мультсериал'),imdb:'tt3061046'},show('tt10515852','Фильм'),tvmaze(45148,'Продолжение')]},
   {key:'miraculous',title:'Вселенная Леди Баг и Супер-Кота',members:[{...tvmaze(5557,'Основной мультсериал'),imdb:'tt2580046'},movie(1147400,'Спецвыпуск'),movie(1147416,'Спецвыпуск'),movie(1147411,'Спецвыпуск'),show('tt10364034','Отдельная экранизация')]},
-  {key:'megamind',title:'Вселенная Мегамозга',members:[movie(38055),tvmaze(74419,'Мультсериал')]},
+  {key:'megamind',title:'Вселенная Мегамозга',members:[movie(38055),movie(1239251,'Продолжение'),tvmaze(74419,'Мультсериал')]},
   {key:'spirit',title:'Вселенная Спирита',members:[movie(9023),movie(637693,'Отдельная история'),show('tt6710838','Мультсериал')]},
   {key:'paw-patrol',title:'Вселенная Щенячьего патруля',members:[show('tt3121722','Мультсериал'),movie(675445),movie(893723),movie(1185806)]},
   {key:'lego-movies',title:'Вселенная Лего',members:[movie(137106),movie(280217),movie(324849,'Спин-офф'),movie(274862,'Отдельная история')]},
@@ -308,7 +338,7 @@ export const connectedStories: Group[] = [
   {key:'rocky',title:'Рокки и Крид',members:[movie(1366),movie(1367),movie(1371),movie(1374),movie(1375),movie(1246),movie(312221,'Спин-офф'),movie(480530,'Продолжение спин-оффа'),movie(677179,'Продолжение спин-оффа')]},
   {key:'ice-age-world',title:'Вселенная Ледникового периода',members:[movie(425),movie(950),movie(8355),movie(57800),movie(278154),movie(774825,'Спин-офф')]},
   {key:'boss-baby-world',title:'Вселенная Босса-молокососа',members:[movie(295693),movie(459151),{...tvmaze(35181,'Мультсериал'),imdb:'tt7741824'},tvmaze(61910,'Продолжение мультсериала')]},
-  {key:'spongebob-world',title:'Вселенная Губки Боба',members:[movie(11836),movie(228165),movie(400160),movie(991494),show('tt0206512','Основной мультсериал'),show('tt10436284','Спин-офф')]},
+  {key:'spongebob-world',title:'Вселенная Губки Боба',members:[movie(11836),movie(228165),movie(400160),movie(991494),show('tt0206512','Основной мультсериал'),{...tvmaze(42437,'Спин-офф'),imdb:'tt10436284'}]},
   {key:'john-wick',title:'Джон Уик',members:[movie(245891),movie(324552),movie(458156),movie(603692),movie(541671,'Спин-офф'),show('tt6486762','Приквел-сериал')]},
 ]
 const matchesStory = (member: Story, film: Pick<CatalogSummary,'id'> & { imdb_id?: unknown }) => member.id === film.id || !!member.aliases?.includes(film.id) || (!!member.imdb && member.imdb === film.imdb_id)

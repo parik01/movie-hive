@@ -480,7 +480,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
       void start()
     }}>
       {episodic && !episodes?.length && <>
-        <label>Сезон <input type='number' min={1} max={9999} required disabled={loading} value={season} onChange={event => setSeason(event.target.value)} /></label>
+        <label>Сезон <input type='number' min={0} max={9999} required disabled={loading} value={season} onChange={event => setSeason(event.target.value)} /></label>
         <label>Серия <input type='number' min={1} max={9999} required disabled={loading} value={episode} onChange={event => setEpisode(event.target.value)} /></label>
       </>}
       <button type='submit' className='film-card-similar' disabled={loading}>

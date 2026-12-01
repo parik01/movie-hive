@@ -263,7 +263,10 @@ export function loadCatalogData(workRoot: URL) {
     const alias=rowsById.get(aliasId),canonical=rowsById.get(canonicalId)
     if(!alias||!canonical)continue
     canonical.search_aliases=[canonical.search_aliases,alias.title,alias.original_title,alias.search_aliases].filter(Boolean).join('|')
+    if(!canonical.poster_path&&alias.poster_path)canonical.poster_path=alias.poster_path
     if(!canonical.poster_path&&!canonical.poster_url&&alias.poster_url)canonical.poster_url=alias.poster_url
+    if(canonical.tmdb_type==='movie'&&alias.tmdb_type==='movie'&&!canonical.tmdb_id&&alias.tmdb_id)canonical.tmdb_id=alias.tmdb_id
+    if(!canonical.imdb_id&&alias.imdb_id)canonical.imdb_id=alias.imdb_id
     // Do not delete the alias: existing library entries and direct links still resolve.
     alias.catalog_duplicate_of=canonicalId
   }
@@ -306,6 +309,7 @@ export function loadCatalogData(workRoot: URL) {
     const existing=localCatalog.find(f=>f.id===item.id||f.tmdb_type==='tv'&&Number(f.tvmaze_id)===item.tvmaze_id)
     if(existing){
       if(!existing.tvmaze_id)existing.tvmaze_id=item.tvmaze_id
+      if(item.tmdb_seasons)existing.tmdb_seasons=mergeSeasonCounts(existing.tmdb_seasons,item.tmdb_seasons)
       existing.search_aliases=[existing.search_aliases,item.search_aliases].filter(Boolean).join('|')
       // Preserve current catalog IDs; a second card for the same provider identity is not needed.
       if(!existing.poster_path&&!existing.poster_url)existing.poster_url='/api/catalog/poster?id='+existing.id
@@ -439,6 +443,7 @@ export function loadCatalogData(workRoot: URL) {
     const localized = localizedDetails[film.id]
     if (localized) Object.assign(film, localized)
     if(film.tmdb_type==='tv'&&Number(film.tvmaze_id)>0&&!film.poster_path&&!film.poster_url)film.poster_url='/api/catalog/poster?id='+film.id
+    if(process.env.MOVIE_HIVE_TMDB_TOKEN&&film.tmdb_type==='movie'&&Number(film.tmdb_id)>0&&!film.poster_path&&!film.poster_url)film.poster_url='/api/catalog/poster?id='+film.id
     if (film.id === 43629) film.poster_url = 'https://m.media-amazon.com/images/M/MV5BNGYyMmIwNzYtMzU5Ni00NjkzLWI2ZTYtNzAzZTViNTUxMDI0XkEyXkFqcGc%40._V1_.jpg'
   }
   const hiveOnly = [423204].flatMap(id => {

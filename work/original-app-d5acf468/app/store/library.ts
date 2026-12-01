@@ -28,7 +28,7 @@ export function resumablePlayback(entry: FilmEntry | undefined) {
 export function isEpisodeComplete(entry: FilmEntry | undefined, { season, episode }: EpisodeProgress) {
   const marker = entry?.progress
   return !!(entry?.watched || entry?.playback?.[episodeKey(season, episode)]?.completed ||
-    (marker && (marker.season > season || (marker.season === season && marker.episode >= episode))))
+    (marker && ((season > 0 && marker.season > season) || (marker.season === season && marker.episode >= episode))))
 }
 export interface FilmPlaybackPreference {
   provider?: string
