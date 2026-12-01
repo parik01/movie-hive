@@ -42,7 +42,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const cueTimes = useRef(new WeakMap<TextTrackCue, { start: number; end: number }>())
   const lastTouchAt = useRef(0)
   const lastTap = useRef<{ time: number; side: number } | undefined>(undefined)
+  const quietFullscreenSeek = useRef(false)
   const reveal = () => {
+    quietFullscreenSeek.current = false
     clearTimeout(hideTimer.current)
     setVisible(true)
     const video = videoRef.current
@@ -71,14 +73,17 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     const sync = () => setState({ time: video.currentTime || 0, duration: Number.isFinite(video.duration) ? video.duration : 0,
       volume: video.volume, muted: video.muted, paused: video.paused })
     const play = () => { sync(); reveal() }
-    const pause = () => { sync(); clearTimeout(hideTimer.current); setVisible(true) }
+    // Seeking can dispatch another `playing` event after buffering. Do not
+    // reopen the controls in response to a quiet fullscreen keyboard seek.
+    const playing = () => { sync(); if (!quietFullscreenSeek.current) reveal() }
+    const pause = () => { sync(); quietFullscreenSeek.current = false; clearTimeout(hideTimer.current); setVisible(true) }
     const nativeEnd = () => { video.controls = false; setNative(false); reveal() }
     const syncBuffer = () => { const duration=video.duration; if(!Number.isFinite(duration)||duration<=0){setBuffered([]);return} const ranges=Array.from({length:video.buffered.length},(_,i)=>({start:Math.max(0,video.buffered.start(i)/duration*100),end:Math.min(100,video.buffered.end(i)/duration*100)}));setBuffered(old=>JSON.stringify(old)===JSON.stringify(ranges)?old:ranges) }
     video.addEventListener('progress',syncBuffer);video.addEventListener('durationchange',syncBuffer);syncBuffer()
     const events = ['timeupdate', 'durationchange', 'loadedmetadata', 'volumechange', 'seeking'] as const
     for (const event of events) video.addEventListener(event, sync)
     video.addEventListener('play', play)
-    video.addEventListener('playing', play)
+    video.addEventListener('playing', playing)
     video.addEventListener('pause', pause)
     video.addEventListener('ended', pause)
     video.addEventListener('webkitendfullscreen', nativeEnd)
@@ -93,14 +98,14 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       list.removeEventListener?.('addtrack', refreshTracks); list.removeEventListener?.('removetrack', refreshTracks)
       video.removeEventListener('enterpictureinpicture', syncPip); video.removeEventListener('leavepictureinpicture', syncPip); video.removeEventListener('ratechange', syncRate)
       for (const event of events) video.removeEventListener(event, sync)
-      video.removeEventListener('playing', play)
+      video.removeEventListener('playing', playing)
       video.removeEventListener('play', play); video.removeEventListener('pause', pause)
       video.removeEventListener('ended', pause); video.removeEventListener('webkitendfullscreen', nativeEnd)
       clearTimeout(hideTimer.current)
     }
   }, [session, available, videoRef])
   useEffect(() => {
-    const change = () => setFullscreen(document.fullscreenElement === surface.current)
+    const change = () => { quietFullscreenSeek.current = false; setFullscreen(document.fullscreenElement === surface.current) }
     document.addEventListener('fullscreenchange', change)
     return () => { document.removeEventListener('fullscreenchange', change); clearTimeout(hideTimer.current) }
   }, [])
@@ -136,11 +141,11 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     else video.pause()
     reveal()
   }
-  const seek = (time: number) => {
+  const seek = (time: number, showControls = true) => {
     const video = videoRef.current
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return
     video.currentTime = Math.min(video.duration, Math.max(0, time))
-    reveal()
+    if (showControls) reveal()
   }
   const togglePip = async () => {
     const video = videoRef.current
@@ -150,9 +155,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       else await video.requestPictureInPicture()
     } catch { setNotice('Картинка в картинке недоступна для этого видео.') }
   }
-  const volumeBy = (delta: number) => {
+  const volumeBy = (delta: number, showControls = true) => {
     const video = videoRef.current
-    if (video) { video.muted = false; video.volume = Math.max(0, Math.min(1, video.volume + delta)); reveal() }
+    if (video) { video.muted = false; video.volume = Math.max(0, Math.min(1, video.volume + delta)); if (showControls) reveal() }
   }
   const toggleFullscreen = async () => {
     const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
@@ -186,17 +191,22 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       if(event.key===' '&&event.repeat){event.preventDefault();return}
       event.preventDefault()
       if(event.key===' '){toggle();return}
-      if(event.key==='ArrowLeft'||event.key==='ArrowRight'){seek(video.currentTime+(event.key==='ArrowRight'?10:-10));return}
-      volumeBy(event.key==='ArrowUp'?.1:-.1)
+      const quiet = expanded || document.fullscreenElement === area
+      if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+        if(quiet) quietFullscreenSeek.current = true
+        seek(video.currentTime+(event.key==='ArrowRight'?10:-10), !quiet);return
+      }
+      volumeBy(event.key==='ArrowUp'?.1:-.1, !quiet)
     }
     document.addEventListener('keydown',onPlaybackKey,true)
     return()=>document.removeEventListener('keydown',onPlaybackKey,true)
-  },[available,session,native,videoRef])
+  },[available,session,native,expanded,videoRef])
   const immersive=fullscreen||expanded||theater
   return <><div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined} data-fill={fill || undefined}
     data-controls={visible || (immersive&&optionsOpen) || state.paused || loading || !available || !!error || !!upNext ? 'visible' : 'hidden'}
     onPointerMove={reveal} onPointerDown={reveal} onFocusCapture={reveal}
     onKeyDown={event => {
+      if (event.defaultPrevented) return
       reveal()
       if ((event.target as HTMLElement).closest('button,input,select,textarea,a')) return
       if (event.key.toLowerCase() === 'm' && videoRef.current) { event.preventDefault(); videoRef.current.muted = !videoRef.current.muted }

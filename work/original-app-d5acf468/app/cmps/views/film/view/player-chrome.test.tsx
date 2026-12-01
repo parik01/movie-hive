@@ -74,3 +74,29 @@ it('puts playback settings in a separate panel below the picture',()=>{
 })
 
 it('handles global playback shortcuts and leaves typing alone',()=>{const {video}=setup();Object.defineProperty(video,'duration',{configurable:true,value:100});video.currentTime=30;video.volume=.5;const play=vi.spyOn(video,'play').mockResolvedValue();const pause=vi.spyOn(video,'pause').mockImplementation(()=>{});fireEvent.keyDown(document.body,{key:'ArrowRight'});expect(video.currentTime).toBe(40);fireEvent.keyDown(document.body,{key:'ArrowLeft'});expect(video.currentTime).toBe(30);fireEvent.keyDown(document.body,{key:'ArrowUp'});expect(video.volume).toBeCloseTo(.6);fireEvent.keyDown(document.body,{key:'ArrowDown'});expect(video.volume).toBeCloseTo(.5);fireEvent.keyDown(document.body,{key:' '});expect(play).toHaveBeenCalledTimes(1);Object.defineProperty(video,'paused',{configurable:true,value:false});fireEvent.keyDown(document.body,{key:' '});expect(pause).toHaveBeenCalledTimes(1);const input=document.createElement('input');document.body.append(input);fireEvent.keyDown(input,{key:'ArrowRight'});expect(video.currentTime).toBe(30);input.remove()})
+
+it('keeps fullscreen controls hidden during keyboard seek, volume changes and resumed playback after a seek',()=>{
+  const {surface,video,playing,advance}=setup()
+  const previous=Object.getOwnPropertyDescriptor(document,'fullscreenElement')
+  try {
+    Object.defineProperty(document,'fullscreenElement',{configurable:true,value:surface})
+    fireEvent(document,new Event('fullscreenchange'))
+    Object.defineProperty(video,'duration',{configurable:true,value:100})
+    video.currentTime=30;video.volume=.5
+    playing();advance(2800)
+    expect(surface).toHaveAttribute('data-controls','hidden')
+    fireEvent.keyDown(surface,{key:'ArrowRight'})
+    expect(video.currentTime).toBe(40)
+    fireEvent(video,new Event('seeking'));fireEvent(video,new Event('playing'))
+    expect(surface).toHaveAttribute('data-controls','hidden')
+    fireEvent.keyDown(surface,{key:'ArrowLeft'})
+    expect(video.currentTime).toBe(30)
+    fireEvent.keyDown(surface,{key:'ArrowUp'})
+    expect(video.volume).toBeCloseTo(.6)
+    fireEvent.keyDown(surface,{key:'ArrowDown'})
+    expect(video.volume).toBeCloseTo(.5)
+    expect(surface).toHaveAttribute('data-controls','hidden')
+    fireEvent.pointerMove(surface)
+    expect(surface).toHaveAttribute('data-controls','visible')
+  } finally { if(previous) Object.defineProperty(document,'fullscreenElement',previous);else Reflect.deleteProperty(document,'fullscreenElement') }
+})
