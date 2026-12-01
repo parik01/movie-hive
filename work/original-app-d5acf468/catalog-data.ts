@@ -441,6 +441,31 @@ export function loadCatalogData(workRoot: URL) {
     const row=localCatalog.find(f=>f.id===item.id)
     if(row)row.search_aliases=[row.search_aliases,item.search_aliases].filter(Boolean).join('|')
   }
+  // Explicit editorial exceptions for requested classics, with strict identity matching.
+  const requestedClassics: [number,string,string,string,number,string,string,string][] = [[2006,"Петя и волк","Peter & the Wolf","tt0863136",14518,"cartoon","Animation, Family, Music","Peter and the Wolf|Петя и волк"],[2000,"ДМБ","DMB","tt0266437",0,"movie","Comedy","ДМБ|Дембель"],[1977,"Мимино","Mimino","tt0076391",0,"movie","Comedy, Drama","Мимино"],[1987,"Где находится нофелет?","Where Is the Nophelet?","tt0093077",131958,"movie","Comedy, Romance","Где находится нофелет|Что такое нофелет|Нофелет"],[2020,"Призраки войны","Ghosts of War","tt6508228",608195,"movie","Horror, War, Thriller","Призраки войны"],[2005,"Длинный уикенд","The Long Weekend","tt0385057",19109,"movie","Comedy","Длинный уикенд"],[1965,"Операция «Ы» и другие приключения Шурика","Operation Y and Other Shurik's Adventures","tt0059550",0,"movie","Comedy","Операция Ы|Приключения Шурика"],[1967,"Кавказская пленница, или Новые приключения Шурика","Kidnapping, Caucasian Style","tt0060584",0,"movie","Comedy","Кавказская пленница|Новые приключения Шурика"],[1973,"Иван Васильевич меняет профессию","Ivan Vasilievich Changes His Profession","tt0070233",0,"movie","Comedy, Science Fiction","Иван Васильевич|Шурик"],[1969,"Бриллиантовая рука","The Diamond Arm","tt0062759",0,"movie","Comedy","Бриллиантовая рука"],[1971,"Джентльмены удачи","Gentlemen of Fortune","tt0068519",0,"movie","Comedy, Crime","Джентльмены удачи"],[1971,"12 стульев","The Twelve Chairs","",0,"movie","Comedy","Двенадцать стульев|12 стульев Гайдая"],[1975,"Не может быть!","It Can't Be!","",0,"movie","Comedy","Не может быть"],[1977,"Служебный роман","Office Romance","tt0076727",0,"movie","Comedy, Romance","Служебный роман"],[1975,"Ирония судьбы, или С лёгким паром!","The Irony of Fate","tt0073179",0,"movie","Comedy, Romance","Ирония судьбы|С легким паром"],[1979,"Москва слезам не верит","Moscow Does Not Believe in Tears","tt0079579",0,"movie","Drama, Romance","Москва слезам не верит"],[1984,"Любовь и голуби","Love and Pigeons","",0,"movie","Comedy, Romance","Любовь и голуби"],[1975,"Афоня","Afonya","",0,"movie","Comedy, Drama","Афоня"],[1979,"Осенний марафон","Autumn Marathon","",0,"movie","Comedy, Drama","Осенний марафон"],[1983,"Вокзал для двоих","Station for Two","",0,"movie","Romance, Drama","Вокзал для двоих"],[1985,"Самая обаятельная и привлекательная","The Most Charming and Attractive","",0,"movie","Comedy, Romance","Самая обаятельная и привлекательная"],[1982,"Чародеи","Magicians","",0,"movie","Comedy, Fantasy, Romance","Чародеи"],[1982,"Спортлото-82","Sportloto-82","",0,"movie","Comedy","Спортлото 82"],[1977,"Неоконченная пьеса для механического пианино","An Unfinished Piece for Mechanical Piano","",0,"movie","Drama","Неоконченная пьеса для механического пианино"],[1986,"Кин-дза-дза!","Kin-dza-dza!","",0,"movie","Comedy, Science Fiction","Кин дза дза"],[1976,"Труффальдино из Бергамо","Truffaldino from Bergamo","",0,"movie","Comedy, Music","Труффальдино из Бергамо"],[1986,"Курьер","Courier","",0,"movie","Comedy, Drama","Курьер"],[1979,"Гараж","The Garage","",0,"movie","Comedy","Гараж"],[1984,"Жестокий романс","A Cruel Romance","",0,"movie","Drama, Romance","Жестокий романс"],[1978,"Обыкновенное чудо","An Ordinary Miracle","",0,"movie","Fantasy, Romance","Обыкновенное чудо"],[1973,"Большая перемена","Big School-Break","",0,"tv","Comedy","Большая перемена"],[1980,"Тот самый Мюнхгаузен","The Very Same Munchhausen","",0,"movie","Comedy, Fantasy","Тот самый Мюнхгаузен"]]
+  const titleKey=(v:unknown)=>String(v??'').normalize('NFKD').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'')
+  for(const [year,title,original,imdb,tmdb,kind,genres,aliases] of requestedClassics){
+    const matches=(f:Record<string,string|number>)=>{
+      if(Number(f.release_year)!==year && !(title==='Кавказская пленница, или Новые приключения Шурика'&&Number(f.release_year)===1966))return false
+      if(kind==='tv' ? f.tmdb_type!=='tv'&&f.kind!=='tv' : f.tmdb_type==='tv'||f.kind==='tv')return false
+      if(imdb&&f.imdb_id===imdb)return true
+      if(tmdb&&Number(f.tmdb_id??f.id)===tmdb)return !imdb||!f.imdb_id||f.imdb_id===imdb
+      if(imdb&&f.imdb_id&&f.imdb_id!==imdb)return false
+      const keys=[title,original,...aliases.split('|')].map(titleKey).filter(k=>k.length>4)
+      return [f.title,f.original_title,russianLabels[String(f.id)]?.title,wikiData[String(f.id)]?.title].some(v=>keys.includes(titleKey(v)))
+    }
+    let row=localCatalog.find(matches)
+    if(!row){
+      const source=originalMetadata.find(matches)
+      // Synthetic internal IDs are separate from external IDs, never advertised as TMDB.
+      const id=Number(source?.id||tmdb||(imdb?-(3000000+Number(imdb.slice(2))):0))
+      if(!id||localCatalog.some(f=>f.id===id)){console.warn('Requested classic needs verified identity:',title,year);continue}
+      row={...(source??{}),id,title,original_title:String(source?.original_title||source?.title||original),release_year:year,kind,tmdb_type:kind==='tv'?'tv':'movie',cast:filmCredits[String(id)]?.cast||'',genres:String(source?.genres||genres),...(imdb&&{imdb_id:imdb}),...(source||tmdb?{tmdb_id:Number(source?.id||tmdb)}:{})}
+      localCatalog.push(row)
+    }
+    row.title=title;row.kind=kind;row.editorial_classic=1
+    row.search_aliases=[row.search_aliases,original,aliases].filter(Boolean).join('|')
+  }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt0417299: 'Аватар: Легенда об Аанге|Легенда об Аанге|Аанг|Avatar The Last Airbender|ATLA',

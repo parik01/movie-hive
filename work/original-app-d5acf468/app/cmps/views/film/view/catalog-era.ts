@@ -9,12 +9,12 @@ export const classicMovieIds = new Set([775,234,10098,653,962,643,961,19,780,263
 // Existing live catalog records excluded by this policy (legacy VPS compatibility).
 // Do not use these as a permanent substitute for the server-side year policy.
 export const legacyArchivedMovieIds = [5698,618,992,631,28978,626,779,3063,3078,260,37719,777,900,940,10907,3083,995,776,596,981,3085,20334,11462,16305,198,31997,21734,212,1939,22584,13321,4174,851,28580,303,910,887,648,3767,11881,678,3766,16391,1580,3090,19542,11016,11898,15794] as const
-type MovieRecord = { id: number; kind?: string | number; tmdb_type?: string | number; release_year?: string | number; title?: string | number; vote_count?: string | number; genres?: string | number }
+type MovieRecord = { id: number; kind?: string | number; tmdb_type?: string | number; release_year?: string | number; title?: string | number; vote_count?: string | number; genres?: string | number; editorial_classic?: string | number }
 // Only the film category is curated. Preserve TV/anime/cartoon coverage.
 // Archived records remain accessible by ID, import, franchise and personal shelves.
 export function publicMovieVisible(film: MovieRecord) {
   if (film.tmdb_type === 'tv' || (film.kind !== 'movie' && (film.kind || film.tmdb_type !== 'movie'))) return true
-  if (curatedFranchiseIds.has(film.id)) return true
+  if (curatedFranchiseIds.has(film.id) || film.editorial_classic === 1) return true
   const year = Number(film.release_year)
   if (Number.isFinite(year) && year > 0 && year < EARLIEST_MOVIE_YEAR) return preservedClassicIds.has(film.id)
   const votes = Number(film.vote_count)
