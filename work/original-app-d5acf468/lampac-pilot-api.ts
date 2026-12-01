@@ -13,7 +13,7 @@ const moanaRemakeId = 1108427
 
 type Stream = { method?: string; url?: string; title?: string; translate?: string | number; year?: number | string; quality?: Record<string, string>; s?: number | string; e?: number | string }
 type PlaybackResult = Stream & { type?: string; data?: Stream[] }
-const movieProviders = ['veoveo', 'kinogo', 'lordfilm'] as const
+const movieProviders = ['veoveo'] as const
 const animeProviders = ['aniliberty', 'kodik', ...movieProviders] as const
 const animeMovieProviders = ['kodik', ...movieProviders] as const
 const animeTitleAliases: Record<number, string[]> = {
@@ -21,7 +21,7 @@ const animeTitleAliases: Record<number, string[]> = {
   [-2037991]: ['JoJo no Kimyou na Bouken: Ougon no Kaze'],
 }
 const providerLabels: Record<string, string> = {
-  veoveo: 'VeoVeo', kinogo: 'Kinogo', lordfilm: 'LordFilm', aniliberty: 'AniLiberty', kodik: 'Kodik',
+  veoveo: 'VeoVeo', aniliberty: 'AniLiberty', kodik: 'Kodik',
 }
 
 function trustedStream(value: unknown) {
@@ -249,8 +249,8 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     }
 
     const requestedProvider = url.searchParams.get('provider')
-    if (requestedProvider === 'collaps') {
-      return send(410, { error: 'Collaps отключён. Выберите другой источник.' })
+    if (requestedProvider && ['collaps','kinogo','lordfilm','kinolord'].includes(requestedProvider)) {
+      return send(410, { error: 'Источник отключён. Выберите другой источник.' })
     }
     const availableProviders = anime ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
     if (requestedProvider && !availableProviders.some(provider => provider === requestedProvider)) {
@@ -275,7 +275,7 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
       // VeoVeo currently returns the 2016 animation for the remake's TMDB ID.
       if (isMoanaRemake && provider === 'veoveo') continue
       const path = `/lite/${provider}`
-      const signal = AbortSignal.timeout(provider === 'kinogo' || provider === 'lordfilm' ? 5_000 : 10_000)
+      const signal = AbortSignal.timeout(10_000)
       const searchAnimeByTitle = provider === 'aniliberty' || (provider === 'kodik' && !imdbId)
       const titles = searchAnimeByTitle ? animeTitles : episodic ? [original] : movieTitles
       for (const title of titles) {

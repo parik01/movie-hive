@@ -28,7 +28,7 @@ function closestQuality(heights: number[], preferred: number) {
   }
   return match
 }
-const movieProviders: Record<string, string> = { veoveo: 'VeoVeo', kinogo: 'Kinogo', lordfilm: 'LordFilm' }
+const movieProviders: Record<string, string> = { veoveo: 'VeoVeo' }
 const animeProviders: Record<string, string> = { aniliberty: 'AniLiberty', kodik: 'Kodik', ...movieProviders }
 const animeMovieProviders: Record<string, string> = { kodik: 'Kodik', ...movieProviders }
 
@@ -60,6 +60,13 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   })
   const [activeProvider, setActiveProvider] = useState('')
   const [sourceHealth] = useState(() => createSourceHealth('movie-hive-source-health:' + (libraryOwner || 'guest') + ':' + film.tmdbId))
+  // Explicitly choose only enabled sources, including on older VPS builds.
+  const chooseProvider = (selection: string) => {
+    const ids = Object.keys(providerNames)
+    if (selection !== 'auto' && Object.hasOwn(providerNames, selection)) return selection
+    const preferred = sourceHealth.preferred(ids)
+    return preferred === 'auto' ? sourceHealth.order(ids)[0] : preferred
+  }
   const [nextPreparation] = useState(createNextPreparation)
   const targetRef = useRef<EpisodeProgress | undefined>(undefined)
   const consecutiveEpisodes = useRef(0)
@@ -328,7 +335,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
   async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined, fallback = false) {
     if (!fallback) { attemptedProviders.current.clear(); setFallbackNote('') }
     targetRef.current = target
-    const requestedProvider = selectedProvider === 'auto' ? sourceHealth.preferred(Object.keys(providerNames)) : selectedProvider
+    const requestedProvider = chooseProvider(selectedProvider)
     attemptedProviders.current.add(requestedProvider)
     const previousVideo = player.current
     const sameTarget = positionKey(target) === positionKey(playbackTarget)
@@ -512,7 +519,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false, previousP
           const next = index >= 0 ? orderedEpisodes[index + 1] : undefined
           const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
           if (next && !connection?.saveData && !/2g/.test(connection?.effectiveType ?? '')) {
-            const key = playbackQuery(film.tmdbId, provider === 'auto' ? sourceHealth.preferred(Object.keys(providerNames)) : provider, next)
+            const key = playbackQuery(film.tmdbId, chooseProvider(provider), next)
             if (preparedKey.current !== key) { preparedKey.current = key; nextPreparation.prepare(key) }
           }
         }
