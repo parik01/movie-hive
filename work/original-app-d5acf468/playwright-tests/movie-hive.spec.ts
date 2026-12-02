@@ -117,7 +117,7 @@ test('uses real collection parts before similar films and expands the video surf
   await page.getByRole('button', { name: 'Смотреть', exact: true }).first().click()
   const surface = page.locator('.hive-player-surface')
   await expect(surface.locator('video')).toBeVisible()
-  await expect(surface.getByRole('button', { name: /Следующая часть/ })).toBeVisible()
+  await expect(surface.getByRole('button', { name: /Следующая часть|Предыдущая часть/ })).toHaveCount(0)
   await page.evaluate(() => {
     HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error('Blocked for fallback test'))
   })
@@ -131,9 +131,8 @@ test('uses real collection parts before similar films and expands the video surf
   expect(coversViewport).toBe(true)
   await surface.getByRole('button', { name: 'Выйти из полноэкранного режима' }).click()
   await expect(surface).not.toHaveAttribute('data-expanded', 'true')
-  await surface.getByRole('button', { name: /Следующая часть/ }).click()
-  await expect(page).toHaveURL(/\/film\/201/)
-  await expect(page.locator('.hive-player-surface').getByRole('button', { name: /Предыдущая часть/ })).toBeVisible()
+  await expect(surface.getByRole('button', { name: /Следующая часть|Предыдущая часть/ })).toHaveCount(0)
+  await expect(collection).toContainText(sequel.title)
 })
 
 test('recovers missing horror franchise from older server and displays release order', async ({ page }) => {
