@@ -252,7 +252,9 @@
 /* Keep a single actual video element and enlarge its stable wrapper. */
 .hive-player-surface{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:#080809;color:#f6f1e7;color-scheme:dark}
 .hive-player-surface:has(.hive-player-video:empty):not([data-expanded]):not([data-fullscreen]){display:none}
-.hive-player-video{position:relative;display:grid;place-items:center;min-height:0;min-width:0;aspect-ratio:16/9;outline-offset:-3px}
+.hive-player-video{position:relative;display:grid;place-items:center;min-height:0;min-width:0;aspect-ratio:16/9}
+/* Keyboard shortcuts must not draw the browser's focus ring over the movie. Keep focus on the controls and the dedicated TV navigation indicator. */
+html:not([data-tv-navigation=true]) .hive-player-surface .hive-player-video:focus,html:not([data-tv-navigation=true]) .hive-player-surface .hive-player-video video:focus{outline:none}
 .film-card-playback .hive-player-video video{width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:0;background:#080809}
 .hive-player-wait{max-width:90%;text-align:center;color:#d4c7b4;padding:12px}
 .hive-player-controls{position:absolute;z-index:2;inset:auto 0 0;display:grid;gap:7px;padding:28px 12px 9px;background:linear-gradient(transparent,#090909e8 42%,#090909f5);transition:opacity .18s}
