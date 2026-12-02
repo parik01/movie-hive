@@ -468,6 +468,42 @@ export function loadCatalogData(workRoot: URL) {
     row.title=title;row.kind=kind;row.editorial_classic=1
     row.search_aliases=[row.search_aliases,original,aliases].filter(Boolean).join('|')
   }
+
+  // Requested catalog entries: resolve exact external identities before insertion.
+  // Never replace an existing internal ID (personal libraries reference it).
+  const requestedTitles: CatalogFilm[] = [
+    {id:620578,tmdb_id:620578,tmdb_type:'movie',kind:'anime',imdb_id:'tt10734928',title:'Легенда о Хэй',original_title:'The Legend of Hei',release_year:2019,genres:'Animation, Fantasy, Action',cast:'',search_aliases:'Легенда о Ло Сяохэе|Легенда о Хее|The Legend of Hei|Luo Xiao Hei Zhan Ji',runtime:102,overview:'Маленький дух-кот Хэй теряет свой дом и отправляется в мир людей, где ищет место для себя.'},
+    {id:-1034916,tmdb_id:72351,tmdb_type:'tv',kind:'tv',tvmaze_id:34916,imdb_id:'tt0163450',title:'Неукротимая Хильда',original_title:'Hilda Furacão',release_year:1998,genres:'Drama, Romance',cast:'Ana Paula Arósio|Rodrigo Santoro',tmdb_seasons:'[[1,32]]',search_aliases:'Хильда Ураган|Хильда Фуракао|Hilda Furacao|Hilda Hurricane',overview:'Бразильский мини-сериал о молодой женщине, бросившей вызов общественным условностям, и её отношениях с послушником.'},
+    {id:976893,tmdb_id:976893,tmdb_type:'movie',kind:'movie',imdb_id:'tt27503384',title:'Идеальные дни',original_title:'Perfect Days',release_year:2023,genres:'Drama',cast:'Kōji Yakusho',runtime:124,overview:'Хираяма работает уборщиком общественных туалетов в Токио и находит красоту в повседневных мелочах.'},
+    {id:-1049314,tmdb_id:102788,tmdb_type:'tv',kind:'anime',tvmaze_id:49314,imdb_id:'tt12953630',title:'Туманный холм пяти стихий',original_title:'Fog Hill of Five Elements',release_year:2020,genres:'Animation, Fantasy, Action',cast:'',tmdb_seasons:'[[1,3],[2,4]]',search_aliases:'Туманный холм пяти элементов|Fog Hill of the Five Elements|Foghill of the Five Elements|Wu Shan Wu Xing',overview:'В мире демонов и стихий избранные воины получают силу пяти элементов.'},
+    {id:913673,tmdb_id:913673,tmdb_type:'movie',kind:'movie',imdb_id:'tt14537248',title:'Нефариус',original_title:'Nefarious',release_year:2023,genres:'Horror, Thriller, Drama',cast:'Sean Patrick Flanery|Jordan Belfi',runtime:98,search_aliases:'Нечестивый|Нефариус|Nefarious',overview:'Перед казнью осуждённый утверждает на встрече с психиатром, что он демон.'},
+    {id:-2058913,tmdb_id:278196,tmdb_type:'tv',kind:'anime',imdb_id:'tt33028568',title:'Лето, когда умер Хикару',original_title:'Hikaru ga Shinda Natsu',release_year:2025,genres:'Animation, Horror, Mystery, Drama',cast:'',tmdb_seasons:'[[1,12]]',search_aliases:'Лето когда умер Хикару|The Summer Hikaru Died|Hikaru ga Shinda Natsu',overview:'Ёсики замечает, что его друг Хикару после исчезновения в горах вернулся совершенно другим.'},
+  ]
+  for (const item of requestedTitles) {
+    const sameIdentity = (f: CatalogFilm) => {
+      const type = f.tmdb_type || (f.kind === 'tv' || f.kind === 'anime' && f.tmdb_seasons ? 'tv' : 'movie')
+      return type === item.tmdb_type && (f.imdb_id === item.imdb_id ||
+        Number(f.release_year) === Number(item.release_year) && (!f.imdb_id || f.imdb_id === item.imdb_id) &&
+        (Number(f.tmdb_id) === Number(item.tmdb_id) || f.id === item.id || !!item.tvmaze_id && Number(f.tvmaze_id) === Number(item.tvmaze_id) ||
+          [f.title,f.original_title].some(v=>[item.title,item.original_title,...String(item.search_aliases||'').split('|')].some(alias=>titleKey(v) && titleKey(v)===titleKey(alias)))))
+    }
+    const matches=localCatalog.filter(sameIdentity)
+    let row=matches.find(f=>!f.catalog_duplicate_of)??matches[0]
+    if(!row){
+      if(localCatalog.some(f=>f.id===item.id)){console.warn('Requested catalog ID collision:',item.title);continue}
+      row={...item};localCatalog.push(row)
+    }
+    const raw=item.tmdb_type==='movie'?metadataById.get(Number(item.tmdb_id)):undefined
+    if(raw&&Number(raw.release_year)===Number(item.release_year)&&(!raw.imdb_id||raw.imdb_id===item.imdb_id)){
+      for(const key of ['poster_path','backdrop_path','vote_count','vote_average','popularity','runtime','overview'] as const)if(!row[key]&&raw[key])row[key]=raw[key]
+    }
+    for(const [key,value] of Object.entries(item))if(key!=='id'&&key!=='tmdb_seasons'&&!row[key]&&value!=='')row[key]=value
+    Object.assign(row,{title:item.title,kind:item.kind,tmdb_type:item.tmdb_type,tmdb_id:item.tmdb_id,imdb_id:item.imdb_id,editorial_classic:1,search_aliases:[row.search_aliases,item.original_title,item.search_aliases].filter(Boolean).join('|')})
+    if(item.tmdb_seasons)row.tmdb_seasons=mergeSeasonCounts(row.tmdb_seasons,item.tmdb_seasons)
+    if(!row.poster_url&&!row.poster_path)row.poster_url='/api/catalog/poster?id='+row.id
+    delete row.catalog_duplicate_of
+    for(const duplicate of matches)if(duplicate!==row)duplicate.catalog_duplicate_of=row.id
+  }
   const catalogById = new Map(localCatalog.map(film => [film.id, film]))
   const seriesSearchAliases: Record<string,string> = {
     tt0417299: 'Аватар: Легенда об Аанге|Легенда об Аанге|Аанг|Avatar The Last Airbender|ATLA',
