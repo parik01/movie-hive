@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { loadCatalogPage } from './local-catalog'
-import { legacyArchivedMovieIds, ERA_POLICY, publicMovieVisible, publicRussianAudioVisible } from './catalog-era'
+import { legacyArchivedMovieIds, ERA_POLICY, publicMovieVisible, publicRussianAudioVisible, publicAnimationVisible } from './catalog-era'
 afterEach(() => vi.unstubAllGlobals())
 it('uses complete filtered pages from legacy VPS and restores GET when server policy is available', async () => {
   const filters = { query: '', kind: 'movie', genre: '', actor: '', director: '', pageNumber: 1 }
@@ -48,4 +48,19 @@ it('hides films with known missing Russian audio, preserves Russian originals an
   expect(publicMovieVisible({...film,kind:'cartoon',playback_quarantined:1})).toBe(false)
   expect(publicRussianAudioVisible({...film,kind:'anime',tmdb_type:'movie',russian_audio_status:'unavailable'})).toBe(false)
   expect(publicRussianAudioVisible({...film,kind:'tv',tmdb_type:'tv',russian_audio_status:'unavailable'})).toBe(true)
+})
+
+it('archives experimental shorts and hybrid misclassifications without losing known animation',()=>{
+  const base={id:42,kind:'cartoon',tmdb_type:'movie',title:'Мультфильм',release_year:2011,genres:'Animation, Comedy',runtime:90,vote_count:250}
+  for (const id of [72478,13535,19035]) expect(publicMovieVisible({...base,id})).toBe(false)
+  expect(publicMovieVisible({...base,kind:'movie',imdb_id:'tt1808454'})).toBe(false)
+  expect(publicAnimationVisible({...base,runtime:6,overview:'An experimental short film and music video'})).toBe(false)
+  expect(publicAnimationVisible({...base,runtime:12,vote_count:20})).toBe(false)
+  expect(publicAnimationVisible({...base,vote_count:undefined})).toBe(false)
+  expect(publicAnimationVisible(base)).toBe(true)
+  expect(publicAnimationVisible({...base,runtime:6,vote_count:800,genres:'Animation, Family'})).toBe(true)
+  expect(publicAnimationVisible({...base,id:399106,runtime:6,vote_count:undefined})).toBe(true)
+  expect(publicAnimationVisible({...base,id:14518,runtime:32,vote_count:undefined})).toBe(true)
+  expect(publicAnimationVisible({...base,release_year:1969,title:'Винни-Пух',runtime:10,vote_count:undefined})).toBe(true)
+  expect(publicAnimationVisible({...base,tmdb_type:'tv',runtime:11,vote_count:undefined})).toBe(true)
 })

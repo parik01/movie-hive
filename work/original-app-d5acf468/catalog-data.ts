@@ -525,6 +525,9 @@ export function loadCatalogData(workRoot: URL) {
       const source = metadataById.get(Number(key))
       // Do not combine credits from an unrelated movie with a conflicting identity.
       if (!source || !source.imdb_id || !film.imdb_id || source.imdb_id === film.imdb_id) {
+        if (!film.runtime && Number(source?.runtime)>0) film.runtime=source!.runtime
+        if (!film.vote_count && Number(source?.vote_count)>0) film.vote_count=source!.vote_count
+        if (!film.keywords && source?.keywords) film.keywords=source.keywords
         const credits = filmCredits[key]
         film.cast = mergeNames(film.cast, credits?.cast, additionalActors[key], tmdbLocalization[String(film.id)]?.cast)
         if (!film.director && credits?.director) film.director = credits.director
@@ -540,6 +543,8 @@ export function loadCatalogData(workRoot: URL) {
       film.title='Аватар: Легенда о Корре';film.kind='cartoon';film.tmdb_type='tv';film.tmdb_id=33880;film.tvmaze_id=178;film.imdb_id='tt1695360';film.tmdb_seasons='[[1,12],[2,14],[3,13],[4,13]]'
     }
     if(film.id===1595124&&film.tmdb_type==='movie'){film.imdb_id='tt14413964';film.original_language='en';film.playback_quarantined=1}
+    // A live-action drama with animated sequences is not a cartoon.
+    if(film.imdb_id==='tt1808454'||(film.tmdb_type==='movie'&&Number(film.tmdb_id||film.id)===72478))film.kind='movie'
     // Confirmed Western animation; preserve the existing catalog ID and personal history.
     if (film.imdb_id === 'tt6718170' || (film.tmdb_type === 'movie' && Number(film.tmdb_id || film.id) === 502356)) film.kind = 'cartoon'
     const localized = localizedDetails[film.id]

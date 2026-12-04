@@ -3,7 +3,7 @@ import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLab
 import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
 import { narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { compareByRating, currentPopularityScore, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
-import { ERA_POLICY, publicMovieVisible, publicRussianAudioVisible } from './app/cmps/views/film/view/catalog-era'
+import { ERA_POLICY, publicMovieVisible, publicRussianAudioVisible, publicAnimationVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 import { alternateCatalogQuery, createCatalogFilter, filterCatalog, normalizePersonName } from './app/utils/workspace-films'
@@ -249,7 +249,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   const personCredits = createPersonCreditsLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
   const knownActors = new Set(catalog.flatMap(f=>String(f.cast||'').split('|').map(normalizePersonName)).filter(Boolean))
   const personMatches = (film:CatalogFilm, keys:Set<string>) => personCreditKeys(film).some(key=>keys.has(key))
-  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&publicRussianAudioVisible(f)&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
+  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&publicRussianAudioVisible(f)&&publicAnimationVisible(f)&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
   const cartoonIndex=new Map(publicCatalog.filter(f=>f.kind==='cartoon').map(f=>[f.id,cartoonTags(f)]))
@@ -305,7 +305,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     for(const imdb of world.imdbIds??[])indexWorld('i:'+imdb,world)
   }
   for(const film of catalog){
-    if(film.catalog_duplicate_of)continue
+    if(film.catalog_duplicate_of||!publicAnimationVisible(film)||!publicRussianAudioVisible(film))continue
     const keys=['s:'+film.id,...(film.imdb_id?['i:'+film.imdb_id]:[]),
       ...(film.tmdb_type==='tv'?['s:'+(-1000000-Number(film.tvmaze_id))]:['m:'+film.id,'m:'+film.tmdb_id])]
     const candidates=new Set(keys.flatMap(key=>[...(worldCandidates.get(key)??[])]))
@@ -500,13 +500,13 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       case '/api/catalog/item': {
         const { universe, members, known } = seriesFor(id)
         const film = byId.get(id)
-        if (!film) return send({ film: null, related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }) })
-        if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+        if (!film) return send({ film: null, related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }) })
+        if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         return void loadExtra(film).then(async extra => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)
             parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))].filter(item => !knownFilmSeriesFor(item.id)))
-          if (!response.destroyed) send({ film: { ...film, ...extra }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+          if (!response.destroyed) send({ film: { ...film, ...extra }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
       case '/api/catalog/series': {
@@ -514,9 +514,10 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const groups = new Map<string, CatalogSeries>()
         for (const filmId of ids) {
           const { universe, collection, members, known } = seriesFor(filmId)
-          if (members.length < 2) continue
+          const publicMembers=members.filter(item=>publicAnimationVisible(item)&&publicRussianAudioVisible(item))
+          if (publicMembers.length < 2) continue
           const key = known ? `series:${known.key}` : universe ? `universe:${universe.ids[0]}` : `collection:${collection}`
-          groups.set(key, { key, title: known?.title ?? universe?.name ?? members[0].title, members: members.map(summarize) })
+          groups.set(key, { key, title: known?.title ?? universe?.name ?? members[0].title, members: publicMembers.map(summarize) })
         }
         return send([...groups.values()])
       }
