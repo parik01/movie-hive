@@ -348,6 +348,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   }, [sessionId, source?.url])
 
   async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined, fallback = false) {
+    if (film.tmdbId === 1595124 || film.imdbId === 'tt14413964') { request.current?.abort(); setSources([]); setLoading(false); setError('Корректная версия «Сводных сестёр» с русской озвучкой пока не подтверждена. Ошибочный видеопоток отключён.'); return }
     if (!fallback) { attemptedProviders.current.clear(); setFallbackNote('') }
     targetRef.current = target
     const requestedProvider = chooseProvider(selectedProvider)

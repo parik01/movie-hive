@@ -221,6 +221,7 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     }
     const film = byId.get(legacy ? 157336 : Number(url.searchParams.get('id')))
     if (!film) return send(404, { error: 'Карточка не найдена в каталоге.' })
+    if (film.id === 1595124 || (film.tmdb_type === 'movie' && Number(film.tmdb_id) === 1595124)) return send(404, { error: 'Корректная версия «Сводных сестёр» с русской озвучкой пока не подтверждена. Ошибочный видеопоток отключён.' })
 
     const episodic = film.tmdb_type === 'tv' ||
       (film.tmdb_type !== 'movie' && (film.kind === 'tv' || film.kind === 'anime'))
