@@ -71,3 +71,13 @@ describe('personal selections',()=>{
     expect(mock).toHaveBeenCalledWith(expect.stringContaining('selection=personal'),expect.objectContaining({method:'POST',body:'[]'}))
   })
 })
+
+it('requests every media type for actor and director searches even with a stale category',async()=>{
+  const mock=vi.fn(async(_url:string)=>new Response(JSON.stringify(page)))
+  vi.stubGlobal('fetch',mock)
+  await loadCatalogPage({...filters,kind:'cartoon',actor:'Taron Egerton',genre:'cg-childhood',cartoonChannel:'disney'})
+  await loadCatalogPage({...filters,kind:'tv',director:'Christopher Nolan'})
+  for(const [url] of mock.mock.calls){
+    const params=new URLSearchParams(url.split('?')[1]); expect(params.get('kind')).toBe('all');expect(params.get('genre')).toBe('');expect(params.has('cartoonChannel')).toBe(false)
+  }
+})

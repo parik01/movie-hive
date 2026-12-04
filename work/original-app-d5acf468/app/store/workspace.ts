@@ -38,13 +38,14 @@ export function workspaceLocation() {
 function filtersFromLocation(route: string): CatalogFilters {
   const params = new URLSearchParams(route.split('?')[1])
   const page = Number(params.get('page'))
-  const kind = params.get('kind') ?? ''
+  const personSearch = !!(params.get('actor')?.trim() || params.get('director')?.trim())
+  const kind = personSearch ? 'all' : params.get('kind') ?? ''
   const sort = params.get('sort') ?? ''
   const decade = params.get('decade') ?? ''
   const minRating = params.get('minRating') ?? ''
   return {
     query: (params.get('q') ?? '').slice(0, 120),
-    kind: ['movie', 'tv', 'cartoon', 'anime'].includes(kind) ? kind : initialFilters.kind,
+    kind: ['all', 'movie', 'tv', 'cartoon', 'anime'].includes(kind) ? kind : initialFilters.kind,
     genre: (params.get('genre') ?? '').slice(0, 120),
     actor: (params.get('actor') ?? '').slice(0, 120),
     director: (params.get('director') ?? '').slice(0, 120),
@@ -146,6 +147,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     const state = get()
     const switchesCartoon = patch.kind && patch.kind!==state.catalogFilters.kind && (patch.kind==='cartoon'||state.catalogFilters.kind==='cartoon')
     const catalogFilters = { ...state.catalogFilters, ...(switchesCartoon && {genre:'',genres:[],cartoonChannel:undefined,cartoonStudio:undefined,cartoonChildhood:false}), pageNumber: 1, ...patch }
+    if (catalogFilters.actor.trim() || catalogFilters.director.trim()) {
+      catalogFilters.kind = 'all'
+      catalogFilters.cartoonChannel = undefined; catalogFilters.cartoonStudio = undefined; catalogFilters.cartoonChildhood = false
+    } else if ((state.catalogFilters.actor || state.catalogFilters.director) && catalogFilters.kind === 'all') catalogFilters.kind = initialFilters.kind
     set({ catalogFilters })
     if (state.page !== 'catalog' || state.filmPageId !== undefined) return
     const target = catalogPath(catalogFilters)
@@ -154,7 +159,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     else history.pushState(null, '', target)
   },
   browseCatalog(filter) {
-    const catalogFilters = { ...initialFilters, ...(filter.actor || filter.director ? { kind: 'all' } : {}), ...filter }
+    const catalogFilters = { ...initialFilters, ...filter, ...(filter.actor || filter.director ? { kind: 'all' } : {}) }
     set({ catalogFilters })
     get().navigate('catalog')
   },

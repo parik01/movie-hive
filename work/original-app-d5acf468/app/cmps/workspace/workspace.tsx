@@ -287,6 +287,8 @@ export function Workspace() {
   const categoryWarm = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined)
   const excludedKey = useMemo(() => hideWatched ? Object.keys(library.films).filter(id => library.films[id].watched).join(',') : '', [hideWatched, library.films])
   const personal = catalogFilters.personal
+  const personSearch = !!(actor.trim() || director.trim())
+  const unifiedSearch = personSearch || (!!query.trim() && !personal)
   const personalKey = useMemo(() => personal ? Object.keys(library.films).filter(id => library.films[id]?.[personal] && (!hideWatched || !library.films[id].watched)).map(Number).sort((a,b)=>a-b).join(',') : '', [personal, hideWatched, library.films])
   const catalogKey = catalogCacheKey(catalogFilters, excludedKey, personalKey)
   const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey, personalKey)
@@ -712,10 +714,10 @@ export function Workspace() {
             </div>}
           </> : <>
             <div className='workspace-title-row'><div><span className='workspace-eyebrow catalog-eyebrow'>КИНОТЕКА</span><h1>Каталог</h1></div>{activeCatalog && <span className='workspace-catalog-count'>{activeCatalog.total.toLocaleString('ru')} {pluralWorks(activeCatalog.total)}</span>}</div>
-            <div className='catalog-control-panel'><div className='workspace-catalog-tools'><SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={!query.trim() && kind === id}
+            <div className='catalog-control-panel'><div className='workspace-catalog-tools'>{!unifiedSearch && <SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={!query.trim() && kind === id}
                 onPointerEnter={event => { if (event.pointerType === 'mouse' && kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onFocus={() => { if (kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
-                onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>
+                onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>}
               <div className='workspace-search-wrap'>
                 <label className='workspace-search'><Search size={16} /><input aria-label='Поиск по названию, актёру или режиссёру'
                   placeholder='Поиск по всем категориям' maxLength={120} value={query} onChange={event => setCatalogFilters({ query: event.target.value })}
@@ -788,7 +790,7 @@ export function Workspace() {
             <div className='workspace-quick-filters' aria-label='Личные фильтры'>
               <button type='button' className='workspace-actor-filter' aria-pressed={personal === 'watchlist'} onClick={() => setCatalogFilters({ personal: personal === 'watchlist' ? undefined : 'watchlist' })}>Хочу посмотреть</button>
               <button type='button' className='workspace-actor-filter' aria-pressed={personal === 'favorite'} onClick={() => setCatalogFilters({ personal: personal === 'favorite' ? undefined : 'favorite' })}>Любимое</button>
-              {kind==='cartoon'&&<>
+              {!unifiedSearch&&kind==='cartoon'&&<>
                 <Select value={cartoonChannel||'all'} onValueChange={value=>setCatalogFilters({cartoonChannel:value==='all'?undefined:value})}>
                   <SelectTrigger aria-label='Телеканалы мультфильмов' className='workspace-genre-trigger cartoon-category-trigger'><SelectValue placeholder='Телеканалы' /></SelectTrigger>
                   <SelectContent className='workspace-genre-menu cinema-catalog-menu'><SelectItem value='all'>Все телеканалы</SelectItem>{Object.entries(cartoonChannelLabels).filter(([key])=>key===cartoonChannel||!catalog?.cartoonOptions||!!catalog.cartoonOptions.channels[key]).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent>

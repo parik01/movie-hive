@@ -39,7 +39,7 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
 const sharedPages = createSharedCatalogRequest<string, CatalogPage>()
 let serverEraPolicy: boolean | undefined
 export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = [], included: number[] = []) {
-  const globalSearch = !!filters.query.trim() && !filters.personal
+  const globalSearch = !!(filters.actor.trim() || filters.director.trim()) || (!!filters.query.trim() && !filters.personal)
   const params = new URLSearchParams({
     q: filters.query, kind: globalSearch ? 'all' : filters.kind, genre: globalSearch ? '' : filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
     sort: filters.sort ?? '', decade: filters.decade ?? '', minRating: filters.minRating ?? '',
