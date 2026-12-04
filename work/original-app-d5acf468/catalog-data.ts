@@ -1,3 +1,4 @@
+import { choosePlot, cleanPlot } from './catalog-plot'
 import { existsSync, readFileSync } from 'node:fs'
 import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
 import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } from './app/cmps/views/film/view/curated-franchises'
@@ -123,6 +124,11 @@ export function loadCatalogData(workRoot: URL) {
       film.overview = localized.overview
       film.source_wikipedia = ''
       film.game_plot = localized.overview
+    }
+    // Provider plot outranks a Wikipedia lead, even when the lead is Russian.
+    if (localized.overview) {
+      const plot=choosePlot(film.source_wikipedia ? localized.overview : film.overview, localized.overview, film.game_plot)
+      if(plot && plot!==film.overview){film.overview=plot;film.source_wikipedia='';film.game_plot=plot}
     }
     if (!film.cast && localized.cast) film.cast = String(localized.cast)
     if (!film.director && localized.director) film.director = localized.director
@@ -544,7 +550,7 @@ export function loadCatalogData(workRoot: URL) {
     }
     // Preserve the TVmaze catalog IDs and disambiguate the two Office series.
     if(film.imdb_id==='tt0386676'||(film.tmdb_type==='tv'&&Number(film.tvmaze_id)===526)){
-      film.title='Офис (США)';film.tmdb_id=2316;film.tmdb_type='tv';film.imdb_id='tt0386676'
+      film.title='Офис (США)';film.overview='В небольшом филиале бумажной компании в Скрантоне сотрудники пытаются справляться с буднями офиса, нелепыми инициативами начальника Майкла Скотта и собственными отношениями.';film.tmdb_id=2316;film.tmdb_type='tv';film.imdb_id='tt0386676'
       film.search_aliases=[film.search_aliases,'Офис американский','Американский офис','Офис США','The Office US','The Office (US)'].filter(Boolean).join('|')
     }
     if(film.imdb_id==='tt0290978'||(film.tmdb_type==='tv'&&Number(film.tvmaze_id)===1292)){
@@ -560,6 +566,11 @@ export function loadCatalogData(workRoot: URL) {
     if (film.imdb_id === 'tt6718170' || (film.tmdb_type === 'movie' && Number(film.tmdb_id || film.id) === 502356)) film.kind = 'cartoon'
     const localized = localizedDetails[film.id]
     if (localized) Object.assign(film, localized)
+    const reference=film.tmdb_type==='movie'?metadataById.get(Number(film.tmdb_id||film.id)):undefined
+    const referencePlot=reference&&(!reference.imdb_id||!film.imdb_id||reference.imdb_id===film.imdb_id)?reference.overview:undefined
+    const plot=choosePlot(film.overview,film.game_plot,referencePlot)
+    if(plot!==String(film.overview||'')){film.overview=plot;film.source_wikipedia=''}
+    film.game_plot=cleanPlot(film.game_plot)||plot
     if(film.imdb_id==='tt0863136'||(film.tmdb_type==='movie'&&Number(film.tmdb_id||film.id)===14518&&Number(film.release_year)===2006)){film.title='Питер и волк';film.search_aliases=[film.search_aliases,'Петя и волк','Peter and the Wolf'].filter(Boolean).join('|');russianLabels[String(film.tmdb_id||film.id)]={title:'Питер и волк'}}
     if(film.tmdb_type==='tv'&&Number(film.tvmaze_id)>0&&!film.poster_path&&!film.poster_url)film.poster_url='/api/catalog/poster?id='+film.id
     if(process.env.MOVIE_HIVE_TMDB_TOKEN&&film.tmdb_type==='movie'&&Number(film.tmdb_id)>0&&!film.poster_path&&!film.poster_url)film.poster_url='/api/catalog/poster?id='+film.id

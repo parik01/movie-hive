@@ -1,3 +1,4 @@
+import { choosePlot, cleanPlot, isRussianPlot } from './catalog-plot'
 import { createPersonCreditsLookup, personCreditKeys } from './catalog-person-credits'
 import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
 import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
@@ -145,26 +146,54 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const anime = await response.json() as { russian?: string; description?: string; duration?: number; videos?: { kind?: string; url?: string }[] }
         const overview = anime.description?.replace(/\[(?:\/)?(?:character|person|anime|manga|url|spoiler|b|i|s|u|quote|color|size)[^\]]*\]/gi, '').replace(/\[[^\]]*[\u3040-\u30ff\u4e00-\u9fff][^\]]*\]/g, '').trim()
         const trailer = anime.videos?.find(video => video.url && ['trailer', 'pv', 'teaser'].includes(video.kind ?? ''))?.url
-        return { ...(anime.russian && { title: anime.russian }), ...(anime.duration && { runtime: anime.duration }), ...(trailer && { trailer_url: trailer }), ...(overview && { overview, source_wikipedia: '' }) }
+        return { ...(anime.russian && { title: anime.russian }), ...(anime.duration && { runtime: anime.duration }), ...(trailer && { trailer_url: trailer }), ...(cleanPlot(overview) && { overview: choosePlot(overview, film.overview), source_wikipedia: '' }) }
       }
       const token = process.env.MOVIE_HIVE_TMDB_TOKEN
       const tmdbId = Number(film.tmdb_id)
       if (token && Number.isSafeInteger(tmdbId) && tmdbId > 0) {
         const kind = film.tmdb_type === 'tv' ? 'tv' : 'movie'
-        const response = await fetch(`https://api.themoviedb.org/3/${kind}/${tmdbId}?append_to_response=videos`, {
+        const response = await fetch(`https://api.themoviedb.org/3/${kind}/${tmdbId}?append_to_response=videos,external_ids&language=ru-RU`, {
           headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000),
         })
         if (!response.ok) throw new Error('TMDB unavailable')
-        const details = await response.json() as { runtime?: number; episode_run_time?: number[]; belongs_to_collection?: { id: number }; videos?: { results?: { site?: string; key?: string; type?: string; official?: boolean }[] } }
+        const details = await response.json() as { overview?: string; external_ids?: { imdb_id?: string }; runtime?: number; episode_run_time?: number[]; belongs_to_collection?: { id: number }; videos?: { results?: { site?: string; key?: string; type?: string; official?: boolean }[] } }
         const videos = details.videos?.results?.filter(video => video.site === 'YouTube' && video.type === 'Trailer' && /^[\w-]{11}$/.test(video.key ?? '')) ?? []
         const trailer = videos.find(video => video.official) ?? videos[0]
         const runtime = details.runtime || details.episode_run_time?.find(value => value > 0)
-        return { ...(runtime && { runtime }), ...(trailer && { trailer_url: `https://www.youtube.com/watch?v=${trailer.key}` }), ...(kind === 'movie' && Number.isSafeInteger(details.belongs_to_collection?.id) && { tmdb_collection_id: details.belongs_to_collection!.id }) }
+        return { ...(isRussianPlot(details.overview) && (!film.imdb_id || details.external_ids?.imdb_id===film.imdb_id) && { overview: cleanPlot(details.overview), source_wikipedia: '' }), ...(runtime && { runtime }), ...(trailer && { trailer_url: `https://www.youtube.com/watch?v=${trailer.key}` }), ...(kind === 'movie' && Number.isSafeInteger(details.belongs_to_collection?.id) && { tmdb_collection_id: details.belongs_to_collection!.id }) }
       }
       return {}
     })().catch(() => { extraDetails.delete(film.id); return {} })
     if (extraDetails.size >= 500) extraDetails.delete(extraDetails.keys().next().value!)
     extraDetails.set(film.id, task)
+    return task
+  }
+  // Only fetch a missing/invalid Russian plot; avoid an extra network request
+  // for every card. TVmaze's numeric ID is not a TMDB ID.
+  const plotCache=new Map<number,{expires:number;task:Promise<string>}>()
+  function loadRussianPlot(film:CatalogFilm):Promise<string>{
+    if(isRussianPlot(film.overview))return Promise.resolve('')
+    const token=process.env.MOVIE_HIVE_TMDB_TOKEN
+    if(!token||film.id<=-2000000)return Promise.resolve('')
+    const old=plotCache.get(film.id)
+    if(old&&old.expires>Date.now())return old.task
+    const task=(async()=>{
+      const type=film.tmdb_type==='tv'||(film.tmdb_type!=='movie'&&film.kind==='tv')?'tv':'movie'
+      const imdb=String(film.imdb_id||'')
+      if(!/^tt\d+$/.test(imdb))return ''
+      const signal=AbortSignal.timeout(4000)
+      const request=async<T>(path:string):Promise<T>=>{
+        const response=await fetch('https://api.themoviedb.org/3/'+path,{headers:{Authorization:'Bearer '+token},signal})
+        if(!response.ok)throw Error('Plot unavailable')
+        return response.json() as Promise<T>
+      }
+      // Resolve using IMDb rather than guessing from titles or numeric IDs.
+      const match=await request<{movie_results?:{overview?:string}[];tv_results?:{overview?:string}[]}>('find/'+imdb+'?external_source=imdb_id&language=ru-RU')
+      const rows=type==='tv'?match.tv_results:match.movie_results
+      return rows?.length===1&&isRussianPlot(rows[0].overview)?cleanPlot(rows[0].overview):''
+    })().catch(()=>{plotCache.delete(film.id);return ''})
+    if(plotCache.size>=500)plotCache.delete(plotCache.keys().next().value!)
+    plotCache.set(film.id,{expires:Date.now()+300000,task})
     return task
   }
   const byId = new Map([...hiveOnly, ...catalog].map(film => [film.id, film]))
@@ -525,11 +554,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const film = byId.get(id)
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }) })
         if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
-        return void loadExtra(film).then(async extra => {
+        return void Promise.all([loadExtra(film),loadRussianPlot(film)]).then(async ([extra, russianPlot]) => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)
             parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))].filter(item => !knownFilmSeriesFor(item.id)))
-          if (!response.destroyed) send({ film: { ...film, ...extra }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+          if (!response.destroyed) send({ film: { ...film, ...extra, overview: choosePlot(russianPlot, extra.overview, film.overview, film.game_plot) }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
       case '/api/catalog/series': {
