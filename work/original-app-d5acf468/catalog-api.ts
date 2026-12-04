@@ -1,3 +1,4 @@
+import { createCatalogCreditsLookup } from './catalog-credits'
 import { choosePlot, cleanPlot, isRussianPlot } from './catalog-plot'
 import { createPersonCreditsLookup, personCreditKeys } from './catalog-person-credits'
 import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
@@ -121,6 +122,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     episodeCache.set(film.id, record)
     return record.request
   }
+  const loadCredits=createCatalogCreditsLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
   const extraDetails = new Map<number, Promise<Partial<CatalogFilm>>>()
   function loadExtra(film: CatalogFilm): Promise<Partial<CatalogFilm>> {
     const existing = extraDetails.get(film.id)
@@ -135,7 +137,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const photos = Object.fromEntries(cast.flatMap(person => person.name && person.image?.medium ? [[person.name, person.image.medium]] : []))
         const title = show._embedded?.akas?.find(aka => aka.country?.code === 'RU')?.name
         const runtime = show.averageRuntime || show.runtime
-        return { ...(title && { title }), ...(runtime && { runtime }), ...(showId === 19 && { overview: 'Братья Сэм и Дин Винчестеры путешествуют по Америке и охотятся на сверхъестественных существ.' }), ...(cast.length && { cast: cast.map(person => person.name).join('|'), people_photos: JSON.stringify(photos) }) }
+        return { ...(title && ![526,1292].includes(showId) && { title }), ...(runtime && { runtime }), ...(showId === 19 && { overview: 'Братья Сэм и Дин Винчестеры путешествуют по Америке и охотятся на сверхъестественных существ.' }), ...(cast.length && { cast: cast.map(person => person.name).join('|'), people_photos: JSON.stringify(photos) }) }
       }
       if (film.id <= -2000000) {
         const animeId = -2000000 - film.id
@@ -554,11 +556,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const film = byId.get(id)
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }) })
         if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
-        return void Promise.all([loadExtra(film),loadRussianPlot(film)]).then(async ([extra, russianPlot]) => {
+        return void Promise.all([loadExtra(film),loadRussianPlot(film),loadCredits(film)]).then(async ([extra, russianPlot, credits]) => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)
             parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))].filter(item => !knownFilmSeriesFor(item.id)))
-          if (!response.destroyed) send({ film: { ...film, ...extra, overview: choosePlot(russianPlot, extra.overview, film.overview, film.game_plot) }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+          if (!response.destroyed) send({ film: { ...film, ...extra, ...credits, overview: choosePlot(russianPlot, extra.overview, film.overview, film.game_plot) }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
       case '/api/catalog/series': {

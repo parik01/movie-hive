@@ -406,8 +406,8 @@ export function FilmCardDialog() {
                 <span className='film-card-actor-name'>{director}</span>
               </button>)}</div>
             </section>}
-            {film.kind !== 'anime' && film.kind !== 'cartoon' && <section className='film-card-cast' aria-label='Главные актёры'>
-              <h3>В главных ролях</h3>
+            {(cast.length > 0 || (film.kind !== 'anime' && film.kind !== 'cartoon')) && <section className='film-card-cast' aria-label='Главные актёры'>
+              <h3>{film.kind === 'anime' || film.kind === 'cartoon' ? 'Актёрский состав / озвучка' : 'В главных ролях'}</h3>
               {cast.length ? <div className='film-card-actors'>{cast.map(actor => <button key={actor} onClick={() => openFilteredCatalog({ actor })}><span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(actor)}{film.peoplePhotos[actor] && <img src={personPhoto(film.peoplePhotos[actor])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span><span className='film-card-actor-name'>{actor}</span></button>)}</div>
                 : <p className='film-card-muted'>{loading ? 'Загружаем актёров…' : 'Данные об актёрах пока недоступны.'}</p>}
             </section>}

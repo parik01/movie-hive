@@ -559,6 +559,10 @@ export function loadCatalogData(workRoot: URL) {
     // These two historical TMDB movie IDs were replaced by MAL catalog IDs.
     if(film.id===-2000199&&Number(film.release_year)===2001){film.tmdb_type='movie';film.tmdb_id=129;film.imdb_id='tt0245429';film.search_aliases=[film.search_aliases,'Spirited Away'].filter(Boolean).join('|')}
     if(film.id===-2032281&&Number(film.release_year)===2016){film.tmdb_type='movie';film.tmdb_id=372058;film.imdb_id='tt5311514';film.search_aliases=[film.search_aliases,'Your Name','Kimi no Na wa'].filter(Boolean).join('|')}
+    if(film.id===1137350&&film.tmdb_type==='movie'&&Number(film.release_year)===2025){
+      film.imdb_id='tt30840798';film.director='Wes Anderson'
+      film.cast=mergeNames('Benicio del Toro|Mia Threapleton|Michael Cera|Riz Ahmed|Tom Hanks|Bryan Cranston|Mathieu Amalric|Jeffrey Wright|Scarlett Johansson|Richard Ayoade|Benedict Cumberbatch|Rupert Friend|Hope Davis',film.cast)
+    }
     if(film.id===1595124&&film.tmdb_type==='movie'){film.imdb_id='tt14413964';film.original_language='en';film.playback_quarantined=1}
     // A live-action drama with animated sequences is not a cartoon.
     if(film.imdb_id==='tt1808454'||(film.tmdb_type==='movie'&&Number(film.tmdb_id||film.id)===72478))film.kind='movie'
