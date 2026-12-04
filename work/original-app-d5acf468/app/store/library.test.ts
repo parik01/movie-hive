@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { LIBRARY_KEY, completeHistoricalMovies, emptyLibrary, movieReachedCredits, readLibrary, resumablePlayback, selectShowcaseTicket, useLibrary } from './library'
+import { LIBRARY_KEY, completeHistoricalMovies, emptyLibrary, movieReachedCredits, episodeReachedCredits, seriesCompletion, readLibrary, resumablePlayback, selectShowcaseTicket, useLibrary } from './library'
 
 beforeEach(() => {
   localStorage.removeItem(LIBRARY_KEY)
@@ -108,4 +108,29 @@ it('repairs watched-to-credits movie history without touching episodes or manual
   expect(result.films['3']).toEqual(data.films['3'])
   expect(result.films['4']).toEqual(data.films['4'])
   expect(completeHistoricalMovies(result)).toBe(result)
+})
+
+it('completes episodes at credits without prematurely completing short episodes', () => {
+  expect(episodeReachedCredits(1140,1200)).toBe(true)
+  expect(episodeReachedCredits(1139,1200)).toBe(false)
+  expect(episodeReachedCredits(1050,1200,{start:1050,end:1200})).toBe(true)
+  expect(episodeReachedCredits(0,0)).toBe(false)
+})
+it('marks the entire series only after all regular episodes across seasons, not just the finale', () => {
+  const episodes=[{season:0,episode:1},{season:1,episode:1},{season:1,episode:2},{season:2,episode:1}]
+  const details={id:42,title:'Series'}
+  const store=useLibrary.getState()
+  const finish=(target:{season:number;episode:number},list=episodes)=>{
+    const completion=seriesCompletion(useLibrary.getState().films[42],target,list,'[[1,2],[2,1]]')
+    store.recordPlayback(42,target.season+':'+target.episode,{time:0,duration:1200,completed:true,...completion},details)
+  }
+  finish(episodes[3])
+  expect(useLibrary.getState().films[42].watched).toBeUndefined()
+  expect(resumablePlayback(useLibrary.getState().films[42])?.[1].nextEpisode).toEqual(episodes[1])
+  finish(episodes[1])
+  expect(useLibrary.getState().films[42].watched).toBeUndefined()
+  finish(episodes[2])
+  expect(readLibrary(localStorage).films[42].watched).toBe(true)
+  expect(resumablePlayback(useLibrary.getState().films[42])).toBeUndefined()
+  expect(seriesCompletion(undefined,episodes[3],[episodes[3]],'[[1,2],[2,1]]').seriesEnded).toBe(false)
 })

@@ -2,7 +2,7 @@ import { Play } from 'lucide-react'
 import { createWatchActivityTracker, localWatchDay } from '@/store/watch-history'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Film } from '@/vf/utils/films'
-import { episodeKey, isEpisodeComplete, movieReachedCredits, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
+import { episodeKey, episodeReachedCredits, movieReachedCredits, seriesCompletion, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { isRussianDub, isTheaterAudio } from '@/utils/playback-audio'
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
@@ -141,22 +141,20 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     if (useLibrary.getState().ownerId !== libraryOwner) return
     if (!Number.isFinite(video.duration) || video.duration <= 0 || video.currentTime < 1) return
     const key = positionKey(target)
-    const existing = useLibrary.getState().films[film.tmdbId]?.playback?.[key]
-    const reachedCredits = !episodic && !target && movieReachedCredits(video.currentTime, video.duration, source?.credits)
-    if (reachedCredits) {
-      if (existing?.completed && existing.time === 0 && useLibrary.getState().films[film.tmdbId]?.watched) return
-      completed = true
-    }
+    const currentEntry = useLibrary.getState().films[film.tmdbId]
+    const existing = currentEntry?.playback?.[key]
+    const reachedCredits = target ? episodeReachedCredits(video.currentTime, video.duration, source?.credits) :
+      !episodic && movieReachedCredits(video.currentTime, video.duration, source?.credits)
+    if (reachedCredits) completed = true
     if (!completed && existing?.completed && video.currentTime >= video.duration - 1) return
     if (!completed && existing && !existing.completed && existing.time === Math.floor(video.currentTime)
       && existing.duration === Math.round(video.duration)) { lastSaved.current = Date.now(); return }
-    const index = completed && target ? episodes?.findIndex(item => item.season === target.season && item.episode === target.episode) ?? -1 : -1
-    const next = index >= 0 ? episodes?.slice(index + 1).find(item => !isEpisodeComplete(entry, item)) : undefined
+    const completion = completed && target ? seriesCompletion(currentEntry, target, episodes, film.seasonCounts) : undefined
     useLibrary.getState().recordPlayback(film.tmdbId, key, {
       time: completed ? 0 : Math.floor(video.currentTime),
       duration: Math.round(video.duration),
       completed,
-      ...(completed && { nextEpisode: next && { season: next.season, episode: next.episode }, seriesEnded: index >= 0 && !next }),
+      ...(completion ?? (completed ? { nextEpisode: undefined, seriesEnded: false } : {})),
     }, snapshotFilm(film))
     lastSaved.current = Date.now()
   }
@@ -542,7 +540,9 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
             if (preparedKey.current !== key) { preparedKey.current = key; nextPreparation.prepare(key) }
           }
         }
-        if (event.currentTarget === player.current && !event.currentTarget.paused && !event.currentTarget.seeking && Date.now() - lastSaved.current >= 15_000) savePosition(event.currentTarget, playbackTarget)
+        const reached = playbackTarget ? episodeReachedCredits(video.currentTime, video.duration, source?.credits) : !episodic && movieReachedCredits(video.currentTime, video.duration, source?.credits)
+        const saved = useLibrary.getState().films[film.tmdbId]?.playback?.[positionKey(playbackTarget)]
+        if (video === player.current && !video.paused && !video.seeking && (Date.now() - lastSaved.current >= 15_000 || reached && !saved?.completed)) savePosition(video, playbackTarget)
       }}
       onEnded={event => {
         const video = event.currentTarget

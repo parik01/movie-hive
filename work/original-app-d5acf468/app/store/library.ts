@@ -47,15 +47,54 @@ export function latestPlayback(entry: FilmEntry | undefined) {
 }
 export function resumablePlayback(entry: FilmEntry | undefined) {
   const latest = latestPlayback(entry)
+  if (latest && latest[1].completed && latest[1].seriesEnded && latest[1].time === 0) return undefined
   if (latest && (latest[1].time > 0 || latest[1].nextEpisode)) return latest
   return Object.entries(entry?.playback ?? {}).filter(([, position]) => position.time > 0)
     .sort((a, b) => b[1].updatedAt - a[1].updatedAt)[0]
 }
+// Complete an episode at credits; never require the credits themselves to finish.
+// The shorter fallback avoids treating a large part of a short episode as credits.
+export function episodeReachedCredits(time: number, duration: number, credits?: { start: number; end: number }) {
+  return movieReachedCredits(time, duration, credits) &&
+    ((credits && Number.isFinite(credits.start) && Number.isFinite(credits.end) &&
+      credits.start >= duration * .8 && credits.end > credits.start && credits.end <= duration + 1) ||
+      duration - time <= 180)
+}
+
 export function isEpisodeComplete(entry: FilmEntry | undefined, { season, episode }: EpisodeProgress) {
   const marker = entry?.progress
   return !!(entry?.watched || entry?.playback?.[episodeKey(season, episode)]?.completed ||
     (marker && ((season > 0 && marker.season > season) || (marker.season === season && marker.episode >= episode))))
 }
+// Regular episodes determine the series-wide status; specials are optional.
+// Check against the season-count snapshot if available, so a partial provider list
+// cannot accidentally complete an entire series.
+export function seriesCompletion(entry: FilmEntry | undefined, target: EpisodeProgress, episodes: readonly EpisodeProgress[] | undefined, seasonCounts?: string) {
+  const ordered = [...(episodes ?? [])].sort((a,b) => a.season-b.season || a.episode-b.episode)
+  const regular = ordered.filter(e => e.season > 0 && e.episode > 0)
+  const same = (e: EpisodeProgress) => e.season === target.season && e.episode === target.episode
+  const done = (e: EpisodeProgress) => same(e) || isEpisodeComplete(entry,e)
+  const index = ordered.findIndex(same)
+  if (index < 0) return { seriesEnded: false, nextEpisode: undefined }
+  const remaining = regular.filter(e=>!done(e))
+  let completeList = regular.length > 0
+  if (seasonCounts) {
+    try {
+      const counts: unknown = JSON.parse(seasonCounts)
+      if (!Array.isArray(counts)) completeList = false
+      else for (const pair of counts) {
+        if (!Array.isArray(pair) || !Number.isSafeInteger(pair[0]) || !Number.isSafeInteger(pair[1]) || pair[1]<0 || pair[1]>10000) { completeList = false; break }
+        if (pair[0] <= 0) continue
+        const numbers = new Set(regular.filter(e=>e.season===pair[0]).map(e=>e.episode))
+        for (let n=1;n<=pair[1];n++) if(!numbers.has(n)) { completeList = false; break }
+      }
+    } catch { completeList = false }
+  }
+  const seriesEnded = target.season > 0 && completeList && remaining.length === 0
+  const next = seriesEnded ? undefined : remaining.find(e=>e.season>target.season || e.season===target.season && e.episode>target.episode) ?? remaining[0]
+  return { seriesEnded, nextEpisode: next && { season: next.season, episode: next.episode } }
+}
+
 export interface FilmPlaybackPreference {
   provider?: string
   quality?: string
@@ -239,9 +278,12 @@ export const useLibrary = create<LibraryState>((set, get) => {
       const entry = get().films[id]
       const previous = entry?.playback?.[key]
       const next = { ...previous, ...progress, completed: progress.completed || !!previous?.completed, updatedAt: Date.now() }
-      if (previous?.time === next.time && previous.duration === next.duration && previous.completed === next.completed) return
+      const markWatched = progress.completed && (key === 'movie' || progress.seriesEnded === true)
+      if (previous?.time === next.time && previous.duration === next.duration && previous.completed === next.completed &&
+          previous.seriesEnded === next.seriesEnded && previous.nextEpisode?.season === next.nextEpisode?.season &&
+          previous.nextEpisode?.episode === next.nextEpisode?.episode && (!markWatched || entry?.watched)) return
       get().updateFilm(id, { details, playback: { ...entry?.playback, [key]: next },
-        ...(key === 'movie' && progress.completed ? { watched: true } : {}) })
+        ...(markWatched ? { watched: true } : {}) })
     },
     createCollection(name, filmId) {
       const clean = name.trim().slice(0, 60)
