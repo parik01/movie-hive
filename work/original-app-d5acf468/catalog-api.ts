@@ -410,8 +410,10 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const localFind = (text:string,actorFilter=actor) => personalCatalog ? filterCatalog(personalCatalog,text,kind,sourceGenre,actorFilter,director,sourceMoreGenres) : (text.trim()?franchiseSearchCatalog:searchCatalog)(text,kind,sourceGenre,actorFilter,director,sourceMoreGenres)
           // Only resolve full names, not every keystroke or normal title search.
           const nameQuery = normalizePersonName(query)
-          const lookupName = actor || (!director && knownActors.has(nameQuery) && nameQuery.includes(' ') ? query : '')
-          const remoteKeys = !cached && lookupName ? await personCredits(lookupName) : new Set<string>()
+          const cacheFresh = !!cached && cached.expires > Date.now()
+          const plausibleName = /^[\p{L}][\p{L}\p{M}'’. -]+$/u.test(query.trim()) && nameQuery.split(' ').length >= 2 && nameQuery.split(' ').length <= 4
+          const lookupName = actor || (!cacheFresh && !director && plausibleName && (knownActors.has(nameQuery) || localFind(query).length === 0) ? query.trim() : '')
+          const remoteKeys = !cacheFresh && lookupName ? await personCredits(lookupName) : new Set<string>()
           if(response.destroyed)return
           const find = (text: string) => {
             const local = localFind(text)
