@@ -93,7 +93,7 @@ describe('catalog performance regression', () => {
   })
 })
 
-it('curates films before pagination, preserves other media and archived direct lookup', async () => {
+it('curates films and animation before pagination, preserves classics, series and archived direct lookup', async () => {
   const catalog = [
     fixture(5698, { release_year: 1903, vote_count: 10000 }),
     fixture(539, { release_year: 1960, vote_count: 12000 }),
@@ -105,7 +105,8 @@ it('curates films before pagination, preserves other media and archived direct l
     fixture(400006, { release_year: 2020, genres: 'Documentary', vote_count: 300 }),
     fixture(400007, { title: 'Unlocalized', vote_count: 499 }),
     fixture(400008, { title: 'Unlocalized hit', vote_count: 500 }),
-    fixture(400009, { kind: 'cartoon', release_year: 1949, vote_count: 5 }),
+    fixture(400009, { kind: 'cartoon', title: 'Винни-Пух', release_year: 1969, genres: 'Animation, Family', runtime: 10, vote_count: 5 }),
+    fixture(400012, { kind: 'cartoon', title: 'Экспериментальная короткометражка', release_year: 1983, genres: 'Animation', runtime: 12, vote_count: 5 }),
     fixture(400010, { kind: 'tv', release_year: 1965, vote_count: 10 }),
     fixture(400011, { vote_count: '' }),
   ]
