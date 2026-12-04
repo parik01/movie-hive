@@ -2,7 +2,7 @@ import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLab
 import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
 import { narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
 import { compareByRating, currentPopularityScore, compareByPopularity, rankDiscoveryGroup } from './app/cmps/views/film/view/catalog-ranking'
-import { ERA_POLICY, publicMovieVisible } from './app/cmps/views/film/view/catalog-era'
+import { ERA_POLICY, publicMovieVisible, publicRussianAudioVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
 import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
@@ -245,10 +245,10 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
   const searchCatalog = createCatalogFilter(publicCatalog)
-  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
+  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&publicRussianAudioVisible(f)&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
-  const cartoonIndex=new Map(catalog.filter(f=>f.kind==='cartoon'&&!f.catalog_duplicate_of).map(f=>[f.id,cartoonTags(f)]))
+  const cartoonIndex=new Map(publicCatalog.filter(f=>f.kind==='cartoon').map(f=>[f.id,cartoonTags(f)]))
   const cartoonCounts=new Map<string,number>()
   for(const tags of cartoonIndex.values())for(const tag of tags)cartoonCounts.set(tag,(cartoonCounts.get(tag)??0)+1)
   const cartoonGenres=Object.keys(cartoonGenreLabels).filter(key=>cartoonCounts.has('genre:'+key))

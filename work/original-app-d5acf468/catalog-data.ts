@@ -526,7 +526,7 @@ export function loadCatalogData(workRoot: URL) {
     if(film.imdb_id==='tt1695360'||(film.tmdb_type==='tv'&&Number(film.tmdb_id)===33880)){
       film.title='Аватар: Легенда о Корре';film.kind='cartoon';film.tmdb_type='tv';film.tmdb_id=33880;film.tvmaze_id=178;film.imdb_id='tt1695360';film.tmdb_seasons='[[1,12],[2,14],[3,13],[4,13]]'
     }
-    if(film.id===1595124&&film.tmdb_type==='movie'){film.imdb_id='tt14413964';film.original_language='en'}
+    if(film.id===1595124&&film.tmdb_type==='movie'){film.imdb_id='tt14413964';film.original_language='en';film.playback_quarantined=1}
     // Confirmed Western animation; preserve the existing catalog ID and personal history.
     if (film.imdb_id === 'tt6718170' || (film.tmdb_type === 'movie' && Number(film.tmdb_id || film.id) === 502356)) film.kind = 'cartoon'
     const localized = localizedDetails[film.id]

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { loadCatalogPage } from './local-catalog'
-import { legacyArchivedMovieIds, ERA_POLICY, publicMovieVisible } from './catalog-era'
+import { legacyArchivedMovieIds, ERA_POLICY, publicMovieVisible, publicRussianAudioVisible } from './catalog-era'
 afterEach(() => vi.unstubAllGlobals())
 it('uses complete filtered pages from legacy VPS and restores GET when server policy is available', async () => {
   const filters = { query: '', kind: 'movie', genre: '', actor: '', director: '', pageNumber: 1 }
@@ -36,4 +36,16 @@ it('filters the movie category without reducing series coverage',()=>{
   expect(publicMovieVisible({...base,title:'English only',vote_count:500})).toBe(true)
   expect(publicMovieVisible({...base,vote_count:undefined})).toBe(false)
   expect(publicMovieVisible({...base,kind:'tv',vote_count:1,release_year:1960})).toBe(true)
+})
+
+it('hides films with known missing Russian audio, preserves Russian originals and unknown records',()=>{
+  const film={id:42,kind:'movie',tmdb_type:'movie',title:'Фильм',release_year:2020,vote_count:500,original_language:'en'}
+  expect(publicMovieVisible({...film,russian_audio_status:'unavailable'})).toBe(false)
+  expect(publicMovieVisible({...film,russian_audio_status:'unavailable',editorial_classic:1})).toBe(false)
+  expect(publicMovieVisible({...film,russian_audio_status:'unavailable',original_language:'ru'})).toBe(true)
+  expect(publicMovieVisible({...film,russian_audio_status:'available'})).toBe(true)
+  expect(publicMovieVisible(film)).toBe(true)
+  expect(publicMovieVisible({...film,kind:'cartoon',playback_quarantined:1})).toBe(false)
+  expect(publicRussianAudioVisible({...film,kind:'anime',tmdb_type:'movie',russian_audio_status:'unavailable'})).toBe(false)
+  expect(publicRussianAudioVisible({...film,kind:'tv',tmdb_type:'tv',russian_audio_status:'unavailable'})).toBe(true)
 })
