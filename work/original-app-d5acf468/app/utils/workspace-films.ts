@@ -2,6 +2,7 @@ import type { CatalogFilm, CatalogSummary } from '@/cmps/views/film/view/local-c
 import type { Collection, FilmEntry } from '@/store/library'
 import { genreNames } from './film-presentation'
 
+export const normalizePersonName = (text: string) => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const normalize = (text: string) => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase().trim()
 const englishKeys = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`"
 const russianKeys = 'йцукенгшщзхъфывапролджэячсмитьбюё'
@@ -26,8 +27,8 @@ export function createCatalogFilter(catalog: CatalogFilm[]) {
 
 export function filterCatalog(catalog: CatalogFilm[], query: string, kind: string, genre: string, actor = '', director = '', moreGenres: readonly string[] = [], index?: WeakMap<CatalogFilm, SearchFields>) {
   const words = normalize(query).split(/\s+/).filter(Boolean)
-  const actorName = normalize(actor)
-  const directorName = normalize(director)
+  const actorName = normalizePersonName(actor)
+  const directorName = normalizePersonName(director)
   const requestedGenres = [genre, ...moreGenres].filter(Boolean)
   return catalog.filter(item => {
     if (kind !== 'all' && (item.kind || 'movie') !== kind) return false
@@ -39,8 +40,8 @@ export function filterCatalog(catalog: CatalogFilm[], query: string, kind: strin
     }
     const { genres } = fields
     if (!requestedGenres.every(value => genres.includes(value))) return false
-    if (actorName && !(fields.actors ??= item.cast.split('|').map(normalize)).includes(actorName)) return false
-    if (directorName && !(fields.directors ??= String(item.director || '').split('|').map(normalize)).includes(directorName)) return false
+    if (actorName && !(fields.actors ??= String(item.cast || '').split('|').map(normalizePersonName)).includes(actorName)) return false
+    if (directorName && !(fields.directors ??= String(item.director || '').split('|').map(normalizePersonName)).includes(directorName)) return false
     if (!words.length) return true
     const text = fields.text ??= normalize([item.title, item.original_title, item.search_aliases, item.cast, item.director, item.release_year, ...genres.map(name => genreNames[name] || name)].join(' '))
     return words.every(word => text.includes(word))

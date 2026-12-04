@@ -154,7 +154,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     else history.pushState(null, '', target)
   },
   browseCatalog(filter) {
-    const catalogFilters = { ...initialFilters, ...filter }
+    const catalogFilters = { ...initialFilters, ...(filter.actor || filter.director ? { kind: 'all' } : {}), ...filter }
     set({ catalogFilters })
     get().navigate('catalog')
   },

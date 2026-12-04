@@ -30,14 +30,14 @@ export function loadCatalogData(workRoot: URL) {
       kind: film.kind, release_year: film.year, genres: film.genres.map(genre => genre === 'Science-Fiction' ? 'Science Fiction' : genre).join(', '),
       vote_average: '', popularity: 0, poster_path: '', poster_url: film.posterSource,
       backdrop_path: '', imdb_id: curatedImdbIds[film.id] ?? '', tagline: '', overview: film.description,
-      cast: film.cast.slice(0, 4).join('|'),
+      cast: film.cast.join('|'),
     }]
     return metadata ? [{
       id: Number(metadata.id), title: film.title, original_title: metadata.title, kind: 'movie', release_year: metadata.release_year,
       vote_average: metadata.vote_average, popularity: metadata.popularity,
       poster_path: metadata.poster_path, backdrop_path: metadata.backdrop_path,
       genres: metadata.genres, imdb_id: metadata.imdb_id, tagline: metadata.tagline,
-      overview: film.description || metadata.overview, cast: film.cast.slice(0, 4).join('|'),
+      overview: film.description || metadata.overview, cast: film.cast.join('|'),
     }] : []
   })
   const universeAdditions: [number, string][] = [
@@ -517,7 +517,20 @@ export function loadCatalogData(workRoot: URL) {
     tt13443470: 'Уэнсдей|Уэнсдэй|Уэнздей|Wednesday',
     tt7569592: 'Ужасающие приключения Сабрины|Леденящие душу приключения Сабрины|Chilling Adventures of Sabrina',
   }
+  // Merge credits after all catalog restorations, not only for initially empty casts.
+  const mergeNames = (...values: unknown[]) => [...new Map(values.flatMap(v=>String(v||'').split('|')).map(name=>name.trim()).filter(Boolean).map(name=>[name.normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase(),name])).values()].join('|')
   for (const film of localCatalog) {
+    if (film.tmdb_type === 'movie') {
+      const key = String(film.tmdb_id || film.id)
+      const source = metadataById.get(Number(key))
+      // Do not combine credits from an unrelated movie with a conflicting identity.
+      if (!source || !source.imdb_id || !film.imdb_id || source.imdb_id === film.imdb_id) {
+        const credits = filmCredits[key]
+        film.cast = mergeNames(film.cast, credits?.cast, additionalActors[key], tmdbLocalization[String(film.id)]?.cast)
+        if (!film.director && credits?.director) film.director = credits.director
+        if (!film.people_photos && credits?.photos) film.people_photos = JSON.stringify(credits.photos)
+      }
+    }
     const aliases = seriesSearchAliases[String(film.imdb_id)]
     if (aliases) film.search_aliases = [...new Set([String(film.search_aliases || ''), ...aliases.split('|')].filter(Boolean))].join('|')
     if(film.imdb_id==='tt0417299'||(film.tmdb_type==='tv'&&Number(film.tmdb_id)===246)){

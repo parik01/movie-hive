@@ -1,3 +1,4 @@
+import { createPersonCreditsLookup, personCreditKeys } from './catalog-person-credits'
 import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
 import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
 import { narutoMovieMalIds } from './app/cmps/views/film/view/naruto-movies'
@@ -5,7 +6,7 @@ import { compareByRating, currentPopularityScore, compareByPopularity, rankDisco
 import { ERA_POLICY, publicMovieVisible, publicRussianAudioVisible } from './app/cmps/views/film/view/catalog-era'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CATALOG_PAGE_SIZE, similarFilm, type CatalogFilm, type CatalogSeries, type CatalogSummary } from './app/cmps/views/film/view/local-catalog'
-import { alternateCatalogQuery, createCatalogFilter, filterCatalog } from './app/utils/workspace-films'
+import { alternateCatalogQuery, createCatalogFilter, filterCatalog, normalizePersonName } from './app/utils/workspace-films'
 import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, requestedRangerSeason, isCombinedRangers, selectedRangerCounts, requestedSeriesEpisodes, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
 
 import { knownFilmSeriesFor, orderedFilmParts } from './app/cmps/views/film/view/franchise-order'
@@ -245,6 +246,9 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
   const searchCatalog = createCatalogFilter(publicCatalog)
+  const personCredits = createPersonCreditsLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
+  const knownActors = new Set(catalog.flatMap(f=>String(f.cast||'').split('|').map(normalizePersonName)).filter(Boolean))
+  const personMatches = (film:CatalogFilm, keys:Set<string>) => personCreditKeys(film).some(key=>keys.has(key))
   const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&publicRussianAudioVisible(f)&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
@@ -376,7 +380,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       case '/api/catalog': {
         const personalSelection = param('selection') === 'personal'
         if (personalSelection && request.method !== 'POST') return send({error:'Personal selection requires POST'},405)
-        const respond = (excluded: Set<number>, included?: Set<number>) => {
+        const respond = async (excluded: Set<number>, included?: Set<number>) => {
           const decade = Number(param('decade'))
           const minRating = Number(param('minRating'))
           const beforeYear = Number(param('beforeYear'))
@@ -403,7 +407,16 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             : undefined
           const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
           const personalCatalog = included ? [...included].flatMap(id => { const film=byId.get(id); return film && !film.catalog_duplicate_of ? [film] : [] }) : undefined
-          const find = (text: string) => (personalCatalog ? filterCatalog(personalCatalog,text,kind,sourceGenre,actor,director,sourceMoreGenres) : (text.trim()?franchiseSearchCatalog:searchCatalog)(text, kind, sourceGenre, actor, director, sourceMoreGenres))
+          const localFind = (text:string,actorFilter=actor) => personalCatalog ? filterCatalog(personalCatalog,text,kind,sourceGenre,actorFilter,director,sourceMoreGenres) : (text.trim()?franchiseSearchCatalog:searchCatalog)(text,kind,sourceGenre,actorFilter,director,sourceMoreGenres)
+          // Only resolve full names, not every keystroke or normal title search.
+          const nameQuery = normalizePersonName(query)
+          const lookupName = actor || (!director && knownActors.has(nameQuery) && nameQuery.includes(' ') ? query : '')
+          const remoteKeys = !cached && lookupName ? await personCredits(lookupName) : new Set<string>()
+          if(response.destroyed)return
+          const find = (text: string) => {
+            const local = localFind(text)
+            const remote = remoteKeys.size ? localFind(actor ? text : '', '').filter(item=>personMatches(item,remoteKeys)) : []
+            return [...new Map([...local,...remote].map(item=>[item.id,item])).values()]
             .filter(item => {
               if(kind!=='cartoon')return true
               const tags=cartoonIndex.get(item.id)??cartoonTags(item)
@@ -415,6 +428,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
               (!beforeYear || Number(item.release_year) > 0 && Number(item.release_year) < beforeYear) &&
               (!maxRuntime || Number(item.runtime) > 0 && Number(item.runtime) <= maxRuntime) &&
               (!minRating || Number(item.vote_average) >= minRating))
+          }
           let results: CatalogFilm[]
           let alternative: string
           if (cached && cached.expires > Date.now()) {
@@ -463,10 +477,10 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           })
         }
         if (request.method === 'POST') {
-          return void excludedCatalogIds(request).then(ids => { if (!response.destroyed) personalSelection ? respond(new Set<number>(),ids) : respond(ids) })
+          return void excludedCatalogIds(request).then(ids => { if (!response.destroyed) return personalSelection ? respond(new Set<number>(),ids) : respond(ids) })
             .catch(() => { if (!response.destroyed) send({ error: 'Invalid catalog query' }, 400) })
         }
-        return respond(new Set<number>())
+        return void respond(new Set<number>()).catch(() => { if (!response.destroyed) send({error:'Catalog unavailable'},502) })
       }
       case '/api/catalog/preview': {
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', Vary: 'User-Agent' })

@@ -33,3 +33,8 @@ it('accepts only known navigation destinations', () => {
   expect(pageFromHash('#/friends')).toBe('friends')
   expect(pageFromHash('#missing')).toBe('hive')
 })
+
+it('matches complete actor names across movie and television records with punctuation and accents normalized',()=>{
+ const rows=[{...catalog[0],cast:'Taron Egerton|Someone Else'},{...catalog[1],cast:'Taron Egerton'},{...catalog[2],cast:'Taron Egerton Jr.'}]
+ expect(filterCatalog(rows,'','all','','TARON  EGERTON').map(f=>f.id)).toEqual([1,-42])
+})
