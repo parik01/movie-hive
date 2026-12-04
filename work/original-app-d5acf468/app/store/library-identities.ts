@@ -1,0 +1,40 @@
+import type { FilmEntry, LibraryData } from './library'
+import { mergeWatchDays, mergeWatchSessions } from './watch-history'
+export type LibraryAlias = { id:number;sourceImdb?:string;targetImdb?:string;type:string;providerId?:number }
+export type LibraryAliases = Record<string,LibraryAlias>
+const validImdb=(value:unknown)=>/^tt\d+$/.test(String(value||''))
+// Keep explicit newer canonical marks (including false) and fill missing fields
+// from the legacy record. History and completed episode markers are additive.
+function combine(old:FilmEntry,current:FilmEntry|undefined,alias:LibraryAlias):FilmEntry{
+  const next={...old,...current}
+  const playback={...old.playback}
+  for(const [key,p] of Object.entries(current?.playback??{})){
+    const before=playback[key]
+    playback[key]=before?{...(p.updatedAt>=before.updatedAt?p:before),completed:p.completed||before.completed}:p
+  }
+  if(Object.keys(playback).length)next.playback=playback
+  if(old.watchDays||current?.watchDays)next.watchDays=mergeWatchDays(old.watchDays,current?.watchDays)
+  if(old.watchSessions||current?.watchSessions)next.watchSessions=mergeWatchSessions(old.watchSessions,current?.watchSessions)
+  if(old.franchiseAwards||current?.franchiseAwards)next.franchiseAwards={...old.franchiseAwards,...current?.franchiseAwards}
+  if((old.progressUpdatedAt??0)>(current?.progressUpdatedAt??0)){next.progress=old.progress;next.progressUpdatedAt=old.progressUpdatedAt}
+  if(next.details)next.details={...next.details,id:alias.id,tmdb_type:alias.type,...(alias.targetImdb&&{imdb_id:alias.targetImdb}),...(alias.providerId&&{tmdb_id:alias.providerId})}
+  return next
+}
+export function remapLibraryAliases(data:LibraryData,aliases:LibraryAliases):LibraryData{
+  const films={...data.films};const moved=new Map<number,number>()
+  for(const [oldId,entry] of Object.entries(data.films)){
+    const alias=aliases[oldId];if(!alias||!Number.isSafeInteger(alias.id)||alias.id===Number(oldId))continue
+    // Never merge contradictory stable identities, including an old cached record
+    // whose numeric catalog ID was reused. Missing evidence is not a match.
+    const expected=alias.sourceImdb||alias.targetImdb
+    const imdb=entry.details?.imdb_id
+    if(validImdb(imdb)&&expected&&imdb!==expected)continue
+    if(entry.details?.tmdb_type&&entry.details.tmdb_type!==alias.type)continue
+    if(!alias.sourceImdb&&!(expected&&imdb===expected))continue
+    const current=films[alias.id]
+    if(validImdb(current?.details?.imdb_id)&&alias.targetImdb&&current?.details?.imdb_id!==alias.targetImdb)continue
+    films[alias.id]=combine(entry,current,alias);delete films[oldId];moved.set(Number(oldId),alias.id)
+  }
+  if(!moved.size)return data
+  return {...data,films,collections:data.collections.map(c=>({...c,films:[...new Set(c.films.map(id=>moved.get(id)??id))],coverId:c.coverId===undefined?undefined:moved.get(c.coverId)??c.coverId}))}
+}

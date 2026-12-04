@@ -542,6 +542,17 @@ export function loadCatalogData(workRoot: URL) {
     if(film.imdb_id==='tt1695360'||(film.tmdb_type==='tv'&&Number(film.tmdb_id)===33880)){
       film.title='Аватар: Легенда о Корре';film.kind='cartoon';film.tmdb_type='tv';film.tmdb_id=33880;film.tvmaze_id=178;film.imdb_id='tt1695360';film.tmdb_seasons='[[1,12],[2,14],[3,13],[4,13]]'
     }
+    // Preserve the TVmaze catalog IDs and disambiguate the two Office series.
+    if(film.imdb_id==='tt0386676'||(film.tmdb_type==='tv'&&Number(film.tvmaze_id)===526)){
+      film.title='Офис (США)';film.tmdb_id=2316;film.tmdb_type='tv';film.imdb_id='tt0386676'
+      film.search_aliases=[film.search_aliases,'Офис американский','Американский офис','Офис США','The Office US','The Office (US)'].filter(Boolean).join('|')
+    }
+    if(film.imdb_id==='tt0290978'||(film.tmdb_type==='tv'&&Number(film.tvmaze_id)===1292)){
+      film.title='Офис (Великобритания)';film.search_aliases=[film.search_aliases,'Британский офис','Офис UK','The Office UK'].filter(Boolean).join('|')
+    }
+    // These two historical TMDB movie IDs were replaced by MAL catalog IDs.
+    if(film.id===-2000199&&Number(film.release_year)===2001){film.tmdb_type='movie';film.tmdb_id=129;film.imdb_id='tt0245429';film.search_aliases=[film.search_aliases,'Spirited Away'].filter(Boolean).join('|')}
+    if(film.id===-2032281&&Number(film.release_year)===2016){film.tmdb_type='movie';film.tmdb_id=372058;film.imdb_id='tt5311514';film.search_aliases=[film.search_aliases,'Your Name','Kimi no Na wa'].filter(Boolean).join('|')}
     if(film.id===1595124&&film.tmdb_type==='movie'){film.imdb_id='tt14413964';film.original_language='en';film.playback_quarantined=1}
     // A live-action drama with animated sequences is not a cartoon.
     if(film.imdb_id==='tt1808454'||(film.tmdb_type==='movie'&&Number(film.tmdb_id||film.id)===72478))film.kind='movie'

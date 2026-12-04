@@ -168,6 +168,28 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     return task
   }
   const byId = new Map([...hiveOnly, ...catalog].map(film => [film.id, film]))
+  // Expose only catalog identity aliases, never account or viewing data.
+  // Explicit duplicates or unique movie provider IDs can be safely remapped.
+  const aliases: Record<string,{id:number;sourceImdb?:string;targetImdb?:string;type:string;providerId?:number}> = {}
+  const aliasFor = (oldId:number,source:CatalogFilm|undefined,target:CatalogFilm) => {
+    if(oldId===target.id||target.catalog_duplicate_of)return
+    const type=String(target.tmdb_type||'')
+    if(type!=='movie'&&type!=='tv')return
+    if(source?.tmdb_type && source.tmdb_type!==type)return
+    if(source?.imdb_id&&target.imdb_id&&source.imdb_id!==target.imdb_id)return
+    aliases[String(oldId)]={id:target.id,type,...(source?.imdb_id&&{sourceImdb:String(source.imdb_id)}),...(target.imdb_id&&{targetImdb:String(target.imdb_id)}),...(Number(target.tmdb_id)>0&&{providerId:Number(target.tmdb_id)})}
+  }
+  const activeMoviesByProvider = new Map<number,CatalogFilm[]>()
+  for(const film of catalog){
+    if(film.catalog_duplicate_of){
+      const target=byId.get(Number(film.catalog_duplicate_of))
+      if(target)aliasFor(film.id,film,target)
+    }
+    if(film.tmdb_type==='movie'&&!film.catalog_duplicate_of&&Number(film.tmdb_id)>0&&/^tt\\d+$/.test(String(film.imdb_id||''))){
+      const key=Number(film.tmdb_id);const matches=activeMoviesByProvider.get(key)??[];matches.push(film);activeMoviesByProvider.set(key,matches)
+    }
+  }
+  for(const [providerId,matches] of activeMoviesByProvider)if(matches.length===1&&!byId.has(providerId))aliasFor(providerId,undefined,matches[0])
   const animePosters = new Map<number,{expires:number;task:Promise<string|undefined>}>()
   function resolveAnimePoster(id:number,mal:number){
     const cached=animePosters.get(id);if(cached&&cached.expires>Date.now())return cached.task
@@ -351,6 +373,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     const id = Number(param('id'))
 
     switch (route) {
+      case '/api/catalog/library-aliases': return send({version:1,aliases})
       case '/api/catalog/import-match': {
         if (request.method !== 'POST') return send({ error: 'Method not allowed' }, 405)
         return void readImportQueries(request).then(queries => {

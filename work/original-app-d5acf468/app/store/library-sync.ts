@@ -1,3 +1,4 @@
+import { remapLibraryAliases, type LibraryAliases } from './library-identities'
 import { mergeWatchDays, mergeWatchSessions } from './watch-history'
 import { create } from 'zustand'
 import { accountClient } from './account'
@@ -125,6 +126,8 @@ export function startLibrarySync(ownerId: string) {
   let failures = 0
   let lastRefresh = -Infinity
   let patchAvailable = true
+  let aliases: LibraryAliases = {}
+  let aliasRefresh = 0
   const transport = createLibraryTransport<LibraryData>({
     active: isActive,
     empty: emptyLibrary,
@@ -180,12 +183,29 @@ export function startLibrarySync(ownerId: string) {
         const row = await transport.read(forceRefresh && attempt === 0)
         if (!isActive()) return
         const remote = transport.content(row)
-        const merged = mergeLibrary(remote, local, baseline)
+        if(Date.now()>=aliasRefresh){
+          aliasRefresh=Date.now()+60_000
+          try {
+            const response=await fetch('/api/catalog/library-aliases',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(4000)])})
+            if(response.ok){
+              const payload=await response.json()
+              if(payload.version===1&&payload.aliases&&typeof payload.aliases==='object'){aliases=payload.aliases;aliasRefresh=Date.now()+300_000}
+            }
+          } catch { /* Alias lookup must never prevent normal library synchronization. */ }
+        }
+        if(!isActive())return
+        const combined=mergeLibrary(remote, local, baseline)
+        const merged=remapLibraryAliases(combined,aliases)
+        if(merged!==combined){
+          // Keep the original records locally before persisting the repair.
+          const backupKey=storageKey+':before-id-repair'
+          if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,JSON.stringify(combined))
+        }
         if (!equal(merged, remote) && !await transport.write(row, merged)) continue
         if (!isActive()) return
 
         const current = snapshotLibrary(useLibrary.getState())
-        const rebased = equal(current, local) ? merged : mergeLibrary(merged, current, local)
+        const rebased = equal(current, local) ? merged : remapLibraryAliases(mergeLibrary(merged, current, local),aliases)
         applying = true
         try {
           if (!equal(current, rebased) && !useLibrary.getState().replaceSyncedLibrary(ownerId, rebased)) {
