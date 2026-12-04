@@ -47,6 +47,9 @@ export function latestPlayback(entry: FilmEntry | undefined) {
 }
 export function resumablePlayback(entry: FilmEntry | undefined) {
   const latest = latestPlayback(entry)
+  // A completion in the same clock tick can sort behind an older episode.
+  // Do not resurrect any stale resume pointer once the series was completed.
+  if (entry?.watched && Object.values(entry.playback ?? {}).some(position => position.completed && position.seriesEnded && position.time === 0)) return undefined
   if (latest && latest[1].completed && latest[1].seriesEnded && latest[1].time === 0) return undefined
   if (latest && (latest[1].time > 0 || latest[1].nextEpisode)) return latest
   return Object.entries(entry?.playback ?? {}).filter(([, position]) => position.time > 0)
