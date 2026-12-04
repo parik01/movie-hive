@@ -24,6 +24,8 @@ export function publicRussianAudioVisible(film: MovieRecord) {
 const archivedAnimationIds = new Set([72478,13535,19035])
 const archivedAnimationImdb = new Set(['tt1808454','tt0441787','tt0084362'])
 const preservedShorts = new Set([14518,399106,53565,45665,88018,34463,58159])
+// Identified franchise/holiday specials in the existing catalog, independent of votes.
+const preservedAnimationSpecials = new Set([1716604,1780407,1802674,1788735,1750432,1488195,1147411,1550797])
 export function publicAnimationVisible(film: MovieRecord) {
   if (archivedAnimationIds.has(film.id) || archivedAnimationImdb.has(String(film.imdb_id))) return false
   if (film.kind !== 'cartoon') return true
@@ -36,8 +38,13 @@ export function publicAnimationVisible(film: MovieRecord) {
   if (curatedFranchiseIds.has(film.id) || film.editorial_classic === 1 || preservedShorts.has(film.id)) return true
   const tags = cartoonTags(film as CatalogSummary)
   const curated = [...tags].some(tag=>tag.startsWith('studio:') || tag.startsWith('channel:') || tag==='classic:childhood')
-  if (curated) return true
   if (/\b(?:experimental (?:short|film|animation)|music video|abstract animation)\b|(?:экспериментальн\p{L}*|абстрактн\p{L}*)\s+(?:короткометраж\p{L}*|анимац\p{L}*|фильм\p{L}*)|музыкальн\p{L}*\s+(?:клип|видеоклип)/iu.test(description)) return false
+  if (curated || preservedAnimationSpecials.has(film.id)) return true
+  // A real TV/holiday special is not experimental animation. Keep explicitly
+  // labelled specials without imposing the feature-film audience threshold.
+  const special = /(?:^|[,|;]\s*)(?:tv special|television special|holiday special|christmas special|halloween special|animated special)(?:\s*[,|;]|$)/i.test(keywords)
+  const specialTitle = /\b(?:christmas special|halloween special|holiday special|tv special)\b|(?:рождественск\p{L}*|новогодн\p{L}*|праздничн\p{L}*)\s+спецвыпуск|спецвыпуск/iu.test(String(film.title||'')+' '+String(film.original_title||''))
+  if ((special || specialTitle) && genres.includes('Animation')) return true
   const runtime = Number(film.runtime)
   const votes = Number(film.vote_count)
   const localized = /[А-Яа-яЁё]/.test(String(film.title||''))

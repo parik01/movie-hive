@@ -64,3 +64,13 @@ it('archives experimental shorts and hybrid misclassifications without losing kn
   expect(publicAnimationVisible({...base,release_year:1969,title:'Винни-Пух',runtime:10,vote_count:undefined})).toBe(true)
   expect(publicAnimationVisible({...base,tmdb_type:'tv',runtime:11,vote_count:undefined})).toBe(true)
 })
+
+it('keeps actual animated specials even with few votes or a short runtime, but not experimental clips',()=>{
+  const base={id:42,kind:'cartoon',tmdb_type:'movie',title:'Мультфильм',release_year:2025,genres:'Animation, Comedy',runtime:22,vote_count:10}
+  expect(publicAnimationVisible({...base,id:1788735})).toBe(true)
+  expect(publicAnimationVisible({...base,keywords:'television special'})).toBe(true)
+  expect(publicAnimationVisible({...base,title:'Рождественский спецвыпуск'})).toBe(true)
+  expect(publicAnimationVisible({...base,keywords:'tv special, music video'})).toBe(false)
+  expect(publicAnimationVisible({...base,keywords:'tv special',overview:'An experimental short film'})).toBe(false)
+  expect(publicAnimationVisible({...base,id:13535,keywords:'tv special'})).toBe(false)
+})
