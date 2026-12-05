@@ -1,3 +1,4 @@
+import { CatalogBrand } from './catalog-brand'
 import { useEffect, useMemo, useState } from 'react'
 import { Film as FilmIcon, Trophy, CheckCircle2, ArrowLeft } from 'lucide-react'
 import { useLibrary } from '@/store/library'
@@ -34,7 +35,7 @@ export default function FranchisePage({id,scope}:{id:number;scope:Scope}) {
   const next=content?.items.find(x=>!watched(x.id))
   const source=details?.film?new Film(details.film):undefined
   return <main className='workspace-page hive-franchise-page' data-page='franchise'>
-    <header className='hive-franchise-nav'><a href={'/film/'+id}><ArrowLeft size={18}/> К произведению</a><a href='/catalog'>Каталог</a></header>
+    <header className='hive-franchise-nav'><CatalogBrand native/><a href={'/film/'+id}><ArrowLeft size={18}/> К произведению</a></header>
     <div className='workspace-content'>
     {error?<section role='alert'><h1>Не удалось открыть франшизу</h1><button type='button' className='workspace-primary' onClick={()=>setRetry(v=>v+1)}>Повторить</button></section>:!content?<p role='status'>Загружаем произведения…</p>:<>
     <section className='hive-franchise-hero'>

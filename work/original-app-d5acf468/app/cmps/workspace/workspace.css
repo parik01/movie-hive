@@ -1136,3 +1136,16 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
   .account-profile-modal .profile-settings-form button{min-height:44px;max-width:100%;white-space:normal}
 }
 @media(max-width:360px){.workspace-page .workspace-content{padding-inline:8px}.catalog-control-panel .workspace-quick-filters button{font-size:11px}.profile-collection-shelves .profile-collection-cover{padding:9px}.profile-diary-identity .profile-club-stats{gap:4px}.profile-club-stats>div{min-width:0;padding:6px}.profile-club-stats>div strong{font-size:21px}}
+
+/* Persistent catalog shortcut above the card, including nested and modal cards. */
+.film-card-site-header{position:sticky;top:0;z-index:11;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;box-sizing:border-box;padding:10px var(--film-page-gutter,24px);padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--cinema-line);background:var(--cinema-surface);color:var(--cinema-ink)}
+.film-card-site-header .workspace-brand,.hive-franchise-nav .workspace-brand{color:var(--cinema-muted);display:inline-flex;align-items:baseline;gap:4px;flex-wrap:wrap;line-height:1.15}
+.film-card-site-header .workspace-brand strong,.hive-franchise-nav .workspace-brand strong{color:var(--cinema-ink)}
+.film-card-site-header .film-card-page-back,.film-card-modal-page .film-card-site-header .film-card-close{position:static;flex-shrink:0;margin:0}
+.film-card-page .film-card-site-header+.film-card-scroll{padding-top:clamp(34px,9vh,100px)}
+.film-card-page .film-card-page-player h3{scroll-margin-top:80px}
+.workspace-film-opening>.workspace-content{padding-top:clamp(34px,12dvh,140px)}
+.hive-franchise-nav{position:sticky;top:0;z-index:4}
+.hive-catalog-brand{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));z-index:61;pointer-events:auto;background:var(--cinema-surface);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);padding:9px 12px;color:var(--cinema-muted)}
+.hive-catalog-brand strong{color:var(--cinema-ink)}
+@media(max-width:660px){.film-card-site-header{padding-inline:12px;min-height:54px;gap:8px}.film-card-site-header .workspace-brand strong,.hive-franchise-nav .workspace-brand strong,.hive-catalog-brand strong{font-size:18px}.film-card-site-header .film-card-page-back{font-size:12px;min-height:36px;padding:0 8px}.film-card-page .film-card-site-header+.film-card-scroll{padding-top:20px}.hive-catalog-brand{left:10px;top:max(8px,env(safe-area-inset-top))}}

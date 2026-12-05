@@ -1,3 +1,4 @@
+import { CatalogBrand } from './catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from './collection-access'
 import { cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from '../views/film/view/cartoon-filters'
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -639,7 +640,7 @@ export function Workspace() {
         <DrapeBackground className='workspace-drape' wind={0.55} interactionRef={contentRef} paused={!!selectedFilm || catalogCovered}>{null}</DrapeBackground>
       </Suspense>}
       <header className='workspace-header'>
-        <a href='/catalog' className='workspace-brand' onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('catalog') }}>Что смотреть <strong>будем?</strong></a>
+        <CatalogBrand/>
         <SlidingNavigation />
         <WorkspaceSettings />
       </header>

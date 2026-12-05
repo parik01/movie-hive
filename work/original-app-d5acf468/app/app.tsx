@@ -1,3 +1,4 @@
+import { CatalogBrand } from './cmps/workspace/catalog-brand'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WorkspaceToast } from './store/toast'
 import { ThemeProvider } from './cmps/layout/theme'
@@ -23,7 +24,7 @@ function FilmOpening() {
   if (filmPageId === undefined) return <p className='workspace-route-notice' role='status'>Открываем карточку…</p>
   const poster = selectedFilm && posterUrl(selectedFilm)
   return <main className='workspace-page workspace-film-opening' aria-label='Страница фильма'>
-    <button type='button' className='film-card-page-back' onClick={closeFilm}>{filmHasBack ? '← Назад' : '← В каталог'}</button>
+    <header className='film-card-site-header'><CatalogBrand/><button type='button' className='film-card-page-back' onClick={closeFilm}>{filmHasBack ? '← Назад' : '← В каталог'}</button></header>
     <div className='workspace-content'>
       <div className='workspace-film-opening-summary'>
         {poster && <img src={poster} width={150} height={225} alt='' />}

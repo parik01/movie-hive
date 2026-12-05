@@ -1,3 +1,4 @@
+import { CatalogBrand } from '../workspace/catalog-brand'
 import { useEffect } from 'react'
 import { Clapperboard, Heart, Search, Settings, Shuffle } from 'lucide-react'
 import { useWorkspace } from '@/store/workspace'
@@ -38,7 +39,8 @@ export const Navbar = () => {
   }, [page, selectedFilm, settingsOpen, favoritesOpen, setSearchOpen])
   if (page !== 'hive') return null
 
-  return (
+  return (<>
+    <CatalogBrand className='hive-catalog-brand' />
     <div className='workspace-hive-nav pointer-events-none fixed inset-x-0 bottom-0 z-60 flex w-full flex-row items-center justify-between gap-1 p-3 md:top-0 md:bottom-auto md:justify-end md:px-9 md:py-9'>
       <button type='button' className='workspace-menu-trigger pointer-events-auto' aria-label='Быстрый поиск' title='Быстрый поиск (/)' aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}><Search size={18} aria-hidden='true' /><span>Поиск</span></button>
       <button className='workspace-menu-trigger pointer-events-auto' aria-label='Случайный фильм' title='Случайный фильм' onClick={() => setRandomOpen(true)}>
@@ -98,5 +100,5 @@ export const Navbar = () => {
       </div>
 
     </div>
-  )
+  </>)
 }

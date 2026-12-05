@@ -1,3 +1,4 @@
+import { CatalogBrand } from '../../../workspace/catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from '../../../workspace/collection-access'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Check, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, X } from 'lucide-react'
@@ -37,16 +38,16 @@ function FilmHeaderArtwork({ backdrop, poster }: { backdrop: string; poster: str
   </div>
 }
 
-function FilmFrame({ page, hasBack, close, children }: { page: boolean; hasBack: boolean; close: () => void; children: ReactNode }) {
+function FilmFrame({ page, hasBack, close, onCatalog, children }: { page: boolean; hasBack: boolean; close: () => void; onCatalog: () => void; children: ReactNode }) {
   if (page) return <main className='film-card-dialog film-card-page' aria-label='Страница фильма'>
-    <button type='button' className='film-card-page-back' onClick={close}>{hasBack ? '← Назад' : '← В каталог'}</button>
+    <header className='film-card-site-header'><CatalogBrand onNavigate={onCatalog}/><button type='button' className='film-card-page-back' onClick={close}>{hasBack ? '← Назад' : '← В каталог'}</button></header>
     {children}
   </main>
   return <Dialog.Portal>
     <Dialog.Overlay className='film-card-overlay' />
     <Dialog.Content className='film-card-dialog film-card-page film-card-modal-page' aria-describedby='film-card-description'
       onPointerMove={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}>
-      <Dialog.Close className='film-card-close' aria-label='Закрыть карточку'><X size={20} /></Dialog.Close>
+      <header className='film-card-site-header'><CatalogBrand onNavigate={onCatalog}/><Dialog.Close className='film-card-close' aria-label='Закрыть карточку'><X size={20} /></Dialog.Close></header>
       {children}
     </Dialog.Content>
   </Dialog.Portal>
@@ -269,7 +270,7 @@ export function FilmCardDialog() {
   }
 
   return <Dialog.Root open={open} onOpenChange={value => { if (!value) close() }}>
-    {open && <FilmFrame page={isCatalogPage} hasBack={filmHasBack} close={close}>
+    {open && <FilmFrame page={isCatalogPage} hasBack={filmHasBack} close={close} onCatalog={() => { if (hiveOpen) closeHive() }}>
         <div className='film-card-scroll' ref={scrollRef}>
         <FilmHeaderArtwork key={JSON.stringify([filmId, backdrop, poster])}
           backdrop={backdrop} poster={poster} />
