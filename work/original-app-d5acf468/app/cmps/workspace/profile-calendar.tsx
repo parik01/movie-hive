@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLibrary } from '@/store/library'
 
+export function calendarIntensity(count: number) { return count <= 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4 }
+
 export function ProfileCalendar({ titles = {} }: { titles?: Record<string, string> }) {
   const films = useLibrary(state => state.films)
   const [offset, setOffset] = useState(0)
@@ -43,10 +45,11 @@ export function ProfileCalendar({ titles = {} }: { titles?: Record<string, strin
       {Array.from({length:(month.getDay() + 6) % 7}, (_, index) => <i key={index} aria-hidden='true'/>)}
       {Array.from({length:new Date(year,monthIndex + 1,0).getDate()}, (_, index) => {
         const day = index + 1, titles = counts.get(day) ?? [], count = titles.length
-        return <button type='button' key={day} data-active={count > 0 || undefined} aria-label={`${day}: ${titles.join(', ') || 'Нет просмотров'}`} aria-pressed={activeDay === day} onMouseEnter={() => setActiveDay(day)} onMouseLeave={() => setActiveDay(current => current === day ? undefined : current)} onFocus={() => setActiveDay(day)} onClick={() => setActiveDay(day)}>{day}{count > 0 && <small>{count}</small>}</button>
+        return <button type='button' key={day} data-intensity={calendarIntensity(count)} aria-label={`${day}: ${titles.join(', ') || 'Нет просмотров'}`} aria-pressed={activeDay === day} onClick={() => setActiveDay(current => current === day ? undefined : day)}>{day}</button>
       })}
     </div>
-    {activeDay !== undefined && <div className='profile-calendar-detail' role='status'><strong>{new Date(year, monthIndex, activeDay).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</strong>{counts.get(activeDay)?.length ? <ul>{counts.get(activeDay)!.map((title, index) => <li key={index}>{title}</li>)}</ul> : <p>Нет зафиксированного воспроизведения</p>}</div>}
+    <div className='profile-calendar-legend' aria-hidden='true'><span>Меньше</span>{[0,1,2,3,4].map(level=><i key={level} data-intensity={level}/>)}<span>Больше</span></div>
+    <div className='profile-calendar-detail' role='status'>{activeDay !== undefined ? <><strong>{new Date(year, monthIndex, activeDay).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</strong>{counts.get(activeDay)?.length ? <ul>{counts.get(activeDay)!.map((title, index) => <li key={index}>{title}</li>)}</ul> : <p>Нет зафиксированного воспроизведения</p>}</> : <p>Выберите день, чтобы увидеть просмотры.</p>}</div>
     <p className='workspace-results-label'>Учитывается фактическое воспроизведение на сайте от 30 секунд. Ручные отметки не учитываются.</p>
     <p>{count} просмотров · {counts.size} активных дней</p>
   </section>

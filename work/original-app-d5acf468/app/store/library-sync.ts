@@ -25,6 +25,9 @@ function mergeFields<T extends object>(remote: T, local: T, baseline: T): T {
   const result = { ...remote }
   for (const key of new Set([...Object.keys(baseline), ...Object.keys(local)] as (keyof T)[])) {
     if (equal(local[key], baseline[key])) continue
+    // Missing fields from stale/incomplete local snapshots are not explicit removals.
+    // A user can still clear marks using false, or clear text with an empty string.
+    if (local[key] === undefined && ['favorite','watchlist','watched'].includes(String(key))) continue
     result[key] = local[key]
   }
   return result
@@ -258,6 +261,10 @@ export function startLibrarySync(ownerId: string) {
     schedule(0)
   }
   const onVisibility = () => { if (!document.hidden) refresh() }
+  const onStorage = (event: StorageEvent) => {
+    if(event.key===storageKey){refreshRequested=true;failures=0;schedule(0)}
+  }
+  window.addEventListener('storage',onStorage)
   window.addEventListener('focus', refresh)
   window.addEventListener('online', reconnect)
   document.addEventListener('visibilitychange', onVisibility)
@@ -266,6 +273,7 @@ export function startLibrarySync(ownerId: string) {
     controller.abort()
     clearTimeout(timer)
     unsubscribe()
+    window.removeEventListener('storage',onStorage)
     window.removeEventListener('focus', refresh)
     window.removeEventListener('online', reconnect)
     document.removeEventListener('visibilitychange', onVisibility)

@@ -807,9 +807,16 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 @media(max-width:650px){.profile-favorite-shelf ul{grid-template-columns:repeat(4,minmax(0,1fr))}.profile-favorite-shelf li:nth-child(n+5){display:none}}
 @media(max-width:380px){.profile-favorite-shelf ul{grid-template-columns:repeat(3,minmax(0,1fr))}.profile-favorite-shelf li:nth-child(n+4){display:none}}
 .profile-calendar-panel .profile-watch-calendar>button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:32px;min-width:0;border:1px solid var(--cinema-line);border-radius:7px;background:var(--cinema-raised);color:var(--cinema-ink);font-size:11px;cursor:pointer}
-.profile-calendar-panel .profile-watch-calendar>button[data-active]{background:color-mix(in srgb,var(--cinema-accent) 18%,var(--cinema-raised));border-color:var(--cinema-accent)}
+.profile-calendar-panel [data-intensity="1"]{--calendar-strength:18%}
+.profile-calendar-panel [data-intensity="2"]{--calendar-strength:36%}
+.profile-calendar-panel [data-intensity="3"]{--calendar-strength:57%}
+.profile-calendar-panel [data-intensity="4"]{--calendar-strength:82%}
+.profile-calendar-panel .profile-watch-calendar>button[data-intensity]:not([data-intensity="0"]),.profile-calendar-legend>i[data-intensity]:not([data-intensity="0"]){background:color-mix(in srgb,var(--cinema-accent) var(--calendar-strength),var(--cinema-raised));border-color:color-mix(in srgb,var(--cinema-accent) var(--calendar-strength),var(--cinema-line))}
+.profile-calendar-panel .profile-watch-calendar>button:is([data-intensity="3"],[data-intensity="4"]){color:var(--cinema-ink);font-weight:700;text-shadow:0 1px 3px #0008}
+.profile-calendar-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:8px;font-size:10px;color:var(--workspace-muted)}
+.profile-calendar-legend>i{width:12px;height:12px;border:1px solid var(--cinema-line);border-radius:3px;background:var(--cinema-raised)}
 .profile-calendar-panel .profile-watch-calendar>button:hover,.profile-calendar-panel .profile-watch-calendar>button[aria-pressed=true]{outline:1px solid var(--cinema-accent);outline-offset:1px}
-.profile-calendar-detail{margin:8px 0;padding:10px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-raised);color:var(--cinema-ink);font-size:12px}
+.profile-calendar-detail{margin:8px 0;padding:10px;height:100px;box-sizing:border-box;overflow-y:auto;overflow-wrap:anywhere;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-raised);color:var(--cinema-ink);font-size:12px}
 .profile-calendar-detail ul{display:grid;gap:4px;margin-top:5px;list-style:disc;padding-inline-start:17px}
 .workspace-page[data-page=profile]{--workspace-panel:var(--cinema-surface);--workspace-line:var(--cinema-line);--workspace-muted:var(--cinema-muted);--workspace-ink:var(--cinema-ink);--workspace-accent:var(--cinema-accent);--workspace-hover:var(--cinema-raised)}
 .workspace-page[data-page=profile] :is(.profile-diary-record,.profile-calendar-panel,.profile-favorite-shelf,.profile-continue,.profile-taste-grid>section){border-color:var(--cinema-line);background:var(--cinema-surface);color:var(--cinema-ink)}

@@ -601,6 +601,8 @@ export function Workspace() {
     setProfileSection('library')
     setLibraryFilter(filter)
     setCollectionId(collection)
+    // Entering a shelf should never silently keep another shelf's filters.
+    setProfileQuery('');setProfileKind('all');setProfilePage(1)
   }
   const openProfileSection = (section: 'achievements' | 'progress' | 'taste') => {
     if (profileSection === section) return
@@ -672,7 +674,7 @@ export function Workspace() {
               <button className='workspace-profile-extra' aria-pressed={profileSection === 'progress'} onClick={() => openProfileSection('progress')}>Прогресс</button>
               <button className='workspace-profile-extra' aria-pressed={profileSection === 'taste'} onClick={() => openProfileSection('taste')}>Статистика</button>
             </SlidingSelection>
-            {showingDiary && libraryFilter === 'diary' && favoriteShelf.length > 0 && <section className='profile-favorite-shelf'><div className='profile-favorite-heading'><h2>Любимое</h2><button type='button' className='profile-diary-section-link' onClick={() => openLibrary('favorite')}>Все →</button></div><ul>{favoriteShelf.map(item => <li key={item.id}><button type='button' title={item.title} aria-label={`Открыть: ${item.title}`} onClick={() => useWorkspace.getState().openFilm(new Film(item))}><DiaryPoster film={new Film(item)} /><span>{item.title}</span></button></li>)}</ul></section>}
+            {showingDiary && libraryFilter === 'diary' && favoriteShelf.length > 0 && <section className='profile-favorite-shelf'><div className='profile-favorite-heading'><h2>Любимое</h2><button type='button' className='profile-diary-section-link' onClick={() => openLibrary('favorite')}>Все ({saved.filter(item => library.films[item.id]?.favorite).length}) →</button></div><ul>{favoriteShelf.map(item => <li key={item.id}><button type='button' title={item.title} aria-label={`Открыть: ${item.title}`} onClick={() => useWorkspace.getState().openFilm(new Film(item))}><DiaryPoster film={new Film(item)} /><span>{item.title}</span></button></li>)}</ul></section>}
             {showingDiary && libraryFilter === 'diary' && !!continueFilms.length && <section className='profile-continue' aria-labelledby='profile-continue-title'>
               <h2 id='profile-continue-title'>Продолжить просмотр</h2>
               <ul>{continueFilms.map(({ item, label, percent }) => <li key={item.id}>
