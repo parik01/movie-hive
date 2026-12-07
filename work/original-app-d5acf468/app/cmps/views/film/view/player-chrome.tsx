@@ -15,9 +15,9 @@ function formatTime(seconds: number) {
   const minutes = Math.floor(total / 60) % 60
   return (hours ? hours + ':' + String(minutes).padStart(2, '0') : String(minutes)) + ':' + String(total % 60).padStart(2, '0')
 }
-export function PlayerChrome({ children, videoRef, session, available, loading, previous, next, settings, error, segments, upNext }: {
+export function PlayerChrome({ children, videoRef, session, available, loading, previous, next, settings, error, recoveryStatus, segments, upNext }: {
   children: ReactNode; videoRef: RefObject<HTMLVideoElement | null>; session: string; available: boolean; loading: boolean;
-  previous?: PartNavigation; next?: PartNavigation; settings: PlayerSetting[]; error?: string; segments?: Pick<PlaybackSource, 'intro' | 'credits'>;
+  previous?: PartNavigation; next?: PartNavigation; settings: PlayerSetting[]; error?: string; recoveryStatus?:string; segments?: Pick<PlaybackSource, 'intro' | 'credits'>;
   upNext?: { label: string; seconds?: number; open: () => void; cancel: () => void }
 }) {
   const surface = useRef<HTMLDivElement>(null)
@@ -233,7 +233,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         {next && <button type='button' className='hive-player-side-next' title={next.title} aria-label={next.title} disabled={loading} onClick={next.open}><ChevronRight size={30}/></button>}
       </div>}
       {!available && loading && <p className='hive-player-wait' role='status'>Подключаем видео…</p>}
-      {!!error && !available && <p className='hive-player-wait' role='status'>{error}</p>}
+      {!!(error||recoveryStatus) && <p className='hive-player-wait' role='status' style={{pointerEvents:'none'}}>{error||recoveryStatus}</p>}
     </div>
     {!native && (available || loading || fullscreen || expanded) && <div className='hive-player-controls'>
       <div className='hive-player-timeline-wrap' onPointerMove={event=>{if(!state.duration)return;const r=event.currentTarget.getBoundingClientRect();setHoverTime(Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(1,r.width)))*state.duration)}} onPointerLeave={()=>setHoverTime(undefined)}><div className='hive-player-buffer' aria-hidden='true'>{buffered.map((range,i)=><span key={i} style={{left:range.start+'%',width:(range.end-range.start)+'%'}}/>)}<span className='hive-player-played' style={{width:state.duration?Math.min(100,state.time/state.duration*100)+'%':'0%'}}/></div>{hoverTime!==undefined&&state.duration>0&&<span className='hive-player-hover-time' style={{left:Math.max(5,Math.min(95,hoverTime/state.duration*100))+'%'}}>{formatTime(hoverTime)}</span>}<input className='hive-player-timeline' aria-label='Позиция воспроизведения' type='range' min={0} max={state.duration || 1} step={0.1}
