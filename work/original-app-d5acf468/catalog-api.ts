@@ -471,7 +471,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const remoteKeys = !cacheFresh && lookupName ? await personCredits(lookupName) : new Set<string>()
           if(response.destroyed)return
           const find = (text: string) => {
-            const local = localFind(text)
+            const local = [...localFind(text), ...(!actor && !director && plausibleName && knownActors.has(nameQuery) ? localFind('',text) : [])]
             const remote = remoteKeys.size ? localFind(actor ? text : '', '').filter(item=>personMatches(item,remoteKeys)) : []
             return [...new Map([...local,...remote].map(item=>[item.id,item])).values()]
             .filter(item => {

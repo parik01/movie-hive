@@ -524,6 +524,8 @@ export function loadCatalogData(workRoot: URL) {
     tt7569592: 'Ужасающие приключения Сабрины|Леденящие душу приключения Сабрины|Chilling Adventures of Sabrina',
   }
   // Merge credits after all catalog restorations, not only for initially empty casts.
+  // Verified Oscar Isaac credits missing from the imported cast snapshots.
+  const oscarIsaacCredits:Record<string,string>={"12113":"tt0758774","20662":"tt0955308","23629":"tt0978764","64690":"tt0780504","140607":"tt2488496","181808":"tt2527336","181812":"tt2527338","300668":"tt2798920","324857":"tt4633694","399361":"tt1488606","491472":"tt6938828","493551":"tt5208252","569094":"tt9362722","639721":"tt11125620","643532":"tt11196036"}
   const mergeNames = (...values: unknown[]) => [...new Map(values.flatMap(v=>String(v||'').split('|')).map(name=>name.trim()).filter(Boolean).map(name=>[name.normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase(),name])).values()].join('|')
   for (const film of localCatalog) {
     if (film.tmdb_type === 'movie') {
@@ -547,6 +549,9 @@ export function loadCatalogData(workRoot: URL) {
     }
     if(film.imdb_id==='tt1695360'||(film.tmdb_type==='tv'&&Number(film.tmdb_id)===33880)){
       film.title='Аватар: Легенда о Корре';film.kind='cartoon';film.tmdb_type='tv';film.tmdb_id=33880;film.tvmaze_id=178;film.imdb_id='tt1695360';film.tmdb_seasons='[[1,12],[2,14],[3,13],[4,13]]'
+    }
+    if((oscarIsaacCredits[String(film.id)]&&film.imdb_id===oscarIsaacCredits[String(film.id)])||(film.id===1062722&&Number(film.release_year)===2025&&film.original_title==='Frankenstein')){
+      film.cast=mergeNames(film.cast,'Oscar Isaac')
     }
     if(film.imdb_id==='tt7631058'||(film.tmdb_type==='tv'&&Number(film.tvmaze_id)===33352)){
       film.title='Властелин колец: Кольца власти'

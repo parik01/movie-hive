@@ -2,7 +2,18 @@ import type { CatalogFilm, CatalogSummary } from '@/cmps/views/film/view/local-c
 import type { Collection, FilmEntry } from '@/store/library'
 import { genreNames } from './film-presentation'
 
-export const normalizePersonName = (text: string) => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const normalizeName = (text: string) => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const personAliasGroups = [
+  ['Oscar Isaac','Оскар Айзек','Оскар Исаак','Оскар Исаак Эрнандес Эстрада','Óscar Isaac Hernández Estrada'],
+  ['Taron Egerton','Тэрон Эджертон','Тарон Эджертон'],
+  ['Ethan Hawke','Итан Хоук'],
+  ['Leonardo DiCaprio','Леонардо Ди Каприо','Леонардо ДиКаприо'],
+  ['Wes Anderson','Уэс Андерсон','Уэсс Андерсон'],
+] as const
+const personAliases=new Map<string,string>(personAliasGroups.flatMap(group=>group.map(name=>[normalizeName(name),group[0]] as [string,string])))
+export const personSearchName=(name:string)=>personAliases.get(normalizeName(name))??name.trim()
+export const normalizePersonName=(name:string)=>normalizeName(personSearchName(name))
+
 const normalize = (text: string) => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase().trim()
 const englishKeys = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`"
 const russianKeys = 'йцукенгшщзхъфывапролджэячсмитьбюё'

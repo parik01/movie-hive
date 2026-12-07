@@ -38,3 +38,9 @@ it('matches complete actor names across movie and television records with punctu
  const rows=[{...catalog[0],cast:'Taron Egerton|Someone Else'},{...catalog[1],cast:'Taron Egerton'},{...catalog[2],cast:'Taron Egerton Jr.'}]
  expect(filterCatalog(rows,'','all','','TARON  EGERTON').map(f=>f.id)).toEqual([1,-42])
 })
+
+it('unifies translated and original actor names without matching partial names',()=>{
+ const rows=[{...catalog[0],cast:'Oscar Isaac'},{...catalog[1],cast:'Оскар Айзек'},{...catalog[2],cast:'Oscar Isaac Jr.'}]
+ expect(filterCatalog(rows,'','all','','Оскар Айзек').map(f=>f.id)).toEqual([1,-42])
+ expect(filterCatalog(rows,'','all','','Oscar Isaac').map(f=>f.id)).toEqual([1,-42])
+})
