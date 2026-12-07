@@ -80,6 +80,7 @@ export function knownSeasonCounts(id: number, imdbId?: string): string | undefin
   if(isCombinedRangers(id,imdbId))return selectedRangerCounts
   const ranger=requestedRangerSeason(imdbId)
   if(ranger)return JSON.stringify([[1,ranger[1]]])
+  if(imdbId==='tt7631058'||(id===-1033352&&!imdbId))return '[[1,8],[2,8],[3,8]]'
   if(imdbId==='tt0165598')return '[[1,25],[2,26],[3,25],[4,27],[5,25],[6,25],[7,25],[8,22]]'
   const curatedAnime=animeSeriesRegistry.find(item=>item.id===id&&item.tmdb_type==='tv')
   if(curatedAnime?.tmdb_seasons)return String(curatedAnime.tmdb_seasons)

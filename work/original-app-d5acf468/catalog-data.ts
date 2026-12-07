@@ -548,6 +548,13 @@ export function loadCatalogData(workRoot: URL) {
     if(film.imdb_id==='tt1695360'||(film.tmdb_type==='tv'&&Number(film.tmdb_id)===33880)){
       film.title='Аватар: Легенда о Корре';film.kind='cartoon';film.tmdb_type='tv';film.tmdb_id=33880;film.tvmaze_id=178;film.imdb_id='tt1695360';film.tmdb_seasons='[[1,12],[2,14],[3,13],[4,13]]'
     }
+    if(film.imdb_id==='tt7631058'||(film.tmdb_type==='tv'&&Number(film.tvmaze_id)===33352)){
+      film.title='Властелин колец: Кольца власти'
+      film.imdb_id='tt7631058';film.tvmaze_id=33352;film.tmdb_type='tv';film.kind='tv'
+      film.tmdb_seasons=mergeSeasonCounts(film.tmdb_seasons,'[[1,8],[2,8],[3,8]]')
+      film.search_aliases=[film.search_aliases,'Кольца власти','Средиземье','Властелин колец сериал','The Lord of the Rings: The Rings of Power','The Rings of Power'].filter(Boolean).join('|')
+      if(!film.overview||!/[А-Яа-яЁё]/.test(String(film.overview)))film.overview='За тысячи лет до путешествия Фродо Средиземье переживает Вторую эпоху. Галадриэль, эльфы, гномы и люди сталкиваются с возвращением древнего зла, а Саурон стремится обрести власть над свободными народами.'
+    }
     // Preserve the TVmaze catalog IDs and disambiguate the two Office series.
     if(film.imdb_id==='tt0386676'||(film.tmdb_type==='tv'&&Number(film.tvmaze_id)===526)){
       film.title='Офис (США)';film.overview='В небольшом филиале бумажной компании в Скрантоне сотрудники пытаются справляться с буднями офиса, нелепыми инициативами начальника Майкла Скотта и собственными отношениями.';film.tmdb_id=2316;film.tmdb_type='tv';film.imdb_id='tt0386676'
