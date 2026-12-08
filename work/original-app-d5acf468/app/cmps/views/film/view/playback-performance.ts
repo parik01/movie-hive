@@ -65,25 +65,3 @@ export function createPlaybackDiagnostics(started = performance.now()) {
     },
   }
 }
-
-/** Detect sustained lack of playback progress even if the browser never emits
- * another waiting event. Ignore pauses, seeking, offline and background tabs. */
-export function createStallMonitor(timeoutMs=8000) {
-  let time:number|undefined, since=0
-  return {
-    reset(){time=undefined;since=0},
-    sample(position:number,now:number,active:boolean){
-      if(!active||!Number.isFinite(position)){time=undefined;return false}
-      if(time===undefined||Math.abs(position-time)>=.25){time=position;since=now;return false}
-      if(now-since<timeoutMs)return false
-      since=now;return true
-    }
-  }
-}
-export function lowerQualityIndex(labels:readonly string[],current:number,actualHeight:number,attempted:ReadonlySet<number>){
-  const height=(label:string)=>Number(label.match(/^(\d{3,4})p(?:\s|$)/i)?.[1]||0)
-  const currentHeight=height(labels[current]||'')||actualHeight
-  if(!currentHeight)return -1
-  return labels.map((label,index)=>({index,height:height(label)})).filter(item=>item.index!==current&&!attempted.has(item.index)&&item.height>0&&item.height<currentHeight)
-    .sort((a,b)=>b.height-a.height)[0]?.index??-1
-}

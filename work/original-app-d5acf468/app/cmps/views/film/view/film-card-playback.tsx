@@ -11,7 +11,7 @@ import { mergeEpisodeLists, type CatalogEpisode } from './episode-provider'
 import { EpisodeGrid } from './episode-grid'
 import { PlayerChrome, type PartNavigation, type PlayerSetting } from './player-chrome'
 import type Hls from 'hls.js'
-import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics, createStallMonitor, lowerQualityIndex } from './playback-performance'
+import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
 import { createSourceHealth, createNextPreparation, playbackQuery, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
 
@@ -73,8 +73,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const preparedKey = useRef('')
   const attemptedProviders = useRef(new Set<string>())
   const [fallbackNote, setFallbackNote] = useState('')
-  const recoveryAttempts = useRef({reloaded:false, qualities:new Set<number>()})
-  const [recoveryStatus,setRecoveryStatus]=useState('')
   const [hlsLevels, setHlsLevels] = useState<{ index: number; label: string }[]>([])
   const [hlsLevel, setHlsLevel] = useState(-1)
   const [actualResolution, setActualResolution] = useState<{width:number;height:number}>()
@@ -177,76 +175,44 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     let probeTimer: number | undefined
     const recover = createRecoveryBudget()
     const metrics = createPlaybackDiagnostics(startupStarted.current || performance.now())
-    const monitor=createStallMonitor()
+    let stallTimer: number | undefined
     let stallRecovered = false
-    let terminal=false
-    let started=false
-    let wantsPlay=resume.current.play
     let successRecorded = false
     let failureRecorded = false
-    const clearStall = () => monitor.reset()
+    const clearStall = () => { window.clearTimeout(stallTimer); stallTimer = undefined }
     const reportFailure = () => { if (!failureRecorded) { sourceHealth.record(activeProvider, false); failureRecorded = true } }
     const onPlaying = () => {
-      clearStall(); stallRecovered = false; started=true; wantsPlay=true; setRecoveryStatus(''); metrics.playing()
+      clearStall(); stallRecovered = false; metrics.playing()
       if (!successRecorded) { sourceHealth.record(activeProvider, true, performance.now() - startupStarted.current); successRecorded = true }
     }
-    const failOrReconnect = (message:string) => {
-      if(terminal||controller.signal.aborted)return
-      terminal=true;reportFailure();metrics.error()
-      const automatic=(rememberedQuality()??getPersistentSettings().playbackQuality??'auto')==='auto'
-      if(getPersistentSettings().autoFallback!==false && navigator.onLine && wantsPlay){
-        const attempts=recoveryAttempts.current
-        const lower=automatic?lowerQualityIndex(sources.map(item=>item.label),quality,playbackQualityTier(video.videoWidth,video.videoHeight),attempts.qualities):-1
-        if(lower>=0||!attempts.reloaded){
-          if(lower>=0)attempts.qualities.add(lower)
-          else attempts.reloaded=true
-          metrics.recovery()
-          resume.current={time:video.readyState>0&&Number.isFinite(video.currentTime)?video.currentTime:resume.current.time,play:true}
-          setRecoveryStatus(lower>=0?'Снижаем качество для стабильного воспроизведения…':'Переподключаем видео с прежней позиции…')
-          instance?.stopLoad()
-          startupStarted.current=performance.now()
-          if(lower>=0)setQuality(lower)
-          setSessionId(id=>id+1)
-          return
+    const watchStall = () => {
+      if (stallTimer !== undefined || video.paused || video.ended || video.seeking || !navigator.onLine) return
+      const time = video.currentTime
+      stallTimer = window.setTimeout(() => {
+        stallTimer = undefined
+        if (controller.signal.aborted || video.paused || video.ended || video.seeking || !navigator.onLine || video.currentTime > time + .5) return
+        if (!stallRecovered && instance) {
+          stallRecovered = true; metrics.recovery()
+          try { instance.startLoad(video.currentTime); watchStall(); return } catch {}
         }
-      }
-      instance?.stopLoad()
-      setRecoveryStatus('')
-      setError(message)
+        reportFailure(); metrics.error(); setError('Воспроизведение зависло. Пробуем восстановить видео.')
+      }, 15000)
     }
-    const onWaiting = () => { if (!video.paused && !video.seeking) { metrics.waiting() } }
-    const onPause = () => { if(!video.error&&!terminal)wantsPlay=false;clearStall();metrics.paused();if(!terminal)setRecoveryStatus('') }
-    const onPlay = () => {wantsPlay=true;started=true;clearStall()}
-    const onSeeking = () => {clearStall();metrics.paused()}
-    const onOffline = () => {clearStall();setRecoveryStatus('Нет подключения к интернету')}
+    const onWaiting = () => { if (!video.paused && !video.seeking) { metrics.waiting(); watchStall() } }
+    const onPause = () => { clearStall(); metrics.paused() }
+    const onOffline = () => clearStall()
     const onOnline = () => {
-      if(controller.signal.aborted||terminal||!wantsPlay||video.ended)return
-      clearStall();setRecoveryStatus('Восстанавливаем соединение…')
+      if (controller.signal.aborted || video.paused || video.ended) return
       try { instance?.startLoad(video.currentTime) } catch {}
+      if (video.readyState < 3) watchStall()
     }
-    const watchdog=window.setInterval(()=>{
-      if(terminal||controller.signal.aborted)return
-      const active=wantsPlay&&!video.ended&&!video.seeking&&navigator.onLine&&document.visibilityState==='visible'&&(started||!video.paused)
-      if(!monitor.sample(video.currentTime,performance.now(),active))return
-      metrics.waiting()
-      if(!stallRecovered&&instance){
-        stallRecovered=true;metrics.recovery();setRecoveryStatus('Восстанавливаем видеопоток…')
-        try {
-          const automatic=(rememberedQuality()??getPersistentSettings().playbackQuality??'auto')==='auto'
-          if(automatic&&instance.currentLevel>0){instance.nextAutoLevel=instance.currentLevel-1}
-          instance.stopLoad();instance.startLoad(video.currentTime);return
-        } catch {}
-      }
-      failOrReconnect('Видеопоток не отвечает. Повторите загрузку или выберите другое качество.')
-    },1000)
     window.addEventListener('offline', onOffline); window.addEventListener('online', onOnline)
-    const onVideoError = () => failOrReconnect('Браузер не смог воспроизвести видео. Повторите загрузку.')
+    const onVideoError = () => { metrics.error(); reportFailure() }
     video.addEventListener('playing', onPlaying)
-    video.addEventListener('play',onPlay)
     video.addEventListener('waiting', onWaiting)
     video.addEventListener('stalled', onWaiting)
     video.addEventListener('pause', onPause)
-    video.addEventListener('seeking', onSeeking)
+    video.addEventListener('seeking', onPause)
     video.addEventListener('error', onVideoError)
     const updateResolution = () => { if(video.videoWidth > 0 && video.videoHeight > 0) setActualResolution({width:video.videoWidth,height:video.videoHeight}) }
     video.addEventListener('loadedmetadata',updateResolution)
@@ -262,7 +228,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         let format = streamFormat(source!.url, window.location.href)
         if (format === 'unknown') {
           probeTimer = window.setTimeout(() => {
-            failOrReconnect('Источник не ответил. Попробуйте ещё раз.')
+            metrics.error()
+            setError('Источник не ответил. Попробуйте ещё раз.')
             controller.abort()
           }, 12_000)
           try {
@@ -322,29 +289,33 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
           if (preferred >= 0) instance.loadLevel = preferred
         })
         instance.on(HlsPlayer.Events.ERROR, (_event, data) => {
-          if (!data.fatal || controller.signal.aborted || terminal) return
+          if (!data.fatal || controller.signal.aborted) return
           metrics.error()
           if (retryTimer !== undefined) return
-          const stop = () => failOrReconnect('Не удалось загрузить видео. Повторите загрузку или выберите другое качество.')
+          const terminal = () => {
+            reportFailure()
+            hls.stopLoad()
+            setError('Не удалось загрузить видео. Попробуйте другой источник.')
+          }
           if (data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR && recover('network')) {
             metrics.recovery()
             retryTimer = window.setTimeout(() => {
               retryTimer = undefined
-              if (controller.signal.aborted || terminal) return
+              if (controller.signal.aborted) return
               try {
                 if (hls.levels.length === 0) hls.loadSource(source!.url)
                 else hls.startLoad(video!.currentTime || -1)
-              } catch { stop() }
+              } catch { terminal() }
             }, 1000)
           } else if (data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && recover('media')) {
             metrics.recovery()
-            try { hls.recoverMediaError() } catch { stop() }
-          } else stop()
+            try { hls.recoverMediaError() } catch { terminal() }
+          } else terminal()
         })
         instance.loadSource(source!.url)
         instance.attachMedia(video!)
       } catch {
-        if (!controller.signal.aborted) failOrReconnect('Не удалось загрузить видео. Повторите загрузку.')
+        if (!controller.signal.aborted) { metrics.error(); reportFailure(); setError('Не удалось загрузить видео. Попробуйте другой источник.') }
       }
     }
     void attach()
@@ -352,17 +323,15 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       saveOnExit()
       window.removeEventListener('pagehide', saveOnExit)
       controller.abort()
-      window.clearInterval(watchdog)
       clearStall()
       window.removeEventListener('offline', onOffline); window.removeEventListener('online', onOnline)
       window.clearTimeout(retryTimer)
       window.clearTimeout(probeTimer)
       video.removeEventListener('playing', onPlaying)
-      video.removeEventListener('play',onPlay)
       video.removeEventListener('waiting', onWaiting)
       video.removeEventListener('stalled', onWaiting)
       video.removeEventListener('pause', onPause)
-      video.removeEventListener('seeking', onSeeking)
+      video.removeEventListener('seeking', onPause)
       video.removeEventListener('error', onVideoError)
       video.removeEventListener('loadedmetadata',updateResolution)
       video.removeEventListener('resize',updateResolution)
@@ -378,8 +347,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
 
   async function start(selectedProvider = provider, target = episodic ? { season: Number(season), episode: Number(episode) } : undefined, fallback = false) {
     if (film.tmdbId === 1595124 || film.imdbId === 'tt14413964') { request.current?.abort(); setSources([]); setLoading(false); setError('Корректная версия «Сводных сестёр» с русской озвучкой пока не подтверждена. Ошибочный видеопоток отключён.'); return }
-    if (!fallback) { attemptedProviders.current.clear(); setFallbackNote(''); recoveryAttempts.current={reloaded:false,qualities:new Set<number>()} }
-    setRecoveryStatus('')
+    if (!fallback) { attemptedProviders.current.clear(); setFallbackNote('') }
     targetRef.current = target
     const requestedProvider = chooseProvider(selectedProvider)
     attemptedProviders.current.add(requestedProvider)
@@ -495,7 +463,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       const label = sources[index]?.label ?? ''
       const height = label.match(/^(\d{3,4})p$/i)?.[1]
       if (height || /^(авто|auto)$/i.test(label)) rememberPreference({ quality: height ?? 'auto' })
-      recoveryAttempts.current={reloaded:false,qualities:new Set<number>()};setRecoveryStatus('')
       selectQuality(index)
     },
   })
@@ -546,7 +513,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         <Play size={17} />{loading ? 'Подключаем видео…' : episodic ? 'Смотреть серию' : 'Смотреть'}
       </button>
     </form>}
-    <PlayerChrome videoRef={player} session={sessionId + ':' + (source?.url ?? '')} available={!!source} loading={loading} error={error} recoveryStatus={recoveryStatus}
+    <PlayerChrome videoRef={player} session={sessionId + ':' + (source?.url ?? '')} available={!!source} loading={loading} error={error}
       previous={episodic ? episodeNavigation(-1) : undefined}
       next={episodic ? episodeNavigation(1) : undefined} settings={playerSettings} segments={source} upNext={upNext && { label: (settings.playbackCheckIn && consecutiveEpisodes.current >= 3 ? 'Вы ещё смотрите? · ' : '') + 'Сезон ' + upNext.target.season + ' · Серия ' + upNext.target.episode, seconds: upNext.seconds, open: () => { consecutiveEpisodes.current = 0; void start(provider, upNext.target) }, cancel: () => setUpNext(undefined) }}>
     {source && <video key={sessionId + ':' + source.url} ref={player} playsInline preload='metadata'
@@ -602,7 +569,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         if (time > 0 && time < video.duration) video.currentTime = time
         if (play) void video.play().catch(() => {})
       }}
-      />}
+      onError={event => {
+        if (event.currentTarget !== player.current) return
+        if (quality + 1 < sources.length) selectQuality(quality + 1, resume.current.play)
+        else setError(sources.length > 1 ? 'Видео не удалось загрузить. Попробуйте другое качество.' : 'Браузер не смог воспроизвести поток.')
+      }} />}
     </PlayerChrome>
     {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, targetRef.current) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, targetRef.current) } }}>Другой источник</button>}</p>}
     {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} imdbId={film.imdbId} tvmazeId={film.providerTvmazeId} onEnrich={onEnrichEpisodes} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}

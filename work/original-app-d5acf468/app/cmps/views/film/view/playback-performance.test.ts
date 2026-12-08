@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics, recentPlaybackDiagnostics, createStallMonitor, lowerQualityIndex } from './playback-performance'
+import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics, recentPlaybackDiagnostics } from './playback-performance'
 
 describe('playback policy', () => {
   it('recognizes explicit formats and keeps signed/opaque URLs on the probe path', () => {
@@ -51,21 +51,4 @@ describe('playback policy', () => {
     records[0].errors = 999
     expect(recentPlaybackDiagnostics()[0].errors).toBe(0)
   })
-})
-
-it('detects silent stalled playback and resets on progress, pauses and seeks',()=>{
- const m=createStallMonitor(8000)
- expect(m.sample(100,0,true)).toBe(false)
- expect(m.sample(100,7999,true)).toBe(false)
- expect(m.sample(100,8000,true)).toBe(true)
- expect(m.sample(100.5,9000,true)).toBe(false)
- expect(m.sample(100.5,10000,false)).toBe(false)
- expect(m.sample(100.5,30000,true)).toBe(false)
- m.reset()
- expect(m.sample(20,40000,true)).toBe(false)
-})
-it('selects a genuinely lower quality rather than assuming provider order',()=>{
- expect(lowerQualityIndex(['360p','1080p','720p','Авто'],1,1080,new Set())).toBe(2)
- expect(lowerQualityIndex(['360p','1080p','720p','Авто'],1,1080,new Set([2]))).toBe(0)
- expect(lowerQualityIndex(['Авто'],0,1080,new Set())).toBe(-1)
 })
