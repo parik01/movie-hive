@@ -1149,3 +1149,12 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 .hive-catalog-brand{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));z-index:61;pointer-events:auto;background:var(--cinema-surface);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);padding:9px 12px;color:var(--cinema-muted)}
 .hive-catalog-brand strong{color:var(--cinema-ink)}
 @media(max-width:660px){.film-card-site-header{padding-inline:12px;min-height:54px;gap:8px}.film-card-site-header .workspace-brand strong,.hive-franchise-nav .workspace-brand strong,.hive-catalog-brand strong{font-size:18px}.film-card-site-header .film-card-page-back{font-size:12px;min-height:36px;padding:0 8px}.film-card-page .film-card-site-header+.film-card-scroll{padding-top:20px}.hive-catalog-brand{left:10px;top:max(8px,env(safe-area-inset-top))}}
+
+/* Franchise cards keep native poster links and independent library buttons. */
+.hive-franchise-item{position:relative;min-width:0}
+.hive-franchise-actions{z-index:2}
+@media(hover:hover) and (pointer:fine){
+  .hive-franchise-actions{opacity:0;pointer-events:none;transition:opacity .16s ease}
+  .hive-franchise-item:is(:hover,:focus-within) .hive-franchise-actions{opacity:1;pointer-events:auto}
+}
+@media(prefers-reduced-motion:reduce){.hive-franchise-actions{transition:none}}

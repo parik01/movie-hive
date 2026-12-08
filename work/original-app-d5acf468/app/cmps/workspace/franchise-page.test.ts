@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {franchiseContent} from './franchise-page'
+import {franchiseContent,franchiseWatched} from './franchise-page'
 import type {CatalogDetails} from '../views/film/view/local-catalog'
 describe('franchise page',()=>{
  const film={id:10,title:'First',release_year:2010,cast:'',imdb_id:'tt1234567'}
