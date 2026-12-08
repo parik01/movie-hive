@@ -4,6 +4,23 @@
   "outputDirectory": "work/original-app-d5acf468/dist",
   "headers": [
     {
+      "source": "/reset-password",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
       "source": "/hive-static/:revision([a-f0-9]{20})/:path*",
       "headers": [
         {
@@ -140,6 +157,10 @@
     {
       "source": "/original-localized/:path*",
       "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-localized/:path*"
+    },
+    {
+      "source": "/reset-password",
+      "destination": "/index.html"
     },
     {
       "source": "/:page(hive|catalog|together|friends|profile)",

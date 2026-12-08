@@ -1,3 +1,4 @@
+import { isRecoveryLocation } from './utils/password-recovery'
 import { CatalogBrand } from './cmps/workspace/catalog-brand'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WorkspaceToast } from './store/toast'
@@ -10,6 +11,7 @@ import './cmps/workspace/workspace.css'
 
 const Workspace = lazy(() => import('./cmps/workspace/workspace').then(module => ({ default: module.Workspace })))
 const Navbar = lazy(() => import('./cmps/layout/navbar').then(module => ({ default: module.Navbar })))
+const PasswordRecovery = lazy(() => import('./cmps/workspace/password-recovery'))
 const AccountSession = lazy(() => import('./cmps/workspace/account-session'))
 const PrimaryViews = lazy(() => import('./cmps/views'))
 const Intro = lazy(() => import('./cmps/views/intro').then(module => ({ default: module.Intro })))
@@ -151,6 +153,7 @@ function MovieHive() {
 }
 
 const App = () => {
+  if(isRecoveryLocation(location)) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем восстановление пароля…</p>}><PasswordRecovery/></Suspense></ThemeProvider>
   const franchise = /^\/franchise\/(-?\d+)\/(series|world|story)\/?$/.exec(location.pathname)
   if (franchise && Number.isSafeInteger(Number(franchise[1]))) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем франшизу…</p>}><FranchisePage id={Number(franchise[1])} scope={franchise[2] as 'series'|'world'|'story'} /></Suspense>{accountConfigured && <Suspense fallback={null}><AccountSession /></Suspense>}</ThemeProvider>
   const showcaseToken = /^\/showcase\/([a-f0-9-]{36})$/iu.exec(location.pathname)?.[1]

@@ -1,3 +1,4 @@
+import { isRecoveryLocation } from './utils/password-recovery'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './app'
@@ -7,7 +8,7 @@ import { initTelemetry } from './utils/telemetry/init-telemetry'
 import './styles.css'
 import { installRemoteNavigation } from './cmps/workspace/device-tools'
 
-initTelemetry()
+if(!isRecoveryLocation(location)) initTelemetry()
 installRemoteNavigation()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => {}) })
 

@@ -11,20 +11,32 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 export function AccountSignIn() {
   const ownerSetupCode = useWorkspace(state => state.ownerSetupCode)
   const clearOwnerSetup = useWorkspace(state => state.clearOwnerSetup)
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const [mode, setMode] = useState<'signin' | 'signup' | 'recover'>('signin')
+  const recovering = mode === 'recover' && !ownerSetupCode
+  const [notice,setNotice]=useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const registering = Boolean(ownerSetupCode) || mode === 'signup'
-  function selectMode(next: 'signin' | 'signup') {
+  function selectMode(next: 'signin' | 'signup' | 'recover') {
     if (ownerSetupCode) clearOwnerSetup()
     setMode(next)
-    setError('')
+    setError('');setNotice('')
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!accountClient || busy) return
     const data = new FormData(event.currentTarget)
     const email = String(data.get('email')).trim().toLowerCase()
+    if(recovering){
+      setBusy(true);setError('');setNotice('')
+      try {
+        const {error}=await accountClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+'/reset-password'})
+        if(error) setError('Не удалось отправить письмо. Попробуйте позже.')
+        else setNotice('Если аккаунт существует, на почту отправлена ссылка. Откройте её в том же браузере.')
+      } catch {setError('Не удалось подключиться. Попробуйте ещё раз.')}
+      finally{setBusy(false)}
+      return
+    }
     const password = String(data.get('password'))
     const invite = String(data.get('invite') ?? '').trim().toLowerCase()
     const displayName = String(data.get('displayName') ?? '').trim()
@@ -67,18 +79,20 @@ export function AccountSignIn() {
     }
   }
   return <section className='account-profile workspace-profile-auth-card' aria-labelledby='workspace-profile-auth-title'>
-    <h1 id='workspace-profile-auth-title'>{ownerSetupCode ? 'Аккаунт владельца' : registering ? 'Создать аккаунт' : 'Вход в профиль'}</h1>
-    {accountClient ? <form key={registering ? 'signup' : 'signin'} className='account-profile-form' onSubmit={submit}>
+    <h1 id='workspace-profile-auth-title'>{ownerSetupCode ? 'Аккаунт владельца' : registering ? 'Создать аккаунт' : recovering ? 'Восстановление пароля' : 'Вход в профиль'}</h1>
+    {accountClient ? <form key={registering ? 'signup' : recovering ? 'recover' : 'signin'} className='account-profile-form' onSubmit={submit}>
       {registering && <label>Имя<input name='displayName' autoComplete='nickname' maxLength={60} required /></label>}
       <label>Почта<input name='email' type='email' autoComplete='username' required /></label>
-      <label>Пароль<input name='password' type='password' autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} required /></label>
+      {!recovering && <label>Пароль<input name='password' type='password' autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} required /></label>}
       {registering && !ownerSetupCode && <label>Код приглашения<input name='invite' autoCapitalize='none' autoComplete='off' spellCheck={false} required /></label>}
-      <button className='friends-button' disabled={busy}>{registering ? 'Зарегистрироваться' : 'Войти в Movie Hive'}</button>
+      <button className='friends-button' disabled={busy}>{registering ? 'Зарегистрироваться' : recovering ? 'Отправить ссылку' : 'Войти в Movie Hive'}</button>
       {error && <p role='alert'>{error}</p>}
+      {notice && <p role='status'>{notice}</p>}
     </form> : <p>Вход сейчас недоступен.</p>}
+    {accountClient && !registering && !recovering && <button type='button' className='workspace-profile-auth-switch' disabled={busy} onClick={() => selectMode('recover')}>Забыли пароль?</button>}
     {accountClient && <button type='button' className='workspace-profile-auth-switch' disabled={busy}
-      onClick={() => selectMode(registering ? 'signin' : 'signup')}>
-      {registering ? 'Вернуться ко входу' : 'Создать аккаунт'}
+      onClick={() => selectMode(registering || recovering ? 'signin' : 'signup')}>
+      {registering || recovering ? 'Вернуться ко входу' : 'Создать аккаунт'}
     </button>}
   </section>
 }
