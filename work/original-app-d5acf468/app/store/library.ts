@@ -7,6 +7,7 @@ export type { AchievementTicketId } from './achievement-tickets'
 
 export const LIBRARY_KEY = 'movie-hive-library-v1'
 export interface EpisodeProgress { season: number; episode: number }
+export interface EpisodeResumeMark extends EpisodeProgress { updatedAt: number }
 export interface PlaybackProgress {
   time: number
   duration: number
@@ -114,6 +115,7 @@ export interface FilmEntry {
   details?: FilmData
   progress?: EpisodeProgress | null
   progressUpdatedAt?: number
+  resumeEpisode?: EpisodeResumeMark
   resumeHidden?: boolean
   playback?: Record<string, PlaybackProgress>
   playbackPreference?: FilmPlaybackPreference

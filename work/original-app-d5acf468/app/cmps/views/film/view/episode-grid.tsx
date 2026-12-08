@@ -1,6 +1,7 @@
+import {episodeResumeTarget,sameEpisode} from './episode-resume'
 import { useEffect, useRef, useState } from 'react'
 import { getPersistentSettings } from '@/utils/settings'
-import { Check, Film as FilmIcon } from 'lucide-react'
+import { Bookmark, Check, Film as FilmIcon } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/cmps/ui/select'
 import { episodeKey, isEpisodeComplete, type EpisodeProgress, type FilmEntry } from '@/store/library'
 import { fetchProviderEpisodes, mergeEpisodeLists, isCombinedRangers, rangerSeasonLabel, requestedSeriesEpisodes, type CatalogEpisode } from './episode-provider'
@@ -16,7 +17,7 @@ function EpisodeArt({ image, fallback }: { image?: string; fallback: string }) {
   </span>
 }
 
-export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onSelect, onEnrich, filmId, title, imdbId, tvmazeId }: {
+export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onSelect, onMarkResume, onEnrich, filmId, title, imdbId, tvmazeId }: {
   filmId: number
   title: string
   imdbId?: string
@@ -28,6 +29,7 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   fallback: string
   disabled: boolean
   onSelect: (episode: EpisodeProgress) => void
+  onMarkResume: (episode: EpisodeProgress) => void
 }) {
   const readSeason = () => { const raw = new URLSearchParams(location.search).get('season'); const value = Number(raw); return raw !== null && raw !== '' && location.pathname === '/film/' + filmId && Number.isSafeInteger(value) && value >= 0 && value <= 9999 ? value : undefined }
   const [opened, setOpened] = useState<number | undefined>(readSeason)
@@ -62,16 +64,18 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
   const originalMoneyHeist = (imdbId === 'tt6468322' || filmId === -1027436) && seasons.includes(1) && !seasons.includes(2) && seasons.includes(3) && allEpisodes.filter(item => item.season === 1).length === 15
   const seasonLabel = (number: number) => (isCombinedRangers(filmId,imdbId,tvmazeId)?rangerSeasonLabel(number):undefined) ?? (number === 0 ? 'Спецвыпуски' : originalMoneyHeist ? (number === 1 ? 'Части 1–2 (оригинал)' : 'Часть ' + number) : 'Сезон ' + number)
   const seasonEpisodes = allEpisodes.filter(item => item.season === season)
-  const selectedIndex = season === selected.season ? seasonEpisodes.findIndex(item => item.episode === selected.episode) : 0
+  const resumeTarget=episodeResumeTarget(entry,allEpisodes)
+  const pageTarget=resumeTarget?.season===season?resumeTarget:selected
+  const selectedIndex = season === pageTarget.season ? seasonEpisodes.findIndex(item => item.episode === pageTarget.episode) : 0
   const currentPage = page ?? Math.floor(Math.max(0, selectedIndex) / PAGE_SIZE)
   const count = allEpisodes.filter(item => isEpisodeComplete(entry, item)).length
   const completed = seasonEpisodes.filter(item => isEpisodeComplete(entry, item)).length
   const seasonInfo = seasonEpisodes.find(item => item.seasonPoster) ?? seasonEpisodes.find(item => item.seasonPremiere || item.airdate)
   const ratings = seasonEpisodes.map(item => item.rating).filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
   const year = (seasonInfo?.seasonPremiere || seasonInfo?.airdate)?.slice(0,4)
-  const next = seasonEpisodes.find(item => !isEpisodeComplete(entry, item)) ?? seasonEpisodes[0]
+  const next = seasonEpisodes.find(item=>sameEpisode(item,resumeTarget)) ?? seasonEpisodes.find(item => !isEpisodeComplete(entry, item)) ?? seasonEpisodes[0]
   return <section ref={section} className='film-episode-grid' data-season-page={opened !== undefined || undefined} aria-label={opened !== undefined ? 'Страница сезона' : 'Серии'}>
-    {opened !== undefined ? <div className='film-season-hero'><button type='button' onClick={() => openSeason()}>← Все сезоны</button><div className='film-season-heading'>{(seasonInfo?.seasonPoster || fallback) && <img src={seasonInfo?.seasonPoster || fallback} alt={seasonInfo?.seasonPoster ? 'Постер сезона' : 'Постер сериала'} loading='lazy'/>}<div><small>{title}</small><h3>{seasonLabel(season)}</h3><p>{year && year + ' · '}{seasonEpisodes.length} серий{ratings.length > 0 && ' · Средняя оценка серий ' + (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)}</p><progress value={completed} max={seasonEpisodes.length || 1}/><p>{completed} из {seasonEpisodes.length} просмотрено</p>{next && <button type='button' className='film-card-jump' disabled={disabled} onClick={() => onSelect(next)}>{completed === seasonEpisodes.length ? 'Пересмотреть сезон' : 'Продолжить сезон'}</button>}</div></div></div> : <div className='film-season-list' aria-label='Сезоны'>{seasons.map(number => { const items = allEpisodes.filter(item => item.season === number); const done = items.filter(item => isEpisodeComplete(entry,item)).length; const image = items.find(item=>item.seasonPoster)?.seasonPoster || fallback; return <button type='button' key={number} onClick={()=>openSeason(number)}>{image && <img src={image} alt='' loading='lazy'/>}<strong>{seasonLabel(number)}</strong><small>{done} / {items.length} серий</small><progress value={done} max={items.length}/></button> })}</div>}
+    {opened !== undefined ? <div className='film-season-hero'><button type='button' onClick={() => openSeason()}>← Все сезоны</button><div className='film-season-heading'>{(seasonInfo?.seasonPoster || fallback) && <img src={seasonInfo?.seasonPoster || fallback} alt={seasonInfo?.seasonPoster ? 'Постер сезона' : 'Постер сериала'} loading='lazy'/>}<div><small>{title}</small><h3>{seasonLabel(season)}</h3><p>{year && year + ' · '}{seasonEpisodes.length} серий{ratings.length > 0 && ' · Средняя оценка серий ' + (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1)}</p><progress value={completed} max={seasonEpisodes.length || 1}/><p>{completed} из {seasonEpisodes.length} просмотрено</p>{next && <button type='button' className='film-card-jump' disabled={disabled} onClick={() => onSelect(next)}>{sameEpisode(next,resumeTarget)?'Продолжить с серии '+next.episode:completed === seasonEpisodes.length ? 'Пересмотреть сезон' : 'Продолжить сезон'}</button>}</div></div></div> : <div className='film-season-list' aria-label='Сезоны'>{seasons.map(number => { const items = allEpisodes.filter(item => item.season === number); const done = items.filter(item => isEpisodeComplete(entry,item)).length; const image = items.find(item=>item.seasonPoster)?.seasonPoster || fallback; return <button type='button' key={number} onClick={()=>openSeason(number)}>{image && <img src={image} alt='' loading='lazy'/>}<strong>{seasonLabel(number)}</strong>{resumeTarget?.season===number&&<small className='film-season-resume'>Продолжить с серии {resumeTarget.episode}</small>}<small>{done} / {items.length} серий</small><progress value={done} max={items.length}/></button> })}</div>}
     {originalMoneyHeist && <p className='film-card-hint'>Первые две части объединены в 15 оригинальных испанских серий. Части 3–5 сохранены с исходной нумерацией.</p>}
     <div className='film-episode-grid-heading'>
       <h4>Серии <small>{count} из {allEpisodes.length} просмотрено</small></h4>
@@ -89,7 +93,8 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
         const position = entry?.playback?.[key]
         const complete = isEpisodeComplete(entry, item)
         const concealed = hideSpoilers && !complete
-        return <button type='button' key={key} className='film-episode-tile' disabled={disabled}
+        const resumeHere=sameEpisode(item,resumeTarget)
+        return <article key={key} className='film-episode-tile-wrap' data-resume={resumeHere||undefined}><button type='button' className='film-episode-tile' disabled={disabled}
           aria-pressed={selected.season === item.season && selected.episode === item.episode}
           onClick={() => onSelect(item)}>
           <EpisodeArt key={key} image={concealed ? undefined : item.image} fallback={fallback} />
@@ -99,6 +104,9 @@ export function EpisodeGrid({ episodes, selected, entry, fallback, disabled, onS
             {complete && <Check size={14} aria-label='Просмотрено' />}
           </span>
         </button>
+        <button type='button' className='film-episode-resume-mark' aria-label={'Продолжить с серии '+item.episode} title='Отметить место остановки' aria-pressed={resumeHere} disabled={disabled} onClick={()=>onMarkResume(item)}><Bookmark size={16} fill={resumeHere?'currentColor':'none'} aria-hidden='true'/></button>
+        {resumeHere&&<span className='film-episode-resume-label'>Продолжить отсюда</span>}
+        </article>
       })}
     </div>
     {seasonEpisodes.length > PAGE_SIZE && <div className='film-episode-pages'>

@@ -17,6 +17,7 @@ function combine(old:FilmEntry,current:FilmEntry|undefined,alias:LibraryAlias):F
   if(old.watchSessions||current?.watchSessions)next.watchSessions=mergeWatchSessions(old.watchSessions,current?.watchSessions)
   if(old.franchiseAwards||current?.franchiseAwards)next.franchiseAwards={...old.franchiseAwards,...current?.franchiseAwards}
   if((old.progressUpdatedAt??0)>(current?.progressUpdatedAt??0)){next.progress=old.progress;next.progressUpdatedAt=old.progressUpdatedAt}
+  if((old.resumeEpisode?.updatedAt??0)>(current?.resumeEpisode?.updatedAt??0))next.resumeEpisode=old.resumeEpisode
   if(next.details)next.details={...next.details,id:alias.id,tmdb_type:alias.type,...(alias.targetImdb&&{imdb_id:alias.targetImdb}),...(alias.providerId&&{tmdb_id:alias.providerId})}
   return next
 }

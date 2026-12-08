@@ -46,6 +46,8 @@ function mergeFilm(remote: FilmEntry, local: FilmEntry, baseline?: FilmEntry): F
   }
   const result = baseline ? mergeFields(remote, local, baseline) : { ...local, ...remote }
   if (Object.keys(playback).length) result.playback = playback
+  // Keep the latest explicit bookmark across devices; missing old snapshots cannot erase it.
+  if(local.resumeEpisode||remote.resumeEpisode) result.resumeEpisode = (local.resumeEpisode?.updatedAt??0) >= (remote.resumeEpisode?.updatedAt??0) ? local.resumeEpisode : remote.resumeEpisode
   if (remote.watchSessions || local.watchSessions) result.watchSessions = mergeWatchSessions(remote.watchSessions, local.watchSessions)
   if (remote.watchDays || local.watchDays) result.watchDays = mergeWatchDays(remote.watchDays, local.watchDays)
   if (remote.franchiseAwards || local.franchiseAwards) result.franchiseAwards = { ...local.franchiseAwards, ...remote.franchiseAwards }

@@ -1,3 +1,4 @@
+import {episodeResumeTarget} from './episode-resume'
 import { Play } from 'lucide-react'
 import { createWatchActivityTracker, localWatchDay } from '@/store/watch-history'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -43,9 +44,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const [settings, setSettings] = useState(getPersistentSettings)
   const audioPreference = settings.audioPreference ?? 'dub'
   const rangerCombined = film.imdbId==='tt0106064'||film.providerTvmazeId===794
-  const initialSeason = nextEpisode?.season ?? lastEpisode?.[0] ?? progress?.season ?? (rangerCombined?5:1)
+  const savedResume=episodeResumeTarget(entry)
+  const initialSeason = savedResume?.season ?? nextEpisode?.season ?? lastEpisode?.[0] ?? progress?.season ?? (rangerCombined?5:1)
   const [season, setSeason] = useState(String(rangerCombined&&![5,6,14].includes(initialSeason)?5:initialSeason))
-  const [episode, setEpisode] = useState(String(rangerCombined&&![5,6,14].includes(initialSeason)?1:nextEpisode?.episode ?? lastEpisode?.[1] ?? progress?.episode ?? 1))
+  const [episode, setEpisode] = useState(String(rangerCombined&&![5,6,14].includes(initialSeason)?1:savedResume?.episode ?? nextEpisode?.episode ?? lastEpisode?.[1] ?? progress?.episode ?? 1))
   const [episodes, setEpisodes] = useState<CatalogEpisode[]>()
   const onEnrichEpisodes = useCallback((items: CatalogEpisode[]) => setEpisodes(previous => mergeEpisodeLists(previous, items)), [])
   const [sources, setSources] = useState<Source[]>([])
@@ -577,6 +579,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     </PlayerChrome>
     {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, targetRef.current) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, targetRef.current) } }}>Другой источник</button>}</p>}
     {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} imdbId={film.imdbId} tvmazeId={film.providerTvmazeId} onEnrich={onEnrichEpisodes} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
-      entry={entry} fallback={posterUrl(film)} disabled={loading} onSelect={target => { void start(provider, target); document.querySelector('.hive-player-surface')?.scrollIntoView({ block: 'center' }) }} />}
+      entry={entry} fallback={posterUrl(film)} disabled={loading} onMarkResume={target=>{const library=useLibrary.getState();if(library.ownerId!==libraryOwner)return;library.updateFilm(film.tmdbId,{resumeEpisode:{season:target.season,episode:target.episode,updatedAt:Date.now()},details:library.films[film.tmdbId]?.details??snapshotFilm(film),resumeHidden:false});if(!source){setSeason(String(target.season));setEpisode(String(target.episode))}}} onSelect={target => { void start(provider, target); document.querySelector('.hive-player-surface')?.scrollIntoView({ block: 'center' }) }} />}
   </section>
 }
