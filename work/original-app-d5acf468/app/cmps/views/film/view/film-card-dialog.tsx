@@ -1,3 +1,4 @@
+import { ShelfFilmMarks, franchiseWatched } from '../../../workspace/shelf-film-marks'
 import { CatalogBrand } from '../../../workspace/catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from '../../../workspace/collection-access'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -106,7 +107,7 @@ export function FilmCardDialog() {
   const shouldResume = filmId !== undefined && (requestedResume === filmId || !!resumeFilm && selectedFilm?.tmdbId === filmId)
   const related = currentDetails?.related ?? []
   const universe = currentDetails?.cinematicUniverse
-  const watchedParts = Number(!!entry.watched) + related.filter(item => library.films[item.id]?.watched).length
+  const watchedParts = Number(franchiseWatched(entry)) + related.filter(item => franchiseWatched(library.films[item.id])).length
   // Broad universes can contain unrelated story arcs and spin-offs. Only use
   // the confirmed film collection for sequential playback.
   const parts = useMemo(() => film && currentDetails && !currentDetails.universe && film.mediaType === 'movie'
@@ -433,11 +434,12 @@ export function FilmCardDialog() {
                       <span className='film-card-universe-poster'>
                         {posterUrl(relatedFilm) && <img src={posterUrl(relatedFilm)} alt='' loading='lazy' decoding='async' />}
                         {!currentDetails.universe && <span className='film-card-part-number'>{index + 1}</span>}
-                        {library.films[item.id]?.watched && <span className='film-card-part-watched' title='Просмотрено'><CheckCheck size={14} /></span>}
+                        {franchiseWatched(library.films[item.id]) && <span className='film-card-part-watched' title='Просмотрено'><CheckCheck size={14} /></span>}
                       </span>
                       <span>{item.title}</span>
                       <small>{relatedFilm.year || '—'}{current ? ' · Сейчас открыто' : ''}</small>
                     </button>
+                    <ShelfFilmMarks item={item}/>
                   </li>
                 })}
               </ul>
@@ -445,11 +447,11 @@ export function FilmCardDialog() {
             {universe && <section className='film-card-universe film-card-world-shelf' aria-labelledby='film-card-world-title'>
               <h3 id='film-card-world-title'>Киновселенная</h3><p>{universe.title} · порядок выхода</p><a className='hive-franchise-link' href={`/franchise/${filmId}/world`}>Открыть киновселенную →</a>
               {!universe.items.length && <p>Другие произведения этой вселенной пока не найдены в каталоге.</p>}
-              <ul>{universe.items.map(item => { const other = new Film(item), image = posterUrl(other); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{item.relation || (other.mediaType === 'tv' ? (other.kind === 'cartoon' || other.kind === 'anime' ? 'Мультсериал' : 'Сериал') : (other.kind === 'cartoon' || other.kind === 'anime' ? 'Мультфильм' : 'Фильм'))} · {item.release_year || '—'}</small></button></li> })}</ul>
+              <ul>{universe.items.map(item => { const other = new Film(item), image = posterUrl(other); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{item.relation || (other.mediaType === 'tv' ? (other.kind === 'cartoon' || other.kind === 'anime' ? 'Мультсериал' : 'Сериал') : (other.kind === 'cartoon' || other.kind === 'anime' ? 'Мультфильм' : 'Фильм'))} · {item.release_year || '—'}</small></button><ShelfFilmMarks item={item}/></li> })}</ul>
             </section>}
             {!!currentDetails?.connectedStories?.items.length && <section className='film-card-universe film-card-world-shelf' aria-labelledby='film-card-connected-title'>
               <h3 id='film-card-connected-title'>Связанные произведения и спин-оффы</h3><p>{currentDetails.connectedStories.title} · порядок выхода</p><a className='hive-franchise-link' href={`/franchise/${filmId}/story`}>Все связанные произведения →</a>
-              <ul>{currentDetails.connectedStories.items.map(item => { const other = new Film(item), image = posterUrl(other); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{item.relation} · {item.release_year || '—'}</small></button></li> })}</ul>
+              <ul>{currentDetails.connectedStories.items.map(item => { const other = new Film(item), image = posterUrl(other); return <li key={item.id}><button type='button' onClick={() => openRelated(item)}><span className='film-card-universe-poster'>{image && <img src={image} alt='' loading='lazy' decoding='async' />}</span><span>{item.title}</span><small>{item.relation} · {item.release_year || '—'}</small></button><ShelfFilmMarks item={item}/></li> })}</ul>
             </section>}
             {<section className='film-card-universe film-card-similar-shelf' aria-labelledby='film-card-similar-title'>
               <h3 id='film-card-similar-title'>Похожие фильмы</h3>
@@ -461,7 +463,7 @@ export function FilmCardDialog() {
                       {image && <img src={image} alt='' loading='lazy' decoding='async' />}
                     </span>
                     <span>{item.title}</span>
-                  </button></li>
+                  </button><ShelfFilmMarks item={item}/></li>
                 })}
               </ul> : <p role='status'>В Каталоге пока нет похожих тайтлов</p> : <>
                 <button type='button' className='film-card-note-button' disabled={similarLoading || loading} onClick={findSimilar}>

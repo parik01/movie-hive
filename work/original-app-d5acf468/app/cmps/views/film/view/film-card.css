@@ -428,3 +428,10 @@ html:not([data-tv-navigation=true]) .hive-player-surface .hive-player-video:focu
   .hive-player-surface:is(:fullscreen,[data-expanded]) .hive-player-controls{padding:22px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
 }
 @media(max-width:360px){.film-card-page .film-card-scroll{--film-card-gutter:9px;gap:0 9px;grid-template-columns:minmax(78px,29%) minmax(0,1fr)}.film-card-page .film-card-title{font-size:20px}.hive-player-external-settings{grid-template-columns:minmax(0,1fr)}}
+
+/* Shelf marks are siblings of the card-opening button, never nested controls. */
+.film-card-universe li:has(.hive-shelf-actions){position:relative}
+.film-card-universe .hive-shelf-actions button{width:auto;gap:0;text-align:center}
+.film-card-universe .hive-shelf-actions button[aria-pressed=true]{color:#241b10}
+.film-card-franchise li[data-current] .hive-shelf-actions button{cursor:pointer}
+.film-card-franchise .film-card-part-watched{top:auto;bottom:7px}

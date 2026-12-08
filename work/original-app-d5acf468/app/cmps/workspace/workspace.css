@@ -1152,9 +1152,9 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 
 /* Franchise cards keep native poster links and independent library buttons. */
 .hive-franchise-item{position:relative;min-width:0}
-.hive-franchise-actions{z-index:2}
+.hive-shelf-actions{z-index:2}
 @media(hover:hover) and (pointer:fine){
-  .hive-franchise-actions{opacity:0;pointer-events:none;transition:opacity .16s ease}
-  .hive-franchise-item:is(:hover,:focus-within) .hive-franchise-actions{opacity:1;pointer-events:auto}
+  .hive-shelf-actions{opacity:0;pointer-events:none;transition:opacity .16s ease}
+  .hive-franchise-item:is(:hover,:focus-within) .hive-shelf-actions,.film-card-universe li:is(:hover,:focus-within) .hive-shelf-actions{opacity:1;pointer-events:auto}
 }
-@media(prefers-reduced-motion:reduce){.hive-franchise-actions{transition:none}}
+@media(prefers-reduced-motion:reduce){.hive-shelf-actions{transition:none}}

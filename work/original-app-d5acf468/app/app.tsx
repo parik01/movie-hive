@@ -155,7 +155,7 @@ function MovieHive() {
 const App = () => {
   if(isRecoveryLocation(location)) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем восстановление пароля…</p>}><PasswordRecovery/></Suspense></ThemeProvider>
   const franchise = /^\/franchise\/(-?\d+)\/(series|world|story)\/?$/.exec(location.pathname)
-  if (franchise && Number.isSafeInteger(Number(franchise[1]))) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем франшизу…</p>}><FranchisePage id={Number(franchise[1])} scope={franchise[2] as 'series'|'world'|'story'} /></Suspense>{accountConfigured && <Suspense fallback={null}><AccountSession /></Suspense>}</ThemeProvider>
+  if (franchise && Number.isSafeInteger(Number(franchise[1]))) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем франшизу…</p>}><FranchisePage id={Number(franchise[1])} scope={franchise[2] as 'series'|'world'|'story'} /></Suspense><WorkspaceToast/>{accountConfigured && <Suspense fallback={null}><AccountSession /></Suspense>}</ThemeProvider>
   const showcaseToken = /^\/showcase\/([a-f0-9-]{36})$/iu.exec(location.pathname)?.[1]
   return showcaseToken
     ? <ThemeProvider><Suspense fallback={null}><PublicShowcase token={showcaseToken} /></Suspense></ThemeProvider>

@@ -1,10 +1,10 @@
 import { CatalogBrand } from './catalog-brand'
 import { useEffect, useMemo, useState } from 'react'
-import { Film as FilmIcon, Trophy, CheckCircle2, ArrowLeft, Heart, CheckCheck } from 'lucide-react'
-import { useLibrary, type FilmEntry } from '@/store/library'
-import { showToast } from '@/store/toast'
+import { Film as FilmIcon, Trophy, CheckCircle2, ArrowLeft } from 'lucide-react'
+import { useLibrary } from '@/store/library'
+import { ShelfFilmMarks,franchiseWatched } from './shelf-film-marks'
 import { Film } from '@/vf/utils/films'
-import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
+import { posterUrl } from '@/utils/film-presentation'
 import { loadCatalogDetails, type CatalogDetails, type CatalogSummary } from '../views/film/view/local-catalog'
 import { orderedFilmParts } from '../views/film/view/franchise-order'
 type Scope = 'series'|'world'|'story'
@@ -22,22 +22,12 @@ export function franchiseContent(details:CatalogDetails,scope:Scope) {
   const missing=scope==='series'?(details.franchiseIds??[]).filter(id=>!distinct.has(id)):[]
   return {title:group?.title||details.collectionName||source?.title||'Франшиза',items,missing}
 }
-// An explicit manual unwatched flag overrides historic playback completion.
-export function franchiseWatched(entry?:FilmEntry){
-  return entry?.watched??!!entry?.playback?.movie?.completed
-}
+export {franchiseWatched} from './shelf-film-marks'
 function FranchiseTile({item}:{item:CatalogSummary}){
   const entry=useLibrary(s=>s.films[item.id])
   const film=useMemo(()=>new Film(item),[item])
   const image=posterUrl(film)
   const watched=franchiseWatched(entry)
-  function toggle(key:'favorite'|'watched'){
-    const library=useLibrary.getState()
-    const current=library.films[item.id]
-    const next=key==='watched'?!franchiseWatched(current):!current?.favorite
-    library.updateFilm(item.id,{[key]:next,details:current?.details??snapshotFilm(film)})
-    if(!useLibrary.getState().error)showToast(key==='favorite'?(next?'Добавлено в «Любимое»':'Убрано из «Любимого»'):(next?'Отмечено как просмотренное':'Отметка просмотра снята'),next?'accent':'default')
-  }
   return <article className='hive-franchise-item'>
     <a className='hive-franchise-tile' href={'/film/'+item.id}>
       <div className='hive-franchise-art'>{image?<img src={image} alt='' loading='lazy' decoding='async' width={200} height={300}/>:<FilmIcon size={32}/>}
@@ -45,10 +35,7 @@ function FranchiseTile({item}:{item:CatalogSummary}){
       </div>
       <strong>{item.title}</strong><small>{film.year||'—'} · {film.mediaType==='tv'?'Сериал':'Фильм'}{item.relation?' · '+item.relation:''}</small>
     </a>
-    <div className='workspace-tile-actions hive-franchise-actions' role='group' aria-label={'Отметки: '+item.title}>
-      <button type='button' aria-label='Любимое' title='Любимое' aria-pressed={!!entry?.favorite} onClick={()=>toggle('favorite')}><Heart size={16} aria-hidden='true' fill={entry?.favorite?'currentColor':'none'}/></button>
-      <button type='button' aria-label='Просмотрено' title='Просмотрено' aria-pressed={watched} onClick={()=>toggle('watched')}><CheckCheck size={16} aria-hidden='true' strokeWidth={watched?2.8:1.6}/></button>
-    </div>
+    <ShelfFilmMarks item={item}/>
   </article>
 }
 export default function FranchisePage({id,scope}:{id:number;scope:Scope}) {
