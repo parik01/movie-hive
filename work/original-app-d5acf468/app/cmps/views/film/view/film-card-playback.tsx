@@ -40,7 +40,21 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const [initialPlayback] = useState(() => resumablePlayback(entry))
   const lastEpisode = initialPlayback?.[0].split(':').map(Number)
   const nextEpisode = initialPlayback?.[1].time === 0 ? initialPlayback[1].nextEpisode : undefined
-  const providerNames = film.kind === 'anime' ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
+  const automaticProviderNames = film.kind === 'anime' ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
+  const [lordFilmAllowedId, setLordFilmAllowedId] = useState<number>()
+  useEffect(() => {
+    const controller = new AbortController()
+    const query = new URLSearchParams({ id: String(film.tmdbId), capabilities: '1' })
+    void fetch('/api/playback?' + query, { signal: controller.signal, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!controller.signal.aborted) setLordFilmAllowedId(
+          Array.isArray(data?.manualProviders) && data.manualProviders.includes('lordfilm') ? film.tmdbId : undefined)
+      }).catch(() => { if (!controller.signal.aborted) setLordFilmAllowedId(undefined) })
+    return () => controller.abort()
+  }, [film.tmdbId])
+  const providerNames: Record<string, string> = lordFilmAllowedId === film.tmdbId
+    ? { ...automaticProviderNames, lordfilm: 'LordFilm' } : automaticProviderNames
   const [settings, setSettings] = useState(getPersistentSettings)
   const audioPreference = settings.audioPreference ?? 'dub'
   const rangerCombined = film.imdbId==='tt0106064'||film.providerTvmazeId===794
@@ -64,7 +78,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const [sourceHealth] = useState(() => createSourceHealth('movie-hive-source-health:' + (libraryOwner || 'guest') + ':' + film.tmdbId))
   // Explicitly choose only enabled sources, including on older VPS builds.
   const chooseProvider = (selection: string) => {
-    const ids = Object.keys(providerNames)
+    const ids = Object.keys(automaticProviderNames)
     if (selection !== 'auto' && Object.hasOwn(providerNames, selection)) return selection
     const preferred = sourceHealth.preferred(ids)
     return preferred === 'auto' ? sourceHealth.order(ids)[0] : preferred
@@ -421,7 +435,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
 
   useEffect(() => {
     if (!error || loading || provider !== 'auto' || getPersistentSettings().autoFallback === false || !online) return
-    const alternative = sourceHealth.order(Object.keys(providerNames)).find(id => !attemptedProviders.current.has(id))
+    const alternative = sourceHealth.order(Object.keys(automaticProviderNames)).find(id => !attemptedProviders.current.has(id))
     if (!alternative) return
     const timer = window.setTimeout(() => {
       setFallbackNote('Пробуем другой источник: ' + providerNames[alternative])
