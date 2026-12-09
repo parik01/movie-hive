@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { createLampacPlaybackApi } from './lampac-pilot-api'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules() })
 
 describe('manual source selection', () => {
   const catalog = [{ id: 42, title: 'Test fixture', kind: 'movie', tmdb_type: 'movie', release_year: 1922 }] as unknown as CatalogFilm[]
@@ -25,6 +25,25 @@ describe('manual source selection', () => {
     expect(fetchMock).toHaveBeenCalled()
     expect(String(fetchMock.mock.calls[0][0])).toContain('/lite/veoveo?')
     expect(fetchMock.mock.calls.every(call => !String(call[0]).includes('/lite/lordfilm?'))).toBe(true)
+  })
+  it('accepts only the signed local HLS endpoint returned by the selected provider', async () => {
+    vi.stubEnv('MOVIE_HIVE_STREAM_SECRET', 'fixture-secret')
+    vi.stubEnv('MOVIE_HIVE_LAMPAC_ORIGIN', 'http://127.0.0.1:19118')
+    vi.resetModules()
+    const { createLampacPlaybackApi: signedApi } = await import('./lampac-pilot-api')
+    const fixture = '/lite/lordfilm/video.m3u8?uri=https%3A%2F%2Fexample.com%2Ffixture.m3u8#.m3u8'
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
+      type: 'movie', data: [{ method: 'play', translate: 'Дубляж', url: fixture }],
+    })))
+    vi.stubGlobal('fetch', fetchMock)
+    const writeHead = vi.fn()
+    const end = vi.fn()
+    const response = { writeHead, end, destroyed: false } as unknown as ServerResponse
+    await signedApi(catalog)({ url: '/api/playback?id=42&provider=lordfilm', method: 'GET' } as IncomingMessage, response, vi.fn())
+    expect(writeHead.mock.calls[0]?.[0]).toBe(200)
+    const body = JSON.parse(end.mock.calls[0]?.[0] ?? '{}')
+    expect(body.provider).toBe('lordfilm')
+    expect(body.sources[0].url).toMatch(/^\/api\/playback-stream\?token=/)
   })
   it('keeps previously retired providers disabled', async () => {
     const fetchMock = vi.fn()

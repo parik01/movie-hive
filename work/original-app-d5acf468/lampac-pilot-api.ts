@@ -24,10 +24,16 @@ const providerLabels: Record<string, string> = {
   veoveo: 'VeoVeo', aniliberty: 'AniLiberty', kodik: 'Kodik', lordfilm: 'LordFilm',
 }
 
-function trustedStream(value: unknown) {
-  if (typeof value !== 'string' || !URL.canParse(value)) return
-  const url = new URL(value)
-  if (url.origin === lampac && !url.username && !url.password && url.pathname.startsWith('/proxy/')) return url.href
+function trustedStream(value: unknown, allowLocalHls = false) {
+  if (typeof value !== 'string') return
+  const base = allowLocalHls && value.startsWith('/lite/lordfilm/video.m3u8?') ? lampac : undefined
+  if (!URL.canParse(value, base)) return
+  const url = new URL(value, base)
+  if (url.origin !== lampac || url.username || url.password) return
+  if (url.pathname.startsWith('/proxy/')) return url.href
+  // The optional HLS endpoint is accepted only when returned by the configured
+  // local service and protected by the existing signed playback URL.
+  if (allowLocalHls && streamSecret && url.pathname === '/lite/lordfilm/video.m3u8' && url.searchParams.get('uri')) return url.href
 }
 
 function publicStream(value: string) {
@@ -47,7 +53,7 @@ function verifyStream(token: string | null) {
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { url?: string; expires?: number }
     if (!data.expires || data.expires < Date.now()) return
-    return trustedStream(data.url)
+    return trustedStream(data.url, true)
   } catch { return }
 }
 
@@ -65,7 +71,7 @@ async function resolveVeoVeoStream(item: Stream, signal: AbortSignal) {
 
 function listSources(item: Stream, provider: string) {
   function playbackUrl(value: unknown) {
-    const local = trustedStream(value)
+    const local = trustedStream(value, provider === 'lordfilm')
     if (local) return publicStream(local)
     if (typeof value !== 'string' || !URL.canParse(value)) return
     const url = new URL(value)
