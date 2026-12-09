@@ -168,14 +168,7 @@ async function resolveKodikStream(item: Stream, path: string, signal: AbortSigna
   return lookup(url, signal)
 }
 
-// Only explicitly authorized catalog IDs may use this optional manual provider.
-export function authorizedLordFilmIds(value: string | undefined): Set<number> {
-  return new Set((value ?? '').split(',').map(id => id.trim())
-    .filter(id => /^-?[1-9]\d*$/.test(id)).map(Number).filter(Number.isSafeInteger))
-}
-
 export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
-  const lordFilmIds = authorizedLordFilmIds(process.env.MOVIE_HIVE_LORDFILM_AUTHORIZED_IDS)
   const byId = new Map(catalog.map(film => [film.id, film]))
   return async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
@@ -233,10 +226,6 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     const episodic = film.tmdb_type === 'tv' ||
       (film.tmdb_type !== 'movie' && (film.kind === 'tv' || film.kind === 'anime'))
     const anime = film.kind === 'anime'
-    const lordFilmAllowed = lordFilmIds.has(film.id)
-    if (!legacy && url.searchParams.get('capabilities') === '1') {
-      return send(200, { manualProviders: lordFilmAllowed ? ['lordfilm'] : [] })
-    }
     const season = episodeNumber(url.searchParams.get('season'))
     const episode = episodeNumber(url.searchParams.get('episode'))
     if (episodic && (!season || !episode)) return send(400, { error: 'Выберите сезон и серию.' })
@@ -261,11 +250,11 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     }
 
     const requestedProvider = url.searchParams.get('provider')
-    if (requestedProvider && (['collaps','kinogo','kinolord'].includes(requestedProvider) || (requestedProvider === 'lordfilm' && !lordFilmAllowed))) {
+    if (requestedProvider && ['collaps','kinogo','kinolord'].includes(requestedProvider)) {
       return send(410, { error: 'Источник отключён. Выберите другой источник.' })
     }
     const availableProviders = anime ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
-    if (requestedProvider && !(requestedProvider === 'lordfilm' && lordFilmAllowed) && !availableProviders.some(provider => provider === requestedProvider)) {
+    if (requestedProvider && requestedProvider !== 'lordfilm' && !availableProviders.some(provider => provider === requestedProvider)) {
       return send(400, { error: 'Неизвестный источник видео.' })
     }
     const providersWithoutImdb = availableProviders.filter(provider => provider === 'aniliberty' || provider === 'kodik')

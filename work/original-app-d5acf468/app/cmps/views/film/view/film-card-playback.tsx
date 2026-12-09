@@ -41,20 +41,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const lastEpisode = initialPlayback?.[0].split(':').map(Number)
   const nextEpisode = initialPlayback?.[1].time === 0 ? initialPlayback[1].nextEpisode : undefined
   const automaticProviderNames = film.kind === 'anime' ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
-  const [lordFilmAllowedId, setLordFilmAllowedId] = useState<number>()
-  useEffect(() => {
-    const controller = new AbortController()
-    const query = new URLSearchParams({ id: String(film.tmdbId), capabilities: '1' })
-    void fetch('/api/playback?' + query, { signal: controller.signal, cache: 'no-store' })
-      .then(response => response.ok ? response.json() : null)
-      .then(data => {
-        if (!controller.signal.aborted) setLordFilmAllowedId(
-          Array.isArray(data?.manualProviders) && data.manualProviders.includes('lordfilm') ? film.tmdbId : undefined)
-      }).catch(() => { if (!controller.signal.aborted) setLordFilmAllowedId(undefined) })
-    return () => controller.abort()
-  }, [film.tmdbId])
-  const providerNames: Record<string, string> = lordFilmAllowedId === film.tmdbId
-    ? { ...automaticProviderNames, lordfilm: 'LordFilm' } : automaticProviderNames
+  const providerNames: Record<string, string> = { ...automaticProviderNames, lordfilm: 'LordFilm' }
   const [settings, setSettings] = useState(getPersistentSettings)
   const audioPreference = settings.audioPreference ?? 'dub'
   const rangerCombined = film.imdbId==='tt0106064'||film.providerTvmazeId===794
