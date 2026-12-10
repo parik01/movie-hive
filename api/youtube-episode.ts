@@ -26,6 +26,7 @@ export function candidateVideo(v:Video,showTitles:string[],season:number,episode
   const known=!!knownChannel&&v.snippet?.channelId===knownChannel
   if(!/^[\w-]{11}$/.test(v.id??'')||v.status?.privacyStatus!=='public'||!v.status.embeddable||['live','upcoming'].includes(v.snippet?.liveBroadcastContent??''))return
   if(/сборник|подряд|трейлер|компиляц|обзор|реакция|нарезка|все серии|trailer|compilation|reaction|review|all episodes|shorts/i.test(raw))return
+  if(/(?:s\d+\s*e\d+|(?:эпизод|серия|episode)\s*\d+)\s*[-–&+]\s*\d+/i.test(raw))return
   const numbers=episodeNumbers(raw)
   const named=normalize(episodeName)
   if(numbers&&(numbers[0]!==season||numbers[1]!==episode))return
@@ -60,6 +61,12 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
     async function get(resource:string,params:Record<string,string>){
       const url=new URL('https://www.googleapis.com/youtube/v3/'+resource)
       for(const [k,v] of Object.entries({...params,key:key!}))url.searchParams.set(k,v)
+      if(resource==='search'){
+        const now=Date.now()
+        if(now-searchWindow>60000){searchWindow=now;searchCount=0}
+        if(searchCount>=8)throw Error('Search busy')
+        searchCount++
+      }
       const response=await fetch(url,{signal:AbortSignal.timeout(7000)})
       if(!response.ok)throw Error('YouTube API unavailable')
       return await response.json()
@@ -75,15 +82,10 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
         const found=await details((data.items??[]).map((i:{id?:{videoId?:string}})=>i.id?.videoId??''))
         if(found.length)return found.slice(0,6)
       }
-      const now=Date.now()
-      if(now-searchWindow>60000){searchWindow=now;searchCount=0}
-      if(searchCount>=8)throw Error('Search busy')
-      searchCount++
       const query=title+' '+season+' сезон '+episode+' серия'+(name?' '+name:'')+' на русском'
       const data=await get('search',{part:'snippet',type:'video',q:query,videoEmbeddable:'true',videoSyndicated:'true',maxResults:'25',relevanceLanguage:'ru'})
       let found=await details((data.items??[]).map((i:{id?:{videoId?:string}})=>i.id?.videoId??''))
       if(!found.length&&original&&normalize(original)!==normalize(title)&&searchCount<8){
-        searchCount++
         const alt=await get('search',{part:'snippet',type:'video',q:original+' S'+String(season).padStart(2,'0')+'E'+String(episode).padStart(2,'0')+' Russian',videoEmbeddable:'true',videoSyndicated:'true',maxResults:'25',relevanceLanguage:'ru'})
         found=await details((alt.items??[]).map((i:{id?:{videoId?:string}})=>i.id?.videoId??''))
       }
