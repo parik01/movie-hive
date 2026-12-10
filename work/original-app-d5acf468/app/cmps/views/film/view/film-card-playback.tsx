@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Film } from '@/vf/utils/films'
 import { episodeKey, episodeReachedCredits, movieReachedCredits, seriesCompletion, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
-import { isRussianDub, isTheaterAudio } from '@/utils/playback-audio'
+import { isRussianDub, isTheaterAudio, isForeignAudio, isRussianAudio, selectAudioTrack } from '@/utils/playback-audio'
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
 import { loadCatalogEpisodes } from './local-catalog'
 import { mergeEpisodeLists, type CatalogEpisode } from './episode-provider'
@@ -268,12 +268,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
           setAudioOptions(options)
 
           const remembered = preferredAudio.current ?? (audioPreference === 'last' ? settings.lastAudio : undefined)
-          const clean = options.filter(option => !option.theaterAudio)
-          const candidates = clean.length ? clean : options
-          const preferred = candidates.find(option => option.label === remembered?.label && option.language === remembered?.language)
-          const active = candidates.find(option => option.index === hls.audioTrack)
-          const russian = candidates.find(option => /^(?:ru|rus|russian)(?:[-_]|$)/i.test(option.language) || /русск/i.test(option.label))
-          const selected = preferred ?? (audioPreference === 'dub' ? candidates.find(option => option.dubbed) ?? russian : undefined) ?? active ?? candidates[0]
+          const selected = selectAudioTrack(options, hls.audioTrack, audioPreference, remembered)
           setAudioIndex(selected?.index ?? -1)
           if (selected && selected.index !== hls.audioTrack) hls.audioTrack = selected.index
         }
@@ -585,6 +580,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         else setError(sources.length > 1 ? 'Видео не удалось загрузить. Попробуйте другое качество.' : 'Браузер не смог воспроизвести поток.')
       }} />}
     </PlayerChrome>
+    {audioPreference === 'dub' && audioOptions.length > 0 && audioOptions.some(option => isForeignAudio(option.label, option.language)) && !audioOptions.some(option => isRussianAudio(option.label, option.language)) && <p role='status' className='film-card-hint'>Источник не сообщил о русской дорожке. Проверьте озвучку или выберите другой источник.</p>}
     {episodic && <div className='film-playing-episode' aria-live='polite' aria-atomic='true'>
       <span>{source && playbackTarget ? 'Сейчас смотрите' : loading ? 'Подключаем серию' : 'Выбрана серия'}</span>
       <strong>Сезон {source && playbackTarget ? playbackTarget.season : season} · Серия {source && playbackTarget ? playbackTarget.episode : episode}</strong>
