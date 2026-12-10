@@ -271,11 +271,12 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     const providers: readonly string[] = requestedProvider ? [requestedProvider]
       : needsAnimeLookup ? providersWithoutImdb : availableProviders
     const isMoanaRemake = film.id === moanaRemakeId
+    const isResidentEvilRemake = !episodic && (film.id === 1423191 || Number(film.tmdb_id) === 1423191 || imdbId === 'tt35538033' || (Number(film.release_year) === 2026 && /^(resident evil|обитель зла)$/i.test(String(film.title).trim())))
     const releaseYear = String(film.release_year)
     const movieTitles = [...new Set([original, film.title])]
     const animeTitles = [...new Set([film.title, original, ...(animeTitleAliases[film.id] ?? [])])]
     const dubbedOnly = film.kind === 'movie' || film.kind === 'cartoon'
-    let fallback: { sources: ReturnType<typeof listSources>; provider: string } | undefined
+    let fallback: { sources: ReturnType<typeof listSources>; provider: string; verifiedReleaseYear?: number } | undefined
     let completedLookup = false
     for (const provider of providers) {
       if (response.destroyed) return
@@ -309,11 +310,12 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
           }
           completedLookup = true
           if (result?.type !== (episodic ? 'episode' : 'movie') || !Array.isArray(result.data)) continue
-          if (isMoanaRemake && result.year != null && String(result.year) !== releaseYear) continue
+          if (!episodic && result.year != null && String(result.year) !== releaseYear) continue
           for (const item of result.data) {
             if (!item) continue
             if (episodic && (Number(item.s) !== providerSeason || Number(item.e) !== episode)) continue
-            if (isMoanaRemake && String(item.year ?? result.year ?? '') !== releaseYear) continue
+            if (!episodic && item.year != null && String(item.year) !== releaseYear) continue
+            if ((isMoanaRemake || isResidentEvilRemake) && String(item.year ?? result.year ?? '') !== releaseYear) continue
             // Film titles may contain words that also occur in release tags. Check the provider's track label only.
             const audioLabel = [typeof item.translate === 'string' ? item.translate : '', item.title?.match(/\(([^()]*)\)\s*$/u)?.[1]]
               .filter(Boolean).join(' ')
@@ -326,8 +328,9 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
             if (stream?.method !== 'play') continue
             const sources = listSources(stream, provider)
             if (!sources.length) continue
-            if (dubbed) return send(200, { sources, provider })
-            fallback ??= { sources, provider }
+            const reply = { sources, provider, ...(isResidentEvilRemake ? {verifiedReleaseYear:2026} : {}) }
+            if (dubbed) return send(200, reply)
+            fallback ??= reply
           }
         } catch {
           // A failed lookup must not prevent the next provider from responding.
@@ -335,6 +338,7 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
       }
     }
     if (fallback) return send(200, fallback)
+    if (isResidentEvilRemake) return send(404, { error: 'Не найден подтверждённый источник фильма «Обитель зла» (2026). Старый фильм не будет воспроизводиться.' })
     if (isMoanaRemake) return send(404, { error: 'Видео для «Моаны» (2026) пока недоступно.' })
     const source = requestedProvider ? providerLabels[requestedProvider] : 'Доступные источники'
     const target = episodic ? 'этой серии' : 'этого фильма'
