@@ -1,7 +1,7 @@
 name: Verify ChatGPT development branch
 on:
   push:
-    branches: [dev/chatgpt, dev/chatgpt-catalog-quality]
+    branches: [dev/chatgpt, dev/chatgpt-catalog-quality, fix/resident-evil-identity]
   workflow_dispatch:
 permissions:
   contents: read
