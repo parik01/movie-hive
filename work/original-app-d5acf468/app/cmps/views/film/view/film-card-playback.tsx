@@ -413,6 +413,11 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         setError(playbackErrorMessage(status, data, target))
         return
       }
+      // Older VPS deployments may return an unverified same-title movie.
+      if (!episodic && (film.tmdbId === 1423191 || film.providerTmdbId === 1423191 || film.imdbId === 'tt35538033' || (film.year === 2026 && /^(resident evil|обитель зла)$/i.test(film.title.trim()))) && (data as PlaybackReply & {verifiedReleaseYear?:number}).verifiedReleaseYear !== 2026) {
+        setError('Источник не подтвердил фильм «Обитель зла» (2026). Воспроизведение другой версии остановлено.')
+        return
+      }
       const sources = data.sources
       const library = useLibrary.getState()
       if (library.ownerId !== libraryOwner) return
