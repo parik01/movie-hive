@@ -407,7 +407,10 @@ export function loadCatalogData(workRoot: URL) {
     const knownCounts=seasonRepairs[String(item.imdb_id)]?.counts
     const seasonSnapshot=mergeSeasonCounts(item.tmdb_seasons, knownCounts)
     if(row){
-      if(row.tmdb_type==='movie'||row.kind==='anime'||row.catalog_duplicate_of)continue
+      if(row.tmdb_type==='movie'||row.catalog_duplicate_of)continue
+      // A curated channel title can be an anime co-production (e.g. Oban Star-Racers).
+      // Only reclassify an anime when its existing IMDb identity exactly matches the curated TV row.
+      if(row.kind==='anime'&&!(row.tmdb_type==='tv'&&/^tt\d+$/.test(String(item.imdb_id))&&row.imdb_id===item.imdb_id))continue
       row.kind='cartoon';row.tmdb_type='tv';row.tvmaze_id=item.tvmaze_id
       if(!row.imdb_id)row.imdb_id=item.imdb_id
       if(item.tmdb_id&&row.imdb_id===item.imdb_id&&!row.tmdb_id)row.tmdb_id=item.tmdb_id
