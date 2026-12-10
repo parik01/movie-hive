@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { createCatalogTvIdentityLookup } from './catalog-tv-identity'
@@ -41,4 +43,18 @@ it('distinguishes missing episodes from backend outages and preserves error deta
   expect(playbackErrorMessage(503, undefined)).toContain('временно недоступен')
   expect(playbackErrorMessage(410, undefined)).toContain('отключён')
   expect(playbackErrorMessage(404, { error: 'Нет связи' })).toBe('Нет связи')
+})
+
+// Prevent missing or ambiguous identities from returning to the curated snapshot.
+it('provides unique TMDB TV identities for every childhood channel title', () => {
+  const rows = JSON.parse(readFileSync(resolve(process.cwd(), '../catalog-data/childhood-channel-titles.json'), 'utf8')) as Array<{ id: number; imdb_id: string; tmdb_id: number; tmdb_type: string; source_tmdb_identity?: string }>
+  expect(rows.length).toBeGreaterThan(0)
+  for (const row of rows) {
+    expect(row.tmdb_type, row.imdb_id).toBe('tv')
+    expect(Number.isSafeInteger(row.tmdb_id) && row.tmdb_id > 0, row.imdb_id).toBe(true)
+    expect(row.source_tmdb_identity, row.imdb_id).toMatch(/^https:\/\//)
+  }
+  expect(new Set(rows.map(row => row.tmdb_id)).size).toBe(rows.length)
+  expect(new Set(rows.map(row => row.imdb_id)).size).toBe(rows.length)
+  expect(new Set(rows.map(row => row.id)).size).toBe(rows.length)
 })
