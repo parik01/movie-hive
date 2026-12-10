@@ -147,6 +147,10 @@
       "destination": "/api/catalog-preview?__catalog_path=:path*"
     },
     {
+      "source": "/youtube-episode",
+      "destination": "/api/youtube-episode"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://lampac.48-102-181-54.sslip.io/movie-hive-api/:path*"
     },
