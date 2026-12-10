@@ -22,7 +22,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Dexter's Laboratory|Лаборатория Декстера",
     "tmdb_id": 4229,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q904733#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q904733#P4983",
+    "tmdb_seasons": "[[1,13],[2,39],[3,13],[4,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/1953/episodes"
   },
   {
     "id": -1012813,
@@ -47,7 +49,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Cow and Chicken|Корова и Петушок",
     "tmdb_id": 3611,
-    "source_tmdb_identity": "https://fanart.tv/series/76196/cow-and-chicken/"
+    "source_tmdb_identity": "https://fanart.tv/series/76196/cow-and-chicken/",
+    "tmdb_seasons": "[[1,25],[2,26],[3,26],[4,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/12813/episodes"
   },
   {
     "id": -1003932,
@@ -72,7 +76,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Johnny Bravo|Джонни Браво",
     "tmdb_id": 2405,
-    "source_tmdb_identity": "https://mooveedb.com/tv/1997/johnny-bravo-2405"
+    "source_tmdb_identity": "https://mooveedb.com/tv/1997/johnny-bravo-2405",
+    "tmdb_seasons": "[[1,38],[2,66],[3,53],[4,24]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/3932/episodes"
   },
   {
     "id": -1024100,
@@ -97,7 +103,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Time Squad|Команда времени",
     "tmdb_id": 4314,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q570247#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q570247#P4983",
+    "tmdb_seasons": "[[1,31],[2,22]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/24100/episodes"
   },
   {
     "id": -1028991,
@@ -147,7 +155,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Courage the Cowardly Dog|Кураж — трусливый пёс",
     "tmdb_id": 2085,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q641486#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q641486#P4983",
+    "tmdb_seasons": "[[1,13],[2,13],[3,14],[4,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/1956/episodes"
   },
   {
     "id": -1007335,
@@ -172,7 +182,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Foster's Home for Imaginary Friends|Дом друзей Фостера",
     "tmdb_id": 1720,
-    "source_tmdb_identity": "https://fanart.tv/series/79323/fosters-home-for-imaginary-friends/"
+    "source_tmdb_identity": "https://fanart.tv/series/79323/fosters-home-for-imaginary-friends/",
+    "tmdb_seasons": "[[1,13],[2,13],[3,14],[4,13],[5,13],[6,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/7335/episodes"
   },
   {
     "id": -1010575,
@@ -224,7 +236,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Ed, Edd n Eddy|Эд, Эдд и Эдди",
     "tmdb_id": 606,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q719856#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q719856#P4983",
+    "tmdb_seasons": "[[1,26],[2,26],[3,26],[4,26],[5,22],[6,2]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/6428/episodes"
   },
   {
     "id": -1007323,
@@ -249,7 +263,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Megas XLR|Мегас XLR",
     "tmdb_id": 472,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q922258#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q922258#P4983",
+    "tmdb_seasons": "[[1,13],[2,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/7323/episodes"
   },
   {
     "id": -1026989,
@@ -274,7 +290,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "The Secret Saturdays|Секретные субботы",
     "tmdb_id": 14636,
-    "source_tmdb_identity": "https://mooveedb.com/tv/2008/the-secret-saturdays-14636"
+    "source_tmdb_identity": "https://mooveedb.com/tv/2008/the-secret-saturdays-14636",
+    "tmdb_seasons": "[[1,13],[2,13],[3,10]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/26989/episodes"
   },
   {
     "id": -1010290,
@@ -299,7 +317,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Code Lyoko|Код Лиоко",
     "tmdb_id": 4622,
-    "source_tmdb_identity": "https://fanart.tv/series/74280/code-lyoko/"
+    "source_tmdb_identity": "https://fanart.tv/series/74280/code-lyoko/",
+    "tmdb_seasons": "[[1,26],[2,26],[3,13],[4,30]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/10290/episodes"
   },
   {
     "id": -1016204,
@@ -324,7 +344,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "The Life and Times of Juniper Lee|Жизнь и приключения Джунипер Ли",
     "tmdb_id": 446,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q928845#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q928845#P4983",
+    "tmdb_seasons": "[[1,13],[2,13],[3,14]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/16204/episodes"
   },
   {
     "id": -1005472,
@@ -349,7 +371,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "The Marvelous Misadventures of Flapjack|Удивительные злоключения Флэпджека",
     "tmdb_id": 6673,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q367313#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q367313#P4983",
+    "tmdb_seasons": "[[1,40],[2,38],[3,12]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/5472/episodes"
   },
   {
     "id": -1000900,
@@ -374,7 +398,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Batman: The Brave and the Bold|Бэтмен: Отважный и смелый",
     "tmdb_id": 15804,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q371440#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q371440#P4983",
+    "tmdb_seasons": "[[1,26],[2,23],[3,16]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/900/episodes"
   },
   {
     "id": -1003585,
@@ -399,7 +425,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Green Lantern: The Animated Series|Зелёный Фонарь",
     "tmdb_id": 40351,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q986000#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q986000#P4983",
+    "tmdb_seasons": "[[1,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/3585/episodes"
   },
   {
     "id": -1001617,
@@ -424,7 +452,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Uncle Grandpa|Дядя Деда",
     "tmdb_id": 47035,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q15440507#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q15440507#P4983",
+    "tmdb_seasons": "[[1,52],[2,26],[3,26],[4,26],[5,23]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/1617/episodes"
   },
   {
     "id": -1019073,
@@ -449,7 +479,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Robotomy|Роботомия",
     "tmdb_id": 31563,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,10]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/19073/episodes"
   },
   {
     "id": -1001954,
@@ -474,7 +506,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Sym-Bionic Titan|Сим-Бионический Титан",
     "tmdb_id": 32315,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1066280#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1066280#P4983",
+    "tmdb_seasons": "[[1,20]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/1954/episodes"
   },
   {
     "id": -1009737,
@@ -499,7 +533,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "MAD|Безумие",
     "tmdb_id": 33428,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q916946#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q916946#P4983",
+    "tmdb_seasons": "[[1,26],[2,26],[3,26],[4,25]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/9737/episodes"
   },
   {
     "id": -1000689,
@@ -524,7 +560,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Young Justice|Юная Лига Справедливости",
     "tmdb_id": 33217,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q785430#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q785430#P4983",
+    "tmdb_seasons": "[[1,26],[2,20],[3,26],[4,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/689/episodes"
   },
   {
     "id": -1004245,
@@ -549,7 +587,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Fantastic Four: World's Greatest Heroes|Фантастическая четвёрка",
     "tmdb_id": 132,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1444658#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1444658#P4983",
+    "tmdb_seasons": "[[1,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/4245/episodes"
   },
   {
     "id": -1056274,
@@ -574,7 +614,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "George of the Jungle|Джордж из джунглей",
     "tmdb_id": 14076,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1867501#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1867501#P4983",
+    "tmdb_seasons": "[[1,52],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/56274/episodes"
   },
   {
     "id": -1036230,
@@ -599,7 +641,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Robotboy|Роботбой",
     "tmdb_id": 1534,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q584608#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q584608#P4983",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/36230/episodes"
   },
   {
     "id": -1038815,
@@ -624,7 +668,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "The Mr. Men Show|Шоу мистера Мена",
     "tmdb_id": 7048,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,52],[2,52]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/38815/episodes"
   },
   {
     "id": -1027290,
@@ -649,7 +695,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Chop Socky Chooks|Куры кунг-фу",
     "tmdb_id": 6682,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q861057#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q861057#P4983",
+    "tmdb_seasons": "[[1,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/27290/episodes"
   },
   {
     "id": -1010630,
@@ -674,7 +722,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Casper's Scare School|Каспер: Школа страха",
     "tmdb_id": 31527,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q858884#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q858884#P4983",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/10630/episodes"
   },
   {
     "id": -1032455,
@@ -699,7 +749,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Hot Wheels Battle Force 5|Hot Wheels: Боевая пятёрка",
     "tmdb_id": 21500,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3278689#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3278689#P4983",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/32455/episodes"
   },
   {
     "id": -1019407,
@@ -724,7 +776,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Storm Hawks|Штормовые ястребы",
     "tmdb_id": 6067,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1071161#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1071161#P4983",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/19407/episodes"
   },
   {
     "id": -1016574,
@@ -749,7 +803,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "The Garfield Show|Шоу Гарфилда",
     "tmdb_id": 18352,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q917543#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q917543#P4983",
+    "tmdb_seasons": "[[1,52],[2,52],[3,52]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/16574/episodes"
   },
   {
     "id": -1030063,
@@ -774,7 +830,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Hero: 108|Герой 108",
     "tmdb_id": 32246,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1035695#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1035695#P4983",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/30063/episodes"
   },
   {
     "id": -1000563,
@@ -799,7 +857,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Star Wars: The Clone Wars|Звёздные войны: Войны клонов",
     "tmdb_id": 4194,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q632672#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q632672#P4983",
+    "tmdb_seasons": "[[1,22],[2,22],[3,22],[4,22],[5,20],[6,13],[7,12]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/563/episodes"
   },
   {
     "id": -1008911,
@@ -824,7 +884,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "The Cramp Twins|Близнецы Крамп",
     "tmdb_id": 3003,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q440727#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q440727#P4983",
+    "tmdb_seasons": "[[1,18],[2,8],[3,19],[4,7]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/8911/episodes"
   },
   {
     "id": -1000489,
@@ -849,7 +911,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Sonic Boom|Соник Бум",
     "tmdb_id": 62211,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q15711878#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q15711878#P4983",
+    "tmdb_seasons": "[[1,52],[2,52]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/489/episodes"
   },
   {
     "id": -1016444,
@@ -874,7 +938,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Martin Mystery|Мартин Мистери",
     "tmdb_id": 140,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2082722#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2082722#P4983",
+    "tmdb_seasons": "[[1,26],[2,14],[3,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/16444/episodes"
   },
   {
     "id": -1006570,
@@ -899,7 +965,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "W.I.T.C.H.|Чародейки",
     "tmdb_id": 137,
-    "source_tmdb_identity": "https://movieparadise.app/tv/137-w-i-t-c-h"
+    "source_tmdb_identity": "https://movieparadise.app/tv/137-w-i-t-c-h",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/6570/episodes"
   },
   {
     "id": -1002568,
@@ -924,7 +992,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "What's with Andy?|Что с Энди?",
     "tmdb_id": 1762,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q769070#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q769070#P4983",
+    "tmdb_seasons": "[[1,26],[2,26],[3,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/2568/episodes"
   },
   {
     "id": -1006459,
@@ -949,7 +1019,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Totally Spies!|Тотали Спайс!",
     "tmdb_id": 2808,
-    "source_tmdb_identity": "https://fanart.tv/series/77625/totally-spies/"
+    "source_tmdb_identity": "https://fanart.tv/series/77625/totally-spies/",
+    "tmdb_seasons": "[[1,26],[2,26],[3,26],[4,26],[5,26],[6,26],[7,26],[8,14]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/6459/episodes"
   },
   {
     "id": -1016839,
@@ -974,7 +1046,9 @@
     "cartoon_channels": "cn",
     "search_aliases": "Transformers: Animated|Трансформеры: Анимейтед",
     "tmdb_id": 10548,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1140254#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1140254#P4983",
+    "tmdb_seasons": "[[1,16],[2,13],[3,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/16839/episodes"
   },
   {
     "id": -1019439,
@@ -999,7 +1073,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Super Robot Monkey Team Hyperforce Go!|Команда суперобезьян",
     "tmdb_id": 3428,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q367708#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q367708#P4983",
+    "tmdb_seasons": "[[1,13],[2,13],[3,13],[4,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/19439/episodes"
   },
   {
     "id": -1045905,
@@ -1024,7 +1100,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Get Ed|Эд",
     "tmdb_id": 3441,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3098056#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3098056#P4983",
+    "tmdb_seasons": "[[1,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/45905/episodes"
   },
   {
     "id": -1026998,
@@ -1049,7 +1127,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Team Galaxy|Команда Галактика",
     "tmdb_id": 3661,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q642069#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q642069#P4983",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/26998/episodes"
   },
   {
     "id": -1004093,
@@ -1074,7 +1154,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Galactik Football|Галактический футбол",
     "tmdb_id": 20993,
-    "source_tmdb_identity": "https://fanart.tv/series/83888/galactik-football/"
+    "source_tmdb_identity": "https://fanart.tv/series/83888/galactik-football/",
+    "tmdb_seasons": "[[1,26],[2,26],[3,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/4093/episodes"
   },
   {
     "id": -1019174,
@@ -1099,7 +1181,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Pucca|Пукка",
     "tmdb_id": 6782,
-    "source_tmdb_identity": "https://movieparadise.app/tv/6782-pucca"
+    "source_tmdb_identity": "https://movieparadise.app/tv/6782-pucca",
+    "tmdb_seasons": "[[1,78],[2,39]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/19174/episodes"
   },
   {
     "id": -1017759,
@@ -1124,7 +1208,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Yin Yang Yo!|Инь! Ян! Йо!",
     "tmdb_id": 3809,
-    "source_tmdb_identity": "https://movieparadise.app/tv/3809-yin-yang-yo"
+    "source_tmdb_identity": "https://movieparadise.app/tv/3809-yin-yang-yo",
+    "tmdb_seasons": "[[1,26],[2,39]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/17759/episodes"
   },
   {
     "id": -1004094,
@@ -1149,7 +1235,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Oban Star-Racers|Обан: Звёздные гонки",
     "tmdb_id": 4335,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q384738#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q384738#P4983",
+    "tmdb_seasons": "[[1,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/4094/episodes"
   },
   {
     "id": -1016657,
@@ -1174,7 +1262,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Bobby's World|Мир Бобби",
     "tmdb_id": 1767,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2447786#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2447786#P4983",
+    "tmdb_seasons": "[[1,13],[2,8],[3,13],[4,13],[5,13],[6,10],[7,10]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/16657/episodes"
   },
   {
     "id": -1006564,
@@ -1199,7 +1289,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Kid vs. Kat|Кид против Кэт",
     "tmdb_id": 17463,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/6564/episodes"
   },
   {
     "id": -1012212,
@@ -1224,7 +1316,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Dragon Booster|Погонщики драконов",
     "tmdb_id": 2826,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,13],[2,13],[3,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/12212/episodes"
   },
   {
     "id": -1015438,
@@ -1249,7 +1343,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Captain Flamingo|Капитан Фламинго",
     "tmdb_id": 10889,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,52],[2,26],[3,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/15438/episodes"
   },
   {
     "id": -1012825,
@@ -1274,7 +1370,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Eek! The Cat|Кот Ик",
     "tmdb_id": 3370,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1201030#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1201030#P4983",
+    "tmdb_seasons": "[[1,13],[2,17],[3,14],[4,18],[5,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/12825/episodes"
   },
   {
     "id": -1038814,
@@ -1299,7 +1397,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "The Secret Files of the Spy Dogs|Секретные материалы псов-шпионов",
     "tmdb_id": 4064,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q613834#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q613834#P4983",
+    "tmdb_seasons": "[[1,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/38814/episodes"
   },
   {
     "id": -1004579,
@@ -1324,7 +1424,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Inspector Gadget|Инспектор Гаджет",
     "tmdb_id": 4035,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q664840#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q664840#P4983",
+    "tmdb_seasons": "[[1,65],[2,21]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/4579/episodes"
   },
   {
     "id": -1070132,
@@ -1374,7 +1476,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Creepy Crawlers|Ползучее войско",
     "tmdb_id": 4790,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2293145#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2293145#P4983",
+    "tmdb_seasons": "[[1,14],[2,9]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/7748/episodes"
   },
   {
     "id": -1027987,
@@ -1399,7 +1503,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Jimmy Two-Shoes|Джимми Кул",
     "tmdb_id": 17436,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q918135#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q918135#P4983",
+    "tmdb_seasons": "[[1,52],[2,52]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/27987/episodes"
   },
   {
     "id": -1042024,
@@ -1424,7 +1530,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Walter Melon|Уолтер Мелон",
     "tmdb_id": 11718,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1093912#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1093912#P4983",
+    "tmdb_seasons": "[[1,52],[2,52]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/42024/episodes"
   },
   {
     "id": -1018167,
@@ -1449,7 +1557,9 @@
     "cartoon_channels": "nick",
     "search_aliases": "ChalkZone|Меловая зона",
     "tmdb_id": 4413,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q662345#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q662345#P4983",
+    "tmdb_seasons": "[[1,15],[2,21],[3,49],[4,44]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/18167/episodes"
   },
   {
     "id": -1027430,
@@ -1474,7 +1584,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "World of Quest|Мир Квеста",
     "tmdb_id": 5698,
-    "source_tmdb_identity": "https://fanart.tv/series/81576/world-of-quest/?section=poster"
+    "source_tmdb_identity": "https://fanart.tv/series/81576/world-of-quest/?section=poster",
+    "tmdb_seasons": "[[1,13],[2,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/27430/episodes"
   },
   {
     "id": -1013484,
@@ -1499,7 +1611,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Princess Sissi|Принцесса Сисси",
     "tmdb_id": 35073,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3823705#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3823705#P4983",
+    "tmdb_seasons": "[[1,52]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/13484/episodes"
   },
   {
     "id": -1004244,
@@ -1524,7 +1638,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Silver Surfer|Серебряный Сёрфер",
     "tmdb_id": 1130,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q65422754#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q65422754#P4983",
+    "tmdb_seasons": "[[1,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/4244/episodes"
   },
   {
     "id": -1008340,
@@ -1549,7 +1665,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Extreme Ghostbusters|Экстремальные охотники за привидениями",
     "tmdb_id": 4793,
-    "source_tmdb_identity": "https://mooveedb.com/tv/1997/extreme-ghostbusters-4793"
+    "source_tmdb_identity": "https://mooveedb.com/tv/1997/extreme-ghostbusters-4793",
+    "tmdb_seasons": "[[1,40]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/8340/episodes"
   },
   {
     "id": -1006883,
@@ -1574,7 +1692,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "The New Woody Woodpecker Show|Новое шоу Вуди Вудпекера",
     "tmdb_id": 9980,
-    "source_tmdb_identity": "https://mooveedb.com/tv/1999/the-new-woody-woodpecker-show-9980"
+    "source_tmdb_identity": "https://mooveedb.com/tv/1999/the-new-woody-woodpecker-show-9980",
+    "tmdb_seasons": "[[1,69],[2,49],[3,39]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/6883/episodes"
   },
   {
     "id": -1034253,
@@ -1599,7 +1719,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Diabolik|Дьяволик",
     "tmdb_id": 27617,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,36]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/34253/episodes"
   },
   {
     "id": -1005041,
@@ -1624,7 +1746,9 @@
     "cartoon_channels": "nick",
     "search_aliases": "The Angry Beavers|Крутые бобры",
     "tmdb_id": 3579,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,26],[2,25],[3,46],[4,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/5041/episodes"
   },
   {
     "id": -1012450,
@@ -1649,7 +1773,9 @@
     "cartoon_channels": "nick",
     "search_aliases": "My Life as a Teenage Robot|Жизнь и приключения робота-подростка",
     "tmdb_id": 178,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,26],[2,23],[3,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/12450/episodes"
   },
   {
     "id": -1042022,
@@ -1674,7 +1800,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "RoboRoach|Роботаракан",
     "tmdb_id": 3548,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,26],[2,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/42022/episodes"
   },
   {
     "id": -1010521,
@@ -1699,7 +1827,9 @@
     "cartoon_channels": "jetix",
     "search_aliases": "Tutenstein|Тутенштейн",
     "tmdb_id": 1886,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,13],[2,13],[3,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/10521/episodes"
   },
   {
     "id": -1008571,
@@ -1724,7 +1854,9 @@
     "cartoon_channels": "nick",
     "search_aliases": "Aaahh!!! Real Monsters|Аааа! Настоящие монстры",
     "tmdb_id": 2429,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,24],[2,26],[3,26],[4,26]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/8571/episodes"
   },
   {
     "id": -1019137,
@@ -1749,7 +1881,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "Bonkers|Чокнутый",
     "tmdb_id": 6616,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,20],[2,11],[3,23],[4,9]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/19137/episodes"
   },
   {
     "id": -1019430,
@@ -1774,7 +1908,9 @@
     "cartoon_channels": "nick",
     "search_aliases": "Back at the Barnyard|Рога и копыта: Возвращение",
     "tmdb_id": 9921,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,48],[2,48]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/19430/episodes"
   },
   {
     "id": -1018765,
@@ -1799,7 +1935,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "Kick Buttowski: Suburban Daredevil|Кик Бутовски",
     "tmdb_id": 17572,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,20],[2,32]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/18765/episodes"
   },
   {
     "id": -1012958,
@@ -1824,7 +1962,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "Goof Troop|Гуфи и его команда",
     "tmdb_id": 2235,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,65]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/12958/episodes"
   },
   {
     "id": -1005309,
@@ -1849,7 +1989,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "Darkwing Duck|Чёрный Плащ",
     "tmdb_id": 3319,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q383914#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q383914#P4983",
+    "tmdb_seasons": "[[1,65],[2,13],[3,13]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/5309/episodes"
   },
   {
     "id": -1014340,
@@ -1874,7 +2016,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "Dave the Barbarian|Дэйв-варвар",
     "tmdb_id": 1960,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,41]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/14340/episodes"
   },
   {
     "id": -1018002,
@@ -1899,7 +2043,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "Brandy & Mr. Whiskers|Брэнди и Мистер Вискерс",
     "tmdb_id": 618,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,41],[2,36]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/18002/episodes"
   },
   {
     "id": -1008520,
@@ -1924,7 +2070,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "TaleSpin|Чудеса на виражах",
     "tmdb_id": 2720,
-    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q753848#P4983"
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q753848#P4983",
+    "tmdb_seasons": "[[1,65]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/8520/episodes"
   },
   {
     "id": -1010007,
@@ -1949,7 +2097,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "American Dragon: Jake Long|Американский дракон: Джейк Лонг",
     "tmdb_id": 346,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,21],[2,31]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/10007/episodes"
   },
   {
     "id": -1013988,
@@ -1974,7 +2124,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "Quack Pack|Кряк-Бряк",
     "tmdb_id": 1863,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,39]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/13988/episodes"
   },
   {
     "id": -1018354,
@@ -1999,7 +2151,9 @@
     "cartoon_channels": "disneytv",
     "search_aliases": "The Replacements|На замену",
     "tmdb_id": 4627,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,40],[2,35]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/18354/episodes"
   },
   {
     "id": -1016497,
@@ -2024,7 +2178,9 @@
     "cartoon_channels": "nick",
     "search_aliases": "T.U.F.F. Puppy|Турбо-Агент Дадли",
     "tmdb_id": 18828,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,40],[2,36],[3,39]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/16497/episodes"
   },
   {
     "id": -1012455,
@@ -2049,6 +2205,8 @@
     "cartoon_channels": "nick",
     "search_aliases": "El Tigre: The Adventures of Manny Rivera|Эль Тигре: Приключения Мэнни Риверы",
     "tmdb_id": 6046,
-    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html",
+    "tmdb_seasons": "[[1,50]]",
+    "source_episode_metadata": "https://api.tvmaze.com/shows/12455/episodes"
   }
 ]
