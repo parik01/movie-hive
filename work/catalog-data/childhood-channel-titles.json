@@ -95,7 +95,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Time Squad|Команда времени"
+    "search_aliases": "Time Squad|Команда времени",
+    "tmdb_id": 4314,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q570247#P4983"
   },
   {
     "id": -1028991,
@@ -118,7 +120,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Sheep in the Big City|Овца в большом городе"
+    "search_aliases": "Sheep in the Big City|Овца в большом городе",
+    "tmdb_id": 1477,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q672978#P4983"
   },
   {
     "id": -1001956,
@@ -317,7 +321,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "The Life and Times of Juniper Lee|Жизнь и приключения Джунипер Ли"
+    "search_aliases": "The Life and Times of Juniper Lee|Жизнь и приключения Джунипер Ли",
+    "tmdb_id": 446,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q928845#P4983"
   },
   {
     "id": -1005472,
@@ -340,7 +346,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "The Marvelous Misadventures of Flapjack|Удивительные злоключения Флэпджека"
+    "search_aliases": "The Marvelous Misadventures of Flapjack|Удивительные злоключения Флэпджека",
+    "tmdb_id": 6673,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q367313#P4983"
   },
   {
     "id": -1000900,
@@ -363,7 +371,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Batman: The Brave and the Bold|Бэтмен: Отважный и смелый"
+    "search_aliases": "Batman: The Brave and the Bold|Бэтмен: Отважный и смелый",
+    "tmdb_id": 15804,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q371440#P4983"
   },
   {
     "id": -1003585,
@@ -386,7 +396,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Green Lantern: The Animated Series|Зелёный Фонарь"
+    "search_aliases": "Green Lantern: The Animated Series|Зелёный Фонарь",
+    "tmdb_id": 40351,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q986000#P4983"
   },
   {
     "id": -1001617,
@@ -409,7 +421,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Uncle Grandpa|Дядя Деда"
+    "search_aliases": "Uncle Grandpa|Дядя Деда",
+    "tmdb_id": 47035,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q15440507#P4983"
   },
   {
     "id": -1019073,
@@ -455,7 +469,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Sym-Bionic Titan|Сим-Бионический Титан"
+    "search_aliases": "Sym-Bionic Titan|Сим-Бионический Титан",
+    "tmdb_id": 32315,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1066280#P4983"
   },
   {
     "id": -1009737,
@@ -478,7 +494,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "MAD|Безумие"
+    "search_aliases": "MAD|Безумие",
+    "tmdb_id": 33428,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q916946#P4983"
   },
   {
     "id": -1000689,
@@ -501,7 +519,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "HBO Max",
     "cartoon_channels": "cn",
-    "search_aliases": "Young Justice|Юная Лига Справедливости"
+    "search_aliases": "Young Justice|Юная Лига Справедливости",
+    "tmdb_id": 33217,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q785430#P4983"
   },
   {
     "id": -1004245,
@@ -524,7 +544,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Fantastic Four: World's Greatest Heroes|Фантастическая четвёрка"
+    "search_aliases": "Fantastic Four: World's Greatest Heroes|Фантастическая четвёрка",
+    "tmdb_id": 132,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1444658#P4983"
   },
   {
     "id": -1056274,
@@ -547,7 +569,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "George of the Jungle|Джордж из джунглей"
+    "search_aliases": "George of the Jungle|Джордж из джунглей",
+    "tmdb_id": 14076,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1867501#P4983"
   },
   {
     "id": -1036230,
@@ -570,7 +594,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Robotboy|Роботбой"
+    "search_aliases": "Robotboy|Роботбой",
+    "tmdb_id": 1534,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q584608#P4983"
   },
   {
     "id": -1038815,
