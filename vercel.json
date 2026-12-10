@@ -181,7 +181,7 @@
   ],
   "functions": {
     "api/catalog-preview.ts": {
-      "includeFiles": "work/{catalog-runtime/*,catalog-data/{tmdb-*,reference-metadata,film-*,expansion-*,tv-russian-titles,anime-russian-titles,catalog-runtime,russian-wikidata,wikidata-actors,recent-*,historical-*,universe-*,childhood-channel-titles}.json,reference-adapter/src/catalog.json}",
+      "includeFiles": "work/{catalog-runtime/*,catalog-data/{tmdb-*,reference-metadata,film-*,expansion-*,*-russian-titles,catalog-runtime,russian-wikidata,wikidata-actors,recent-*,historical-*,universe-*,childhood-*}.json,reference-adapter/src/catalog.json}",
       "maxDuration": 30
     }
   }
