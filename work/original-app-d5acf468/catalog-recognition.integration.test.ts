@@ -42,3 +42,14 @@ it('places the Super Mario Bros Movie in cartoons, not anime, in the actual cata
   expect(mario.length).toBeGreaterThan(0)
   expect(mario.every(f=>f.kind==='cartoon')).toBe(true)
 })
+
+
+it('keeps verified childhood cartoon identities in the assembled catalog',()=>{
+  const {localCatalog}=loadCatalogData(new URL('../',import.meta.url))
+  const expected={"tt0115157":4229,"tt0220880":2085,"tt0184111":606,"tt0098924":2720,"tt0101076":3319,"tt0289036":1762,"tt0383718":137,"tt0877105":20993,"tt0118289":3611,"tt0118360":2405,"tt0419326":1720,"tt0283226":2808,"tt0855673":3809,"tt0423746":3428,"tt0417311":4622,"tt1291662":14636,"tt0361201":472,"tt0374419":140,"tt0813808":4335}
+  for(const [imdb,tmdb] of Object.entries(expected)){
+    const matches=localCatalog.filter(f=>f.imdb_id===imdb&&!f.catalog_duplicate_of&&f.tmdb_type==='tv')
+    expect(matches.length,imdb).toBeGreaterThan(0)
+    expect(matches.some(f=>f.kind==='cartoon'&&Number(f.tmdb_id)===tmdb),imdb).toBe(true)
+  }
+})

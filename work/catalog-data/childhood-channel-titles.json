@@ -20,7 +20,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Dexter's Laboratory|Лаборатория Декстера"
+    "search_aliases": "Dexter's Laboratory|Лаборатория Декстера",
+    "tmdb_id": 4229,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q904733#P4983"
   },
   {
     "id": -1012813,
@@ -43,7 +45,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Cow and Chicken|Корова и Петушок"
+    "search_aliases": "Cow and Chicken|Корова и Петушок",
+    "tmdb_id": 3611,
+    "source_tmdb_identity": "https://fanart.tv/series/76196/cow-and-chicken/"
   },
   {
     "id": -1003932,
@@ -66,7 +70,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Johnny Bravo|Джонни Браво"
+    "search_aliases": "Johnny Bravo|Джонни Браво",
+    "tmdb_id": 2405,
+    "source_tmdb_identity": "https://mooveedb.com/tv/1997/johnny-bravo-2405"
   },
   {
     "id": -1024100,
@@ -135,7 +141,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Courage the Cowardly Dog|Кураж — трусливый пёс"
+    "search_aliases": "Courage the Cowardly Dog|Кураж — трусливый пёс",
+    "tmdb_id": 2085,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q641486#P4983"
   },
   {
     "id": -1007335,
@@ -158,7 +166,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Foster's Home for Imaginary Friends|Дом друзей Фостера"
+    "search_aliases": "Foster's Home for Imaginary Friends|Дом друзей Фостера",
+    "tmdb_id": 1720,
+    "source_tmdb_identity": "https://fanart.tv/series/79323/fosters-home-for-imaginary-friends/"
   },
   {
     "id": -1010575,
@@ -207,7 +217,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Ed, Edd n Eddy|Эд, Эдд и Эдди"
+    "search_aliases": "Ed, Edd n Eddy|Эд, Эдд и Эдди",
+    "tmdb_id": 606,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q719856#P4983"
   },
   {
     "id": -1007323,
@@ -230,7 +242,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Megas XLR|Мегас XLR"
+    "search_aliases": "Megas XLR|Мегас XLR",
+    "tmdb_id": 472,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q922258#P4983"
   },
   {
     "id": -1026989,
@@ -253,7 +267,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "The Secret Saturdays|Секретные субботы"
+    "search_aliases": "The Secret Saturdays|Секретные субботы",
+    "tmdb_id": 14636,
+    "source_tmdb_identity": "https://mooveedb.com/tv/2008/the-secret-saturdays-14636"
   },
   {
     "id": -1010290,
@@ -276,7 +292,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "France 4",
     "cartoon_channels": "cn",
-    "search_aliases": "Code Lyoko|Код Лиоко"
+    "search_aliases": "Code Lyoko|Код Лиоко",
+    "tmdb_id": 4622,
+    "source_tmdb_identity": "https://fanart.tv/series/74280/code-lyoko/"
   },
   {
     "id": -1016204,
@@ -805,7 +823,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "YTV",
     "cartoon_channels": "jetix",
-    "search_aliases": "Martin Mystery|Мартин Мистери"
+    "search_aliases": "Martin Mystery|Мартин Мистери",
+    "tmdb_id": 140,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2082722#P4983"
   },
   {
     "id": -1006570,
@@ -828,7 +848,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "ABC",
     "cartoon_channels": "jetix",
-    "search_aliases": "W.I.T.C.H.|Чародейки"
+    "search_aliases": "W.I.T.C.H.|Чародейки",
+    "tmdb_id": 137,
+    "source_tmdb_identity": "https://movieparadise.app/tv/137-w-i-t-c-h"
   },
   {
     "id": -1002568,
@@ -851,7 +873,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "jetix",
-    "search_aliases": "What's with Andy?|Что с Энди?"
+    "search_aliases": "What's with Andy?|Что с Энди?",
+    "tmdb_id": 1762,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q769070#P4983"
   },
   {
     "id": -1006459,
@@ -874,7 +898,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "TF1",
     "cartoon_channels": "jetix",
-    "search_aliases": "Totally Spies!|Тотали Спайс!"
+    "search_aliases": "Totally Spies!|Тотали Спайс!",
+    "tmdb_id": 2808,
+    "source_tmdb_identity": "https://fanart.tv/series/77625/totally-spies/"
   },
   {
     "id": -1016839,
@@ -920,7 +946,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Freeform",
     "cartoon_channels": "jetix",
-    "search_aliases": "Super Robot Monkey Team Hyperforce Go!|Команда суперобезьян"
+    "search_aliases": "Super Robot Monkey Team Hyperforce Go!|Команда суперобезьян",
+    "tmdb_id": 3428,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q367708#P4983"
   },
   {
     "id": -1045905,
@@ -989,7 +1017,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "France 2",
     "cartoon_channels": "jetix",
-    "search_aliases": "Galactik Football|Галактический футбол"
+    "search_aliases": "Galactik Football|Галактический футбол",
+    "tmdb_id": 20993,
+    "source_tmdb_identity": "https://fanart.tv/series/83888/galactik-football/"
   },
   {
     "id": -1019174,
@@ -1035,7 +1065,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Jetix",
     "cartoon_channels": "jetix",
-    "search_aliases": "Yin Yang Yo!|Инь! Ян! Йо!"
+    "search_aliases": "Yin Yang Yo!|Инь! Ян! Йо!",
+    "tmdb_id": 3809,
+    "source_tmdb_identity": "https://movieparadise.app/tv/3809-yin-yang-yo"
   },
   {
     "id": -1004094,
@@ -1058,7 +1090,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "France 3",
     "cartoon_channels": "jetix",
-    "search_aliases": "Oban Star-Racers|Обан: Звёздные гонки"
+    "search_aliases": "Oban Star-Racers|Обан: Звёздные гонки",
+    "tmdb_id": 4335,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q384738#P4983"
   },
   {
     "id": -1016657,
@@ -1702,7 +1736,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney Channel",
     "cartoon_channels": "disneytv",
-    "search_aliases": "Darkwing Duck|Чёрный Плащ"
+    "search_aliases": "Darkwing Duck|Чёрный Плащ",
+    "tmdb_id": 3319,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q383914#P4983"
   },
   {
     "id": -1014340,
@@ -1771,7 +1807,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney Channel",
     "cartoon_channels": "disneytv",
-    "search_aliases": "TaleSpin|Чудеса на виражах"
+    "search_aliases": "TaleSpin|Чудеса на виражах",
+    "tmdb_id": 2720,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q753848#P4983"
   },
   {
     "id": -1010007,

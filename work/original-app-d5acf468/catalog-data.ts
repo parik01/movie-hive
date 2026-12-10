@@ -404,13 +404,15 @@ export function loadCatalogData(workRoot: URL) {
     const sameProvider=localCatalog.find(f=>f.tmdb_type==='tv'&&Number(f.tvmaze_id)===Number(item.tvmaze_id)&&(!f.imdb_id||f.imdb_id===item.imdb_id))
     const sameTitle=localCatalog.find(f=>f.tmdb_type==='tv'&&Number(f.release_year)===Number(item.release_year)&&normalizeChannelTitle(f.original_title||f.title)===normalizeChannelTitle(item.original_title)&&(!f.imdb_id||f.imdb_id===item.imdb_id))
     const row=exact||sameProvider||sameTitle
+    const knownCounts=seasonRepairs[String(item.imdb_id)]?.counts
+    const seasonSnapshot=mergeSeasonCounts(item.tmdb_seasons, knownCounts)
     if(row){
       if(row.tmdb_type==='movie'||row.kind==='anime'||row.catalog_duplicate_of)continue
       row.kind='cartoon';row.tmdb_type='tv';row.tvmaze_id=item.tvmaze_id
       if(!row.imdb_id)row.imdb_id=item.imdb_id
       if(item.tmdb_id&&row.imdb_id===item.imdb_id&&!row.tmdb_id)row.tmdb_id=item.tmdb_id
       if(item.kinopoisk_id&&row.imdb_id===item.imdb_id&&!row.kinopoisk_id)row.kinopoisk_id=item.kinopoisk_id
-      if(item.tmdb_seasons&&!row.tmdb_seasons)row.tmdb_seasons=item.tmdb_seasons
+      if(seasonSnapshot&&!row.tmdb_seasons)row.tmdb_seasons=seasonSnapshot
       row.cartoon_channels=[...new Set([String(row.cartoon_channels||''),String(item.cartoon_channels||'')].flatMap(v=>v.split('|')).filter(Boolean))].join('|')
       row.networks=[...new Set([row.networks,item.networks].filter(Boolean))].join('|')
       if(!/[А-Яа-яЁё]/.test(row.title))row.title=item.title
@@ -422,7 +424,8 @@ export function loadCatalogData(workRoot: URL) {
       continue
     }
     if(channelById.has(item.id))continue
-    localCatalog.push({...item});channelById.set(item.id,item);channelByImdb.set(String(item.imdb_id),item)
+    const added={...item,...(seasonSnapshot&&{tmdb_seasons:seasonSnapshot})}
+    localCatalog.push(added);channelById.set(item.id,added);channelByImdb.set(String(item.imdb_id),added)
   }
   // Restore the original combined series identity and keep only requested seasons.
   // Preserve the original catalog ID, poster and personal history when available.

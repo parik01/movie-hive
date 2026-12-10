@@ -1,4 +1,5 @@
 import { createCatalogCreditsLookup } from './catalog-credits'
+import { createCatalogTvIdentityLookup } from './catalog-tv-identity'
 import { choosePlot, cleanPlot, isRussianPlot } from './catalog-plot'
 import { createPersonCreditsLookup, personCreditKeys } from './catalog-person-credits'
 import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
@@ -123,6 +124,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     return record.request
   }
   const loadCredits=createCatalogCreditsLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
+  const loadTvIdentity=createCatalogTvIdentityLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
   const extraDetails = new Map<number, Promise<Partial<CatalogFilm>>>()
   function loadExtra(film: CatalogFilm): Promise<Partial<CatalogFilm>> {
     const existing = extraDetails.get(film.id)
@@ -556,11 +558,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const film = byId.get(id)
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }) })
         if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
-        return void Promise.all([loadExtra(film),loadRussianPlot(film),loadCredits(film)]).then(async ([extra, russianPlot, credits]) => {
+        return void Promise.all([loadExtra(film),loadRussianPlot(film),loadCredits(film),loadTvIdentity(film)]).then(async ([extra, russianPlot, credits, identity]) => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)
             parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))].filter(item => !knownFilmSeriesFor(item.id)))
-          if (!response.destroyed) send({ film: { ...film, ...extra, ...credits, overview: choosePlot(russianPlot, extra.overview, film.overview, film.game_plot) }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+          if (!response.destroyed) send({ film: { ...film, ...extra, ...credits, ...identity, overview: choosePlot(russianPlot, extra.overview, film.overview, film.game_plot) }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
       case '/api/catalog/series': {

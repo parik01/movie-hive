@@ -14,7 +14,7 @@ import { PlayerChrome, type PartNavigation, type PlayerSetting } from './player-
 import type Hls from 'hls.js'
 import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
-import { createSourceHealth, createNextPreparation, playbackQuery, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
+import { createSourceHealth, createNextPreparation, playbackQuery, playbackErrorMessage, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
 
 type Source = PlaybackSource
 type AudioOption = { index: number; label: string; language: string; dubbed: boolean; theaterAudio: boolean }
@@ -379,15 +379,17 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       preparedKey.current = ''
       if (controller.signal.aborted) return
       let ok = true
+      let status = 200
       if (!data) {
         const response = await fetch(query, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]), cache: 'no-store' })
         ok = response.ok
-        data = await response.json() as PlaybackReply
+        status = response.status
+        data = await response.json().catch(() => undefined) as PlaybackReply | undefined
       }
       if (controller.signal.aborted || request.current !== controller) return
-      if (!ok || !data.sources?.length) {
+      if (!ok || !data?.sources?.length) {
         sourceHealth.record(requestedProvider, false)
-        setError(data.error ?? 'Видео для этой карточки недоступно.')
+        setError(playbackErrorMessage(status, data, target))
         return
       }
       const sources = data.sources

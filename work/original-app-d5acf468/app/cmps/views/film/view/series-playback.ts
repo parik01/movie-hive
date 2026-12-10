@@ -1,7 +1,16 @@
 import type { EpisodeProgress } from '@/store/library'
 
 export type PlaybackSource = { label: string; url: string; intro?: { start: number; end: number }; credits?: { start: number; end: number } }
-export type PlaybackReply = { sources?: PlaybackSource[]; error?: string; provider?: string }
+export type PlaybackReply = { sources?: PlaybackSource[]; error?: string; provider?: string; code?: string }
+export function playbackErrorMessage(status: number, reply: PlaybackReply | undefined, target?: EpisodeProgress) {
+  const detail = target ? 'Сезон ' + target.season + ', серия ' + target.episode + '. ' : ''
+  if (typeof reply?.error === 'string' && reply.error.trim()) return detail + reply.error
+  if (status === 404) return detail + 'Видео для выбранной карточки или серии не найдено.'
+  if (status === 410) return 'Выбранный источник отключён.'
+  if (status === 429) return 'Слишком много запросов. Повторите чуть позже.'
+  if (status >= 500) return 'Сервер видео временно недоступен. Повторите запрос.'
+  return detail + 'Видео не удалось получить. Повторите запрос.'
+}
 export function playbackQuery(id: number, provider: string, target?: EpisodeProgress) {
   const query = new URLSearchParams({ id: String(id) })
   if (provider !== 'auto') query.set('provider', provider)
