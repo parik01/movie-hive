@@ -642,7 +642,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Chop Socky Chooks|Куры кунг-фу"
+    "search_aliases": "Chop Socky Chooks|Куры кунг-фу",
+    "tmdb_id": 6682,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q861057#P4983"
   },
   {
     "id": -1010630,
@@ -665,7 +667,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Casper's Scare School|Каспер: Школа страха"
+    "search_aliases": "Casper's Scare School|Каспер: Школа страха",
+    "tmdb_id": 31527,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q858884#P4983"
   },
   {
     "id": -1032455,
@@ -688,7 +692,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Hot Wheels Battle Force 5|Hot Wheels: Боевая пятёрка"
+    "search_aliases": "Hot Wheels Battle Force 5|Hot Wheels: Боевая пятёрка",
+    "tmdb_id": 21500,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3278689#P4983"
   },
   {
     "id": -1019407,
@@ -711,7 +717,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Storm Hawks|Штормовые ястребы"
+    "search_aliases": "Storm Hawks|Штормовые ястребы",
+    "tmdb_id": 6067,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1071161#P4983"
   },
   {
     "id": -1016574,
@@ -734,7 +742,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "The Garfield Show|Шоу Гарфилда"
+    "search_aliases": "The Garfield Show|Шоу Гарфилда",
+    "tmdb_id": 18352,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q917543#P4983"
   },
   {
     "id": -1030063,
@@ -757,7 +767,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Hero: 108|Герой 108"
+    "search_aliases": "Hero: 108|Герой 108",
+    "tmdb_id": 32246,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1035695#P4983"
   },
   {
     "id": -1000563,
@@ -780,7 +792,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney+",
     "cartoon_channels": "cn",
-    "search_aliases": "Star Wars: The Clone Wars|Звёздные войны: Войны клонов"
+    "search_aliases": "Star Wars: The Clone Wars|Звёздные войны: Войны клонов",
+    "tmdb_id": 4194,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q632672#P4983"
   },
   {
     "id": -1008911,
@@ -803,7 +817,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "The Cramp Twins|Близнецы Крамп"
+    "search_aliases": "The Cramp Twins|Близнецы Крамп",
+    "tmdb_id": 3003,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q440727#P4983"
   },
   {
     "id": -1000489,
@@ -826,7 +842,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Boomerang",
     "cartoon_channels": "cn",
-    "search_aliases": "Sonic Boom|Соник Бум"
+    "search_aliases": "Sonic Boom|Соник Бум",
+    "tmdb_id": 62211,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q15711878#P4983"
   },
   {
     "id": -1016444,
@@ -949,7 +967,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Transformers: Animated|Трансформеры: Анимейтед"
+    "search_aliases": "Transformers: Animated|Трансформеры: Анимейтед",
+    "tmdb_id": 10548,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1140254#P4983"
   },
   {
     "id": -1019439,
