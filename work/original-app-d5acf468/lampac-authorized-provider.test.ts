@@ -54,3 +54,23 @@ describe('manual source selection', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('Resident Evil 2026 release identity',()=>{
+  const catalog=[{id:1423191,tmdb_id:1423191,imdb_id:'tt35538033',title:'Обитель зла',original_title:'Resident Evil',kind:'movie',tmdb_type:'movie',release_year:2026}] as unknown as CatalogFilm[]
+  async function request(year?:number,itemYear?:number){
+    vi.stubGlobal('fetch',vi.fn().mockImplementation(async()=>new Response(JSON.stringify({type:'movie',year,data:[{method:'play',year:itemYear,translate:'Дубляж',url:'http://127.0.0.1:19118/proxy/test.m3u8'}]}))))
+    const writeHead=vi.fn(),end=vi.fn()
+    await createLampacPlaybackApi(catalog)({url:'/api/playback?id=1423191&provider=lordfilm',method:'GET'} as IncomingMessage,{writeHead,end,destroyed:false} as unknown as ServerResponse,vi.fn())
+    return {status:writeHead.mock.calls[0]?.[0],body:JSON.parse(end.mock.calls[0]?.[0]??'{}')}
+  }
+  it('rejects old and unknown release years',async()=>{
+    expect((await request(2002)).status).toBe(404)
+    expect((await request()).status).toBe(404)
+    expect((await request(2026,2002)).status).toBe(404)
+  })
+  it('accepts an explicitly matching release year',async()=>{
+    const result=await request(2026)
+    expect(result.status).toBe(200)
+    expect(result.body.verifiedReleaseYear).toBe(2026)
+  })
+})
