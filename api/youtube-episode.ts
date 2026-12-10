@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 const channels: Record<string,string> = {'tt0283226':'UCpRCUAfOMcVkZndsT60TWzA'}
 type Video = {id?:string;snippet?:{channelId?:string;title?:string};status?:{embeddable?:boolean;privacyStatus?:string};contentDetails?:{duration?:string}}
 export function matchesEpisode(title:string,season:number,episode:number){
-  const match=title.match(/\b(?:season)\s*(\d+)\s*[,·:–-]?\s*(?:episode)\s*(\d+)(?!\d|\s*[-–&+])/i)??title.match(/сезон\s*(\d+)\s*[,·:–-]?\s*(?:эпизод|серия)\s*(\d+)(?!\d|\s*[-–&+])/i)
+  const match=title.match(/\b(?:season)\s*(\d+)\s*[,·:–-]?\s*(?:episode)\s*(\d+)(?!\d|\s*[-–&+]\s*\d)/i)??title.match(/сезон\s*(\d+)\s*[,·:–-]?\s*(?:эпизод|серия)\s*(\d+)(?!\d|\s*[-–&+]\s*\d)/i)
   return !!match&&Number(match[1])===season&&Number(match[2])===episode&&/полная серия|полный эпизод/i.test(title)&&!/(?:сборник|подряд|трейлер|компиляция)/i.test(title)
 }
 export function eligibleVideo(v:Video,channel:string,season:number,episode:number){
