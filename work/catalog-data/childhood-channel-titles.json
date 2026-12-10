@@ -198,7 +198,8 @@
     "search_aliases": "Camp Lazlo|Лагерь Лазло",
     "tmdb_id": 557,
     "kinopoisk_id": 425973,
-    "tmdb_seasons": "[[1,26],[2,25],[3,25],[4,26],[5,12]]"
+    "tmdb_seasons": "[[1,26],[2,25],[3,25],[4,26],[5,12]]",
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q285276#P4983"
   },
   {
     "id": -1006428,
