@@ -41,9 +41,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const lastEpisode = initialPlayback?.[0].split(':').map(Number)
   const nextEpisode = initialPlayback?.[1].time === 0 ? initialPlayback[1].nextEpisode : undefined
   const automaticProviderNames = film.kind === 'anime' ? (episodic ? animeProviders : animeMovieProviders) : movieProviders
-  const youtubePilot = episodic && film.imdbId === 'tt0283226'
+  const youtubePilot = episodic && film.kind === 'cartoon'
   const providerNames: Record<string, string> = { ...automaticProviderNames, lordfilm: 'LordFilm', ...(youtubePilot ? { youtube: 'YouTube' } : {}) }
   const [youtubeVideo, setYoutubeVideo] = useState<string>()
+  const [youtubeCandidates, setYoutubeCandidates] = useState<{videoId:string;title:string;channel:string;seconds:number;audioLanguage:string;knownChannel:boolean}[]>([])
   const [settings, setSettings] = useState(getPersistentSettings)
   const audioPreference = settings.audioPreference ?? 'dub'
   const rangerCombined = film.imdbId==='tt0106064'||film.providerTvmazeId===794
@@ -373,6 +374,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     setError('')
     setSources([])
     setYoutubeVideo(undefined)
+    setYoutubeCandidates([])
     setActiveProvider('')
     preferredAudio.current = useLibrary.getState().films[film.tmdbId]?.playbackPreference?.audio
     if (target) { setSeason(String(target.season)); setEpisode(String(target.episode)) }
@@ -380,14 +382,17 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       if (requestedProvider === 'youtube') {
         nextPreparation.clear()
         preparedKey.current = ''
-        const query = new URLSearchParams({imdb: film.imdbId ?? '', season: String(target?.season ?? 0), episode: String(target?.episode ?? 0)})
+        const meta = episodes?.find(item=>item.season===target?.season&&item.episode===target?.episode)
+        const query = new URLSearchParams({imdb: film.imdbId ?? '', title:film.title,original:film.originalTitle??'',name:meta?.name??'',runtime:String(meta?.runtime??0),season: String(target?.season ?? 0), episode: String(target?.episode ?? 0)})
         const response = await fetch('/youtube-episode?' + query, {signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]), cache: 'no-store'})
-        const data = await response.json().catch(() => undefined) as {videoId?:string;error?:string}|undefined
+        const data = await response.json().catch(() => undefined) as {candidates?:typeof youtubeCandidates;error?:string}|undefined
         if (controller.signal.aborted || request.current !== controller) return
-        if (!response.ok || !data?.videoId || !/^[\\w-]{11}$/.test(data.videoId)) { setError(data?.error ?? 'Серия на YouTube не найдена.'); return }
+        const candidates = Array.isArray(data?.candidates) ? data.candidates.filter(item=>/^[\w-]{11}$/.test(item.videoId)) : []
+        if (!response.ok || !candidates.length) { setError(data?.error ?? 'Серия на YouTube не найдена.'); return }
         setPlaybackTarget(target)
         setActiveProvider('youtube')
-        setYoutubeVideo(data.videoId)
+        setYoutubeCandidates(candidates)
+        if(candidates.length===1&&candidates[0].knownChannel)setYoutubeVideo(candidates[0].videoId)
         return
       }
       const query = playbackQuery(film.tmdbId, requestedProvider, target)
@@ -522,7 +527,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
       <span className='sr-only'>Загружаем список серий.</span>
       <div className='film-card-skeleton film-card-skeleton-episodes' aria-hidden='true'><span /><span /><span /></div>
     </div>}
-    {(!episodic || episodes !== undefined) && ((!source && !youtubeVideo) || (episodic && !episodes?.length)) && <form className='film-card-playback-controls' onSubmit={event => {
+    {(!episodic || episodes !== undefined) && ((!source && !youtubeVideo && !youtubeCandidates.length) || (episodic && !episodes?.length)) && <form className='film-card-playback-controls' onSubmit={event => {
       event.preventDefault()
       void start()
     }}>
@@ -534,8 +539,10 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         <Play size={17} />{loading ? 'Подключаем видео…' : episodic ? 'Смотреть серию' : 'Смотреть'}
       </button>
     </form>}
-    {youtubeVideo ? <div className='film-card-playback-controls' style={{display:'block'}}>
-      <iframe title='YouTube — выбранная серия' src={'https://www.youtube-nocookie.com/embed/' + youtubeVideo + '?autoplay=1&playsinline=1'} style={{width:'100%',aspectRatio:'16 / 9',border:0,display:'block'}} referrerPolicy='strict-origin-when-cross-origin' allow='autoplay; encrypted-media; fullscreen; picture-in-picture' allowFullScreen />
+    {(youtubeVideo || youtubeCandidates.length>0) ? <div className='film-card-playback-controls' style={{display:'block'}}>
+      {youtubeVideo && <iframe title='YouTube — выбранная серия' src={'https://www.youtube-nocookie.com/embed/' + youtubeVideo + '?autoplay=1&playsinline=1'} style={{width:'100%',aspectRatio:'16 / 9',border:0,display:'block'}} referrerPolicy='strict-origin-when-cross-origin' allow='autoplay; encrypted-media; fullscreen; picture-in-picture' allowFullScreen />}
+      <p className='film-card-hint'>Выберите подходящее видео. Совпадение серии и язык могут требовать проверки.</p>
+      {youtubeCandidates.map(item=><button type='button' key={item.videoId} aria-pressed={youtubeVideo===item.videoId} className='film-card-similar' onClick={()=>setYoutubeVideo(item.videoId)} style={{display:'block',width:'100%',whiteSpace:'normal',textAlign:'left',marginBottom:6}}>{item.title} · {item.channel} · {Math.floor(item.seconds/60)}:{String(item.seconds%60).padStart(2,'0')} · {item.audioLanguage?'RU (метаданные)':'Язык не указан'}{item.knownChannel?' · известный канал':''}</button>)}
       <label>Источник <select aria-label='Источник' value={provider} onChange={event=>{const value=event.target.value;setProvider(value);rememberPreference({provider:value});void start(value)}}>{[{value:'auto',label:'Автоматически'},...Object.entries(providerNames).map(([value,label])=>({value,label}))].map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
       <p className='film-card-hint'>YouTube использует собственные настройки и элементы управления. Автоматическое сохранение позиции просмотра пока не поддерживается.</p>
       <button type='button' className='film-card-similar' onClick={()=>{void start(provider, targetRef.current)}}>Повторить</button>
@@ -607,6 +614,6 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     </div>}
     {error && <p role='status' className='film-card-hint'>{error} <button type='button' className='film-card-similar' disabled={loading} onClick={() => { void start(provider, targetRef.current) }}>Повторить</button>{activeProvider && <button type='button' className='film-card-similar' disabled={loading} onClick={() => { const alternative = Object.keys(providerNames).find(id => id !== activeProvider); if (alternative) { setProvider(alternative); void start(alternative, targetRef.current) } }}>Другой источник</button>}</p>}
     {!!episodes?.length && <EpisodeGrid filmId={film.tmdbId} title={film.title} imdbId={film.imdbId} tvmazeId={film.providerTvmazeId} onEnrich={onEnrichEpisodes} episodes={episodes} selected={{ season: Number(season), episode: Number(episode) }}
-      entry={entry} fallback={posterUrl(film)} disabled={loading} onMarkResume={target=>{const library=useLibrary.getState();if(library.ownerId!==libraryOwner)return;library.updateFilm(film.tmdbId,{resumeEpisode:{season:target.season,episode:target.episode,updatedAt:Date.now()},details:library.films[film.tmdbId]?.details??snapshotFilm(film),resumeHidden:false});if(!source&&!youtubeVideo){setSeason(String(target.season));setEpisode(String(target.episode))}}} onSelect={target => { void start(provider, target); document.querySelector('.hive-player-surface')?.scrollIntoView({ block: 'center' }) }} />}
+      entry={entry} fallback={posterUrl(film)} disabled={loading} onMarkResume={target=>{const library=useLibrary.getState();if(library.ownerId!==libraryOwner)return;library.updateFilm(film.tmdbId,{resumeEpisode:{season:target.season,episode:target.episode,updatedAt:Date.now()},details:library.films[film.tmdbId]?.details??snapshotFilm(film),resumeHidden:false});if(!source&&!youtubeVideo&&!youtubeCandidates.length){setSeason(String(target.season));setEpisode(String(target.episode))}}} onSelect={target => { void start(provider, target); document.querySelector('.hive-player-surface')?.scrollIntoView({ block: 'center' }) }} />}
   </section>
 }
