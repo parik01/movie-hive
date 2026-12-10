@@ -1017,7 +1017,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney XD",
     "cartoon_channels": "jetix",
-    "search_aliases": "Get Ed|Эд"
+    "search_aliases": "Get Ed|Эд",
+    "tmdb_id": 3441,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3098056#P4983"
   },
   {
     "id": -1026998,
@@ -1040,7 +1042,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "France 3",
     "cartoon_channels": "jetix",
-    "search_aliases": "Team Galaxy|Команда Галактика"
+    "search_aliases": "Team Galaxy|Команда Галактика",
+    "tmdb_id": 3661,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q642069#P4983"
   },
   {
     "id": -1004093,
@@ -1161,7 +1165,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "FOX",
     "cartoon_channels": "jetix",
-    "search_aliases": "Bobby's World|Мир Бобби"
+    "search_aliases": "Bobby's World|Мир Бобби",
+    "tmdb_id": 1767,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2447786#P4983"
   },
   {
     "id": -1006564,
@@ -1253,7 +1259,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "FOX",
     "cartoon_channels": "jetix",
-    "search_aliases": "Eek! The Cat|Кот Ик"
+    "search_aliases": "Eek! The Cat|Кот Ик",
+    "tmdb_id": 3370,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1201030#P4983"
   },
   {
     "id": -1038814,
@@ -1276,7 +1284,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "FOX",
     "cartoon_channels": "jetix",
-    "search_aliases": "The Secret Files of the Spy Dogs|Секретные материалы псов-шпионов"
+    "search_aliases": "The Secret Files of the Spy Dogs|Секретные материалы псов-шпионов",
+    "tmdb_id": 4064,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q613834#P4983"
   },
   {
     "id": -1004579,
@@ -1299,7 +1309,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Syndication",
     "cartoon_channels": "jetix",
-    "search_aliases": "Inspector Gadget|Инспектор Гаджет"
+    "search_aliases": "Inspector Gadget|Инспектор Гаджет",
+    "tmdb_id": 4035,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q664840#P4983"
   },
   {
     "id": -1070132,
@@ -1322,7 +1334,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Télé Toon",
     "cartoon_channels": "jetix",
-    "search_aliases": "The Tofus|Семейка Тофу"
+    "search_aliases": "The Tofus|Семейка Тофу",
+    "tmdb_id": 3634,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2527127#P4983"
   },
   {
     "id": -1007748,
@@ -1345,7 +1359,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Syndication",
     "cartoon_channels": "jetix",
-    "search_aliases": "Creepy Crawlers|Ползучее войско"
+    "search_aliases": "Creepy Crawlers|Ползучее войско",
+    "tmdb_id": 4790,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q2293145#P4983"
   },
   {
     "id": -1027987,
