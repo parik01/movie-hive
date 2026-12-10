@@ -446,7 +446,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "Robotomy|Роботомия"
+    "search_aliases": "Robotomy|Роботомия",
+    "tmdb_id": 31563,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1001954,
@@ -619,7 +621,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "cn",
-    "search_aliases": "The Mr. Men Show|Шоу мистера Мена"
+    "search_aliases": "The Mr. Men Show|Шоу мистера Мена",
+    "tmdb_id": 7048,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1027290,
@@ -1092,7 +1096,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Jetix",
     "cartoon_channels": "jetix",
-    "search_aliases": "Pucca|Пукка"
+    "search_aliases": "Pucca|Пукка",
+    "tmdb_id": 6782,
+    "source_tmdb_identity": "https://movieparadise.app/tv/6782-pucca"
   },
   {
     "id": -1017759,
@@ -1190,7 +1196,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "YTV",
     "cartoon_channels": "jetix",
-    "search_aliases": "Kid vs. Kat|Кид против Кэт"
+    "search_aliases": "Kid vs. Kat|Кид против Кэт",
+    "tmdb_id": 17463,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1012212,
@@ -1213,7 +1221,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "CBC",
     "cartoon_channels": "jetix",
-    "search_aliases": "Dragon Booster|Погонщики драконов"
+    "search_aliases": "Dragon Booster|Погонщики драконов",
+    "tmdb_id": 2826,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1015438,
@@ -1236,7 +1246,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "YTV",
     "cartoon_channels": "jetix",
-    "search_aliases": "Captain Flamingo|Капитан Фламинго"
+    "search_aliases": "Captain Flamingo|Капитан Фламинго",
+    "tmdb_id": 10889,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1012825,
@@ -1384,7 +1396,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "jetix",
-    "search_aliases": "Jimmy Two-Shoes|Джимми Кул"
+    "search_aliases": "Jimmy Two-Shoes|Джимми Кул",
+    "tmdb_id": 17436,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q918135#P4983"
   },
   {
     "id": -1042024,
@@ -1407,7 +1421,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Canal+",
     "cartoon_channels": "jetix",
-    "search_aliases": "Walter Melon|Уолтер Мелон"
+    "search_aliases": "Walter Melon|Уолтер Мелон",
+    "tmdb_id": 11718,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q1093912#P4983"
   },
   {
     "id": -1018167,
@@ -1430,7 +1446,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Nickelodeon",
     "cartoon_channels": "nick",
-    "search_aliases": "ChalkZone|Меловая зона"
+    "search_aliases": "ChalkZone|Меловая зона",
+    "tmdb_id": 4413,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q662345#P4983"
   },
   {
     "id": -1027430,
@@ -1453,7 +1471,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "jetix",
-    "search_aliases": "World of Quest|Мир Квеста"
+    "search_aliases": "World of Quest|Мир Квеста",
+    "tmdb_id": 5698,
+    "source_tmdb_identity": "https://fanart.tv/series/81576/world-of-quest/?section=poster"
   },
   {
     "id": -1013484,
@@ -1476,7 +1496,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Télé Toon",
     "cartoon_channels": "jetix",
-    "search_aliases": "Princess Sissi|Принцесса Сисси"
+    "search_aliases": "Princess Sissi|Принцесса Сисси",
+    "tmdb_id": 35073,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q3823705#P4983"
   },
   {
     "id": -1004244,
@@ -1499,7 +1521,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "FOX",
     "cartoon_channels": "jetix",
-    "search_aliases": "Silver Surfer|Серебряный Сёрфер"
+    "search_aliases": "Silver Surfer|Серебряный Сёрфер",
+    "tmdb_id": 1130,
+    "source_tmdb_identity": "https://www.wikidata.org/wiki/Q65422754#P4983"
   },
   {
     "id": -1008340,
@@ -1522,7 +1546,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Syndication",
     "cartoon_channels": "jetix",
-    "search_aliases": "Extreme Ghostbusters|Экстремальные охотники за привидениями"
+    "search_aliases": "Extreme Ghostbusters|Экстремальные охотники за привидениями",
+    "tmdb_id": 4793,
+    "source_tmdb_identity": "https://mooveedb.com/tv/1997/extreme-ghostbusters-4793"
   },
   {
     "id": -1006883,
@@ -1545,7 +1571,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "FOX",
     "cartoon_channels": "jetix",
-    "search_aliases": "The New Woody Woodpecker Show|Новое шоу Вуди Вудпекера"
+    "search_aliases": "The New Woody Woodpecker Show|Новое шоу Вуди Вудпекера",
+    "tmdb_id": 9980,
+    "source_tmdb_identity": "https://mooveedb.com/tv/1999/the-new-woody-woodpecker-show-9980"
   },
   {
     "id": -1034253,
@@ -1568,7 +1596,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Italia 1",
     "cartoon_channels": "jetix",
-    "search_aliases": "Diabolik|Дьяволик"
+    "search_aliases": "Diabolik|Дьяволик",
+    "tmdb_id": 27617,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1005041,
@@ -1591,7 +1621,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Nickelodeon",
     "cartoon_channels": "nick",
-    "search_aliases": "The Angry Beavers|Крутые бобры"
+    "search_aliases": "The Angry Beavers|Крутые бобры",
+    "tmdb_id": 3579,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1012450,
@@ -1614,7 +1646,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Nickelodeon",
     "cartoon_channels": "nick",
-    "search_aliases": "My Life as a Teenage Robot|Жизнь и приключения робота-подростка"
+    "search_aliases": "My Life as a Teenage Robot|Жизнь и приключения робота-подростка",
+    "tmdb_id": 178,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1042022,
@@ -1637,7 +1671,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Cartoon Network",
     "cartoon_channels": "jetix",
-    "search_aliases": "RoboRoach|Роботаракан"
+    "search_aliases": "RoboRoach|Роботаракан",
+    "tmdb_id": 3548,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1010521,
@@ -1660,7 +1696,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Discovery Family",
     "cartoon_channels": "jetix",
-    "search_aliases": "Tutenstein|Тутенштейн"
+    "search_aliases": "Tutenstein|Тутенштейн",
+    "tmdb_id": 1886,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1008571,
@@ -1683,7 +1721,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Nickelodeon",
     "cartoon_channels": "nick",
-    "search_aliases": "Aaahh!!! Real Monsters|Аааа! Настоящие монстры"
+    "search_aliases": "Aaahh!!! Real Monsters|Аааа! Настоящие монстры",
+    "tmdb_id": 2429,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1019137,
@@ -1706,7 +1746,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney XD",
     "cartoon_channels": "disneytv",
-    "search_aliases": "Bonkers|Чокнутый"
+    "search_aliases": "Bonkers|Чокнутый",
+    "tmdb_id": 6616,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1019430,
@@ -1729,7 +1771,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Nickelodeon",
     "cartoon_channels": "nick",
-    "search_aliases": "Back at the Barnyard|Рога и копыта: Возвращение"
+    "search_aliases": "Back at the Barnyard|Рога и копыта: Возвращение",
+    "tmdb_id": 9921,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1018765,
@@ -1752,7 +1796,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney XD",
     "cartoon_channels": "disneytv",
-    "search_aliases": "Kick Buttowski: Suburban Daredevil|Кик Бутовски"
+    "search_aliases": "Kick Buttowski: Suburban Daredevil|Кик Бутовски",
+    "tmdb_id": 17572,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1012958,
@@ -1775,7 +1821,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Syndication",
     "cartoon_channels": "disneytv",
-    "search_aliases": "Goof Troop|Гуфи и его команда"
+    "search_aliases": "Goof Troop|Гуфи и его команда",
+    "tmdb_id": 2235,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1005309,
@@ -1823,7 +1871,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney Channel",
     "cartoon_channels": "disneytv",
-    "search_aliases": "Dave the Barbarian|Дэйв-варвар"
+    "search_aliases": "Dave the Barbarian|Дэйв-варвар",
+    "tmdb_id": 1960,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1018002,
@@ -1846,7 +1896,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney Channel",
     "cartoon_channels": "disneytv",
-    "search_aliases": "Brandy & Mr. Whiskers|Брэнди и Мистер Вискерс"
+    "search_aliases": "Brandy & Mr. Whiskers|Брэнди и Мистер Вискерс",
+    "tmdb_id": 618,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1008520,
@@ -1894,7 +1946,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney Channel",
     "cartoon_channels": "disneytv",
-    "search_aliases": "American Dragon: Jake Long|Американский дракон: Джейк Лонг"
+    "search_aliases": "American Dragon: Jake Long|Американский дракон: Джейк Лонг",
+    "tmdb_id": 346,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1013988,
@@ -1917,7 +1971,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney Channel",
     "cartoon_channels": "disneytv",
-    "search_aliases": "Quack Pack|Кряк-Бряк"
+    "search_aliases": "Quack Pack|Кряк-Бряк",
+    "tmdb_id": 1863,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1018354,
@@ -1940,7 +1996,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Disney XD",
     "cartoon_channels": "disneytv",
-    "search_aliases": "The Replacements|На замену"
+    "search_aliases": "The Replacements|На замену",
+    "tmdb_id": 4627,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1016497,
@@ -1963,7 +2021,9 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Nicktoons",
     "cartoon_channels": "nick",
-    "search_aliases": "T.U.F.F. Puppy|Турбо-Агент Дадли"
+    "search_aliases": "T.U.F.F. Puppy|Турбо-Агент Дадли",
+    "tmdb_id": 18828,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   },
   {
     "id": -1012455,
@@ -1986,6 +2046,8 @@
     "source_metadata_license": "CC BY-SA 4.0",
     "networks": "Nicktoons",
     "cartoon_channels": "nick",
-    "search_aliases": "El Tigre: The Adventures of Manny Rivera|Эль Тигре: Приключения Мэнни Риверы"
+    "search_aliases": "El Tigre: The Adventures of Manny Rivera|Эль Тигре: Приключения Мэнни Риверы",
+    "tmdb_id": 6046,
+    "source_tmdb_identity": "https://aidb.si/d/tv-series.html"
   }
 ]
