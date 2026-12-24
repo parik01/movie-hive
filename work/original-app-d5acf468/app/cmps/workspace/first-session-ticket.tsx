@@ -176,7 +176,19 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
     setDialog(true)
   }
 
+  const earnedCount=ticketIds.filter(id=>earned.includes(id)).length
+  const readyCount=ticketIds.filter(ready).length
   return <div className='first-session-album'>
+    <section className='ticket-album-summary' aria-label='Общий прогресс билетов'>
+      <div><h3>Мой киноальбом</h3><strong>{earnedCount} из {ticketIds.length}</strong><p>Билетов получено</p></div>
+      <ProgressPill label='Получено билетов' count={earnedCount} total={ticketIds.length}/>
+      <div className='ticket-album-summary-actions'>
+        <button type='button' aria-pressed={filter==='owned'} onClick={()=>setFilter('owned')}>Получено · {earnedCount}</button>
+        <button type='button' aria-pressed={filter==='ready'} onClick={()=>setFilter('ready')}>Готово к печати · {readyCount}</button>
+        <button type='button' aria-pressed={filter==='locked'} onClick={()=>setFilter('locked')}>В процессе · {ticketIds.length-earnedCount-readyCount}</button>
+        <button type='button' aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Все билеты</button>
+      </div>
+    </section>
     <div className='first-session-preview'>
       <div className='first-session-rarity'>
         <span id={previewLabel}>Билет для пробы</span>

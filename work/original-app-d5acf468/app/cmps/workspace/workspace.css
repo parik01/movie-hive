@@ -1171,3 +1171,30 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 .workspace-settings-tabs-layout .workspace-settings-option select{max-width:min(100%,240px);min-width:0}
 .workspace-settings-tabs-layout .workspace-settings-option input[type=checkbox]{width:20px;height:20px;justify-self:end}
 @media(max-width:540px){.workspace-settings-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.workspace-settings-tabs-layout .workspace-settings-option{gap:8px}.workspace-settings-tabs-layout .workspace-settings-option select{max-width:145px}}
+
+/* Profile hierarchy: keep the original diary header and random favorites. */
+.profile-primary-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:100%;margin-bottom:18px}
+.profile-primary-tabs button{min-width:0;white-space:normal;min-height:44px;text-align:center;justify-content:center}
+.profile-library-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 16px}
+.profile-library-tabs button{padding:9px 13px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);color:var(--cinema-muted);min-height:44px}
+.profile-library-tabs button[aria-pressed=true]{color:var(--cinema-ink);background:var(--cinema-raised);border-color:var(--cinema-accent)}
+.profile-continue{padding:16px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);margin:0 0 18px}
+.profile-continue ul{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;padding:3px 1px 9px}
+.profile-continue li{flex:0 0 min(238px,82vw);width:auto;max-width:none;scroll-snap-align:start}
+.profile-continue .profile-continue-remove{inset-inline-end:4px;inset-block-start:4px}
+.profile-continue-copy{padding-inline-end:22px}
+.profile-continue li>button:first-child{min-width:0}
+@media(max-width:600px){
+  .profile-primary-tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  .profile-primary-tabs button{grid-column:span 2;font-size:12px;padding:8px 4px;min-height:44px}
+  .profile-primary-tabs button:nth-of-type(4),.profile-primary-tabs button:nth-of-type(5){grid-column:span 3}
+  .profile-library-tabs{gap:6px}
+  .profile-library-tabs button{flex:1 1 105px;font-size:12px;padding:7px 8px}
+  .profile-continue{padding:10px}
+  .profile-continue li{flex-basis:min(246px,78vw)}
+  .profile-continue .profile-continue-remove{width:44px;height:44px;inset-inline-end:2px;inset-block-start:2px}
+  .profile-continue-copy{padding-inline-end:32px}
+  .profile-club-stats>div span{font-size:10px;overflow-wrap:normal;hyphens:auto}
+}
+.profile-continue>h2{display:block;color:var(--cinema-ink);font:600 var(--cinema-section-size)/1.2 var(--cinema-heading);margin:0 0 10px}
+.profile-favorite-heading>.profile-diary-section-link{color:var(--cinema-accent)}

@@ -105,6 +105,20 @@ export interface FilmPlaybackPreference {
   audio?: { label: string; language: string }
 }
 export interface FranchiseAward { title: string; earnedAt: number; total: number }
+// Keep previously earned awards when a verified franchise gains another part.
+export function findFranchiseAwardInIndex(index: ReadonlyMap<string,FranchiseAward>, key: string, ids: readonly number[], title?: string) {
+  const exact=index.get(key)
+  if(exact)return {key,award:exact}
+  const name=title?.trim().toLocaleLowerCase('ru')
+  if(!name)return
+  for(const id of ids){
+    const storedKey='franchise:'+id,award=index.get(storedKey)
+    if(award&&award.title.trim().toLocaleLowerCase('ru')===name)return {key:storedKey,award}
+  }
+}
+export function findFranchiseAward(films: Record<string, FilmEntry>, key: string, ids: readonly number[], title?: string) {
+  return findFranchiseAwardInIndex(new Map(Object.values(films).flatMap(entry=>Object.entries(entry.franchiseAwards??{}))),key,ids,title)
+}
 export interface FilmEntry {
   watched?: boolean
   watchedAt?: number
@@ -260,7 +274,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
       const parts = [...new Set(ids)].filter(id => Number.isSafeInteger(id) && id > 0)
       const films = get().films
       if (parts.length < 2 || !parts.every(id => films[id]?.watched || films[id]?.playback?.movie?.completed)) return false
-      if (Object.values(films).some(entry => entry.franchiseAwards?.[key])) return true
+      if (findFranchiseAward(films,key,parts,title)) return true
       const anchor = Math.min(...parts)
       const entry = films[anchor]
       return save({ ...data(), films: { ...films, [anchor]: { ...entry, franchiseAwards: { ...entry.franchiseAwards, [key]: { title, earnedAt: Date.now(), total: parts.length } } } } })

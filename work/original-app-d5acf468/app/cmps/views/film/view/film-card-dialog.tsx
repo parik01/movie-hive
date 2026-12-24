@@ -5,7 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Check, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { selectIsSelectMode, useShallowState } from '@/store'
-import { useLibrary } from '@/store/library'
+import { findFranchiseAward, useLibrary } from '@/store/library'
 import { resumePresentation } from './episode-resume'
 import { useAccount } from '@/store/account-state'
 import { useWorkspace } from '@/store/workspace'
@@ -119,7 +119,7 @@ export function FilmCardDialog() {
   const awardKey = awardIds.length > 1 ? 'franchise:' + Math.min(...awardIds) : undefined
   const awardTitle = currentDetails?.collectionName || String(parts[0]?.title || film?.title || 'Киносерия')
   const awardCount = awardIds.filter(id => library.films[id]?.watched || library.films[id]?.playback?.movie?.completed).length
-  const awardEarned = !!awardKey && Object.values(library.films).some(entry => entry.franchiseAwards?.[awardKey])
+  const awardEarned = !!awardKey && !!findFranchiseAward(library.films,awardKey,awardIds,awardTitle)
   useEffect(() => {
     if (awardKey && !awardEarned && awardCount === awardIds.length) useLibrary.getState().claimFranchise(awardKey, awardTitle, awardIds)
   }, [awardKey, awardEarned, awardCount, awardIds, awardTitle])
@@ -422,7 +422,7 @@ export function FilmCardDialog() {
                   <p>{currentDetails.universe || currentDetails.collectionName || 'Порядок выхода фильмов'}</p><a className='hive-franchise-link' href={`/franchise/${filmId}/series`}>Открыть франшизу →</a></div>
                 <ProgressPill label='Просмотрено частей' count={currentDetails.universe ? watchedParts : awardCount} total={currentDetails.universe ? related.length + 1 : awardIds.length} tone='franchise' />
               </div>
-              {awardKey && <p className='film-card-franchise-award' data-earned={awardEarned || undefined}>Достижение: {awardTitle} · {awardEarned ? 'Получено' : awardCount + ' / ' + awardIds.length + ' частей'}</p>}
+              {awardKey && <p className='film-card-franchise-award' data-earned={awardEarned || undefined}>Достижение: {awardTitle} · {awardEarned ? 'Получено' + (awardCount<awardIds.length ? ' · сейчас '+awardCount+' / '+awardIds.length+' частей' : '') : awardCount + ' / ' + awardIds.length + ' частей'}</p>}
               <ul>
                 {(currentDetails.universe ? currentDetails.related.map(item => ({ id: item.id, item })) : partSlots).map(({ id, item }, index) => {
                   if (!item) return <li key={id} className='film-card-missing-part'><div className='film-card-universe-poster'><span className='film-card-part-number'>{index + 1}</span><span>Нет в каталоге</span></div><span>Часть {index + 1}</span><small>Пока недоступна</small></li>

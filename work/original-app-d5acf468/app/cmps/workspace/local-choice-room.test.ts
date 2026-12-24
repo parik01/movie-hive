@@ -22,3 +22,20 @@ describe('browser choice rooms',()=>{
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('local selection filters',()=>{
+  it.each(['practice','create'] as const)('uses the owner watched history in %s without claiming to know the second player history',async action=>{
+    const candidates=[...catalog,{...catalog[0],id:800001,kind:'cartoon',tmdb_type:'movie'}]
+    vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify(candidates))))
+    const watched=catalog.slice(0,31).map(f=>f.id)
+    const result=await localChoiceRequest(player,'',action,{mode:'vote',local:action==='create',watched,settings:{...defaultRoomSettings,watched:'any'}})
+    expect(result.settings.watched).toBe('any')
+    expect(result.options[0]?.film?.id).toBe(catalog[31].id)
+    expect(result.result).toBeUndefined()
+  })
+  it('keeps cartoons separate from movies',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify([...catalog,{...catalog[0],id:800001,kind:'cartoon'}]))))
+    const result=await localChoiceRequest(player,'','practice',{mode:'vote',settings:{...defaultRoomSettings,kind:'cartoon'}})
+    expect(result.options[0]?.film?.id).toBe(800001)
+  })
+})

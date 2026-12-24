@@ -17,7 +17,7 @@ export function viewingInsights(films: Record<string, FilmEntry>, year = new Dat
       movies++
       if (film.genres?.includes('Horror')) horror++
       if (film.genres?.includes('Science Fiction')) scienceFiction++
-      if (film.year > 0 && film.year < 2000) classics++
+      if (film.year >= 1901 && film.year <= 2000) classics++
     }
     let titleSeconds = 0
     const movieDays = Object.entries(entry.watchDays ?? {}).filter(([, keys]) => keys?.movie === true).length

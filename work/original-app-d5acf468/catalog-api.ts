@@ -605,7 +605,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         }))
       }
       case '/api/catalog/game-pool': {
-        const kind=param('kind');const eligible=publicCatalog.filter(f=>!adultTitle(f)&&(kind==='all'||!kind||f.kind===kind||kind==='movie'&&f.tmdb_type==='movie'))
+        const kind=param('kind');const eligible=publicCatalog.filter(f=>!adultTitle(f)&&(kind==='all'||!kind||f.kind===kind))
         // Limit transfer size, retain genre/runtime diversity, and avoid undiscovered future releases.
         const ranked=[...eligible].sort(compareByPopularity).filter(f=>Number(f.release_year)<=new Date().getUTCFullYear())
         const ids=new Set<number>();const result:CatalogFilm[]=[]

@@ -1,6 +1,7 @@
 import { Film } from '@/vf/utils/films'
 import { genreNames } from '@/utils/film-presentation'
 import type { Collection, FilmEntry, LibraryData } from './library'
+import { localWatchDay } from './watch-history'
 
 export const ticketRarities = ['Обычные', 'Редкие', 'Легендарные'] as const
 
@@ -46,7 +47,7 @@ export const achievementTickets = {
   'one-signature': ticket('Один почерк', 2, 'Л-32', 'Режиссёры', '12 фильмов одного режиссёра', 12, 'director', 'legendary-a', 0, 5),
   'season-after-season': ticket('Сезон за сезоном', 2, 'Л-33', 'Сериалы', 'Завершить в плеере финалы 10 разных сериалов', 10, 'finales', 'legendary-a', 1, 5),
   'century-panorama': ticket('Панорама века', 2, 'Л-34', 'Эпохи', 'По 3 фильма из 8 разных десятилетий', 8, 'fullDecades', 'legendary-a', 2, 5),
-  'long-road': ticket('Долгая дорога', 2, 'Л-35', 'Просмотры', 'Отметки о просмотре в 100 разных дат', 100, 'days', 'legendary-a', 3, 5),
+  'long-road': ticket('Долгая дорога', 2, 'Л-35', 'Просмотры', 'Просмотры или отметки в 100 разных дат', 100, 'days', 'legendary-a', 3, 5),
   'genre-encyclopedia': ticket('Энциклопедия жанров', 2, 'Л-36', 'Жанры', 'По 10 разных фильмов в каждом из 10 жанров', 10, 'fullGenres', 'legendary-a', 4, 5),
   'together-first-try': ticket('С первой попытки', 0, 'К-37', 'Вместе', 'Совпасть с первого голосования в онлайн-игре', 1, 'togetherFirst', 'together', 0, 4),
   'together-veto': ticket('Сила вето', 1, 'Р-38', 'Вместе', 'Завершить онлайн-игру с применённым вето', 1, 'togetherVeto', 'together', 1, 4),
@@ -68,12 +69,39 @@ function largest(values: Iterable<number>) {
 }
 
 function viewingDay(date: number) {
-  const value = new Date(date)
-  return [value.getFullYear(), value.getMonth(), value.getDate()].join('-')
+  return localWatchDay(new Date(date))
+}
+
+// A manual marker completes earlier regular seasons only when their episode counts
+// are known, and merges explicit completions without counting any episode twice.
+export function completedSeriesEpisodes(entry: FilmEntry, seasonCounts?: string) {
+  const counts = new Map<number, number>()
+  try {
+    const rows: unknown = JSON.parse(seasonCounts ?? '[]')
+    if (Array.isArray(rows)) for (const pair of rows) {
+      if (!Array.isArray(pair)) continue
+      const [season,count]=pair
+      if (Number.isSafeInteger(season)&&season>0&&season<=9999&&Number.isSafeInteger(count)&&count>=0&&count<=10000)
+        counts.set(season,Math.max(counts.get(season)??0,count))
+    }
+  } catch {}
+  const marker=entry.progress
+  const validMarker=marker&&Number.isSafeInteger(marker.season)&&marker.season>=0&&marker.season<=9999&&Number.isSafeInteger(marker.episode)&&marker.episode>0&&marker.episode<=10000?marker:undefined
+  const implied=new Map<number,number>()
+  for(const [season,count] of counts) if(entry.watched||validMarker&&season<validMarker.season)implied.set(season,count)
+  if(validMarker&&validMarker.season>0)implied.set(validMarker.season,Math.max(implied.get(validMarker.season)??0,validMarker.episode))
+  let total=[...implied.values()].reduce((sum,value)=>sum+value,0)
+  for(const [key,position] of Object.entries(entry.playback??{})){
+    if(!position.completed||!/^\d+:\d+$/.test(key))continue
+    const [season,episode]=key.split(':').map(Number)
+    if(season<=0||season>9999||episode<=0||episode>10000)continue
+    if(episode>(implied.get(season)??0))total++
+  }
+  return total
 }
 
 function countAchievements(films: Record<string, FilmEntry>, collections: Collection[], results: LibraryData['togetherResults'] = {}) {
-  const games = Object.values(results)
+  const games = Object.values(results).filter(game=>game.id!=='vote') // Legacy local quick-vote result was not an online room.
   let watched = 0, rated = 0, reviews = 0, favorites = 0, watchlist = 0
   let episodes = 0, cartoons = 0, anime = 0, series = 0, liveAction = 0, finales = 0
   let before1990 = 0, before1980 = 0, topRated = 0, watchedTop = 0, watchedRated = 0, watchedReviews = 0
@@ -93,14 +121,14 @@ function countAchievements(films: Record<string, FilmEntry>, collections: Collec
 
     const film = entry.details ? new Film(entry.details) : undefined
     if (film?.kind === 'tv' && film.mediaType === 'tv') {
-      const completed = Object.entries(entry.playback ?? {}).filter(([key, position]) => /^\d+:\d+$/.test(key) && position.completed)
-      const marker = entry.progress
-      // The manual marker proves preceding episodes in its own season only.
-      episodes = Math.max(episodes, (marker?.episode ?? 0) + completed.filter(([key]) => {
-        const [season, episode] = key.split(':').map(Number)
-        return !marker || season !== marker.season || episode > marker.episode
-      }).length)
-      if (completed.some(([, position]) => position.seriesEnded)) finales++
+      episodes = Math.max(episodes, completedSeriesEpisodes(entry, film.seasonCounts))
+      if (Object.entries(entry.playback ?? {}).some(([key, position]) => /^\d+:\d+$/.test(key) && position.completed && position.seriesEnded)) finales++
+    }
+
+    // The calendar is independent of manual flags. Count each actual day or
+    // explicitly dated watched mark once; never infer past dates from metadata.
+    for(const [date,keys] of Object.entries(entry.watchDays??{})){
+      if(/^\d{4}-\d{2}-\d{2}$/.test(date)&&Object.entries(keys??{}).some(([key,value])=>value===true&&/^(movie|\d+:\d+)$/.test(key)))days.add(date)
     }
 
     if (!entry.watched) continue
@@ -116,7 +144,8 @@ function countAchievements(films: Record<string, FilmEntry>, collections: Collec
 
     if (film.kind === 'cartoon') cartoons++
     if (film.kind === 'movie') liveAction++
-    if (day) increment(filmsPerDay, day)
+    const completedDay = entry.playback?.movie?.completed && Number.isFinite(entry.playback.movie.updatedAt) ? viewingDay(entry.playback.movie.updatedAt) : undefined
+    for (const date of new Set([day, completedDay].filter((value):value is string=>!!value))) increment(filmsPerDay,date)
     if (Number.isInteger(film.year) && film.year >= 1880) {
       increment(decades, String(Math.floor(film.year / 10)))
       if (film.year < 1990) before1990++

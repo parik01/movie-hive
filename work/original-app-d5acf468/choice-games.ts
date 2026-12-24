@@ -17,7 +17,7 @@ export const sharedScreenGames: readonly ChoiceMode[] = ['envelopes', 'veto', 'e
 export const reactions = ['🔥', '👀', '😬'] as const
 export interface RoomSettings {
   size: number
-  kind: 'movie' | 'tv' | 'anime' | 'all'
+  kind: 'movie' | 'tv' | 'cartoon' | 'anime' | 'all'
   watched: 'any' | 'everyone' | 'off'
   duration: 'any' | 'short' | 'evening'
   blindFrames: boolean

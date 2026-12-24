@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowLeft, Film as FilmIcon, Play, RotateCcw } from 'lucide-react'
 import type { RoomSettings } from '../../../choice-games'
-import { useAccount } from '@/store/account-state'
 import { useLibrary } from '@/store/library'
 import { useWorkspace } from '@/store/workspace'
 import { genreNames, kindNames, posterUrl } from '@/utils/film-presentation'
@@ -25,8 +24,6 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
   onBack: () => void
 }) {
   const openFilm = useWorkspace(state => state.openFilm)
-  const owner = useAccount(state => state.userId)
-  const recordGame = useLibrary(state => state.recordGame)
 
   const [round, setRound] = useState(1)
   const [deck, setDeck] = useState<CatalogSummary[]>([])
@@ -75,7 +72,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
     }, controller.signal, watchedIds ? [...watchedIds].slice(0,10000) : [])
       .then(page => {
         if (controller.signal.aborted) return
-        const pool = page.items.filter(item => !watchedIds?.has(item.id))
+        const pool = page.items.filter(item => !watchedIds?.has(item.id) && (settings.kind==='all'||new Film(item).kind===settings.kind))
         const picked = shuffled(pool).slice(0, DECK_SIZE)
         if (!picked.length) {
           setError('По этим фильтрам не нашлось фильмов. Попробуйте изменить настройки.')
@@ -108,7 +105,7 @@ export function LocalVoteSession({ settings, onExit, onBack }: {
 
   const chooseWinner = (film: CatalogSummary) => {
     setSelected(film)
-    recordGame({ id: 'vote', date: Date.now(), firstTry: matches.length === 1 }, owner)
+    // Only online room results count toward the online achievement tickets.
   }
 
   const vote = (choice: 'yes' | 'skip') => {

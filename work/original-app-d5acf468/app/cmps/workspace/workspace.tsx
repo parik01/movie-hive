@@ -268,7 +268,7 @@ export function Workspace() {
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [profilePage, setProfilePage] = useState(1)
-  const [profileSection, setProfileSection] = useState<'library' | 'achievements' | 'progress' | 'taste'>('library')
+  const [profileSection, setProfileSection] = useState<'overview' | 'library' | 'collections' | 'achievements' | 'progress' | 'taste'>('overview')
   const [profileQuery, setProfileQuery] = useState('')
   const [profileKind, setProfileKind] = useState('all')
   const [profileSort, setProfileSort] = useState('auto')
@@ -452,7 +452,7 @@ export function Workspace() {
   }, [showCatalog, filmPageId])
   useEffect(() => { setProfilePage(1) }, [libraryFilter, collectionId, profileQuery, profileKind, profileSort])
   useEffect(() => {
-    if (!profile) { setProfileSection('library'); setLibraryFilter('diary'); setCollectionId('');setSharedCollectionId('') }
+    if (!profile) { setProfileSection('overview'); setLibraryFilter('diary'); setCollectionId('');setSharedCollectionId('') }
   }, [profile])
 
   const genres = useMemo(() => kind==='cartoon' ? [...new Set([...(catalog?.cartoonOptions ? catalog.genres : Object.keys(cartoonGenreLabels)),...selectedGenres])] : [...new Set([...(catalog?.genres ?? []).filter(item => item !== 'Anime' && !Object.hasOwn(cartoonGenreLabels,item) && (includeAdult || item !== 'Adult')), ...selectedGenres])]
@@ -462,9 +462,9 @@ export function Workspace() {
   const [creatingTape, setCreatingTape] = useState(false)
   const [tapeColor, setTapeColor] = useState<Collection['color']>()
   const [addingToTape, setAddingToTape] = useState<string>()
-  const showingCollections = page === 'profile' && profileSection === 'library' && libraryFilter === 'collections'
+  const showingCollections = page === 'profile' && profileSection === 'collections'
   const diaryFilter = isDiaryFilter(libraryFilter)
-  const showingDiary = page === 'profile' && profileSection === 'library' && diaryFilter && libraryFilter !== 'favorite'
+  const showingDiary = page === 'profile' && (profileSection === 'overview' || profileSection === 'library') && diaryFilter && libraryFilter !== 'favorite'
   const byWatchDate = useCallback((a: CatalogSummary, b: CatalogSummary) => (library.films[b.id]?.watchedAt ?? 0) - (library.films[a.id]?.watchedAt ?? 0), [library.films])
   const watchedFilms = useMemo(() => saved.filter(item => library.films[item.id]?.watched).sort(byWatchDate), [saved, library.films, byWatchDate])
   const latestWatched = useMemo(() => watchedFilms.filter(item => library.films[item.id]?.watchedAt), [watchedFilms, library.films])
@@ -597,9 +597,10 @@ export function Workspace() {
     setCatalogFilters({ pageNumber: nextPage })
   }
   const openLibrary = (filter: LibraryFilter, collection = '') => {
-    setProfileSection('library')
+    setProfileSection(filter === 'diary' ? 'overview' : filter === 'collections' ? 'collections' : 'library')
     setLibraryFilter(filter)
     setCollectionId(collection)
+    if (filter !== 'collections') setSharedCollectionId('')
     // Entering a shelf should never silently keep another shelf's filters.
     setProfileQuery('');setProfileKind('all');setProfilePage(1)
   }
@@ -664,16 +665,21 @@ export function Workspace() {
               </button>}
               <RecentProfileFilms films={recentFilms} dated={latestWatched.length > 0} />
             </section>
-            <SlidingSelection className='workspace-library-filters profile-diary-tabs' role='group' aria-label='Разделы профиля'>
-              {[...diaryFilters, ...libraryFilters].map(item => <button key={item.id} aria-pressed={profileSection === 'library' && libraryFilter === item.id}
-                onClick={() => openLibrary(item.id)}>{item.id === 'diary' ? 'Дневник' : item.label}</button>)}
-              <button className='workspace-profile-extra' aria-pressed={profileSection === 'achievements'} onClick={() => openProfileSection('achievements')}>
+            <SlidingSelection className='workspace-library-filters profile-diary-tabs profile-primary-tabs' role='group' aria-label='Разделы профиля'>
+              <button type='button' aria-pressed={profileSection === 'overview'} onClick={() => openLibrary('diary')}>Обзор</button>
+              <button type='button' aria-pressed={profileSection === 'library' || profileSection === 'progress'} onClick={() => {
+                if (profileSection !== 'library' && profileSection !== 'progress') openLibrary('watched')
+              }}>Библиотека</button>
+              <button type='button' aria-pressed={profileSection === 'collections'} onClick={() => openLibrary('collections')}>Коллекции</button>
+              <button type='button' className='workspace-profile-extra' aria-pressed={profileSection === 'achievements'} onClick={() => openProfileSection('achievements')}>
                 Достижения{readyTickets.length > 0 && <span className='profile-ticket-badge' aria-label={`Готово к печати: ${readyTickets.length}`}>{readyTickets.length}</span>}
               </button>
-              <button className='workspace-profile-extra' aria-pressed={profileSection === 'progress'} onClick={() => openProfileSection('progress')}>Прогресс</button>
-              <button className='workspace-profile-extra' aria-pressed={profileSection === 'taste'} onClick={() => openProfileSection('taste')}>Статистика</button>
+              <button type='button' className='workspace-profile-extra' aria-pressed={profileSection === 'taste'} onClick={() => openProfileSection('taste')}>Статистика</button>
             </SlidingSelection>
-            {showingDiary && libraryFilter === 'diary' && favoriteShelf.length > 0 && <section className='profile-favorite-shelf'><div className='profile-favorite-heading'><h2>Любимое</h2><button type='button' className='profile-diary-section-link' onClick={() => openLibrary('favorite')}>Все ({saved.filter(item => library.films[item.id]?.favorite).length}) →</button></div><ul>{favoriteShelf.map(item => <li key={item.id}><button type='button' title={item.title} aria-label={`Открыть: ${item.title}`} onClick={() => useWorkspace.getState().openFilm(new Film(item))}><DiaryPoster film={new Film(item)} /><span>{item.title}</span></button></li>)}</ul></section>}
+            {(profileSection === 'library' || profileSection === 'progress') && <div className='profile-library-tabs' role='group' aria-label='Разделы библиотеки'>
+              {[...diaryFilters.filter(item => item.id !== 'diary'), ...libraryFilters.filter(item => item.id !== 'collections')].map(item => <button type='button' key={item.id} aria-pressed={profileSection === 'library' && libraryFilter === item.id} onClick={() => openLibrary(item.id)}>{item.label}</button>)}
+              <button type='button' aria-pressed={profileSection === 'progress'} onClick={() => openProfileSection('progress')}>Прогресс</button>
+            </div>}
             {showingDiary && libraryFilter === 'diary' && !!continueFilms.length && <section className='profile-continue' aria-labelledby='profile-continue-title'>
               <h2 id='profile-continue-title'>Продолжить просмотр</h2>
               <ul>{continueFilms.map(({ item, label, percent }) => <li key={item.id}>
@@ -691,7 +697,8 @@ export function Workspace() {
                 </button>
               </li>)}</ul>
             </section>}
-            {profileSection === 'library' && !showingCollections && <div className='profile-library-tools'>
+            {showingDiary && libraryFilter === 'diary' && favoriteShelf.length > 0 && <section className='profile-favorite-shelf'><div className='profile-favorite-heading'><h2>Любимое</h2><button type='button' className='profile-diary-section-link' onClick={() => openLibrary('favorite')}>Все ({saved.filter(item => library.films[item.id]?.favorite).length}) →</button></div><ul>{favoriteShelf.map(item => <li key={item.id}><button type='button' title={item.title} aria-label={`Открыть: ${item.title}`} onClick={() => useWorkspace.getState().openFilm(new Film(item))}><DiaryPoster film={new Film(item)} /><span>{item.title}</span></button></li>)}</ul></section>}
+            {(profileSection === 'library' || profileSection === 'overview') && <div className='profile-library-tools'>
               <label className='workspace-search'><Search size={16} aria-hidden='true' /><input type='search' aria-label='Поиск в библиотеке'
                 placeholder='Название или год' value={profileQuery} maxLength={120} onChange={event => setProfileQuery(event.target.value)} /></label>
               <Select value={profileKind} onValueChange={setProfileKind}>

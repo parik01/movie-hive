@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { viewingInsights, thematicAchievements } from '@/store/viewing-insights'
 import { Film as FilmIcon, Trophy } from 'lucide-react'
-import { isEpisodeComplete, latestPlayback, useLibrary, type FilmEntry } from '@/store/library'
+import { findFranchiseAwardInIndex, isEpisodeComplete, latestPlayback, useLibrary, type FilmEntry } from '@/store/library'
 import { achievementLeaders, achievementProgress } from '@/store/achievement-tickets'
 import { useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
@@ -76,20 +76,19 @@ function FranchiseAchievements() {
       const old = definitions.get(key)
       definitions.set(key, { key, ids: [...new Set([...(old?.ids ?? []), ...ids])], title: old?.title || group.title })
     }
-    return [...definitions.values()].map(group => ({
-      ...group,
-      count: group.ids.filter(id => films[id]?.watched || films[id]?.playback?.movie?.completed).length,
-      earned: earned.has(group.key),
-    }))
-  }, [registry, groups, films, earned])
-  const complete = useMemo(()=>rows.filter(row => row.count === row.ids.length && !row.earned),[rows])
+    return [...definitions.values()].map(group => {
+      const award=findFranchiseAwardInIndex(earned,group.key,group.ids,group.title||names[group.key])
+      return {...group,count:group.ids.filter(id=>films[id]?.watched||films[id]?.playback?.movie?.completed).length,award,earned:!!award}
+    })
+  }, [registry, groups, films, earned, names])
+  const complete = useMemo(()=>rows.filter(row => row.count === row.ids.length && !row.earned && (!!(row.title||names[row.key]) || !row.ids.some(id=>earned.has('franchise:'+id)))),[rows,names,earned])
   useEffect(() => {
     if (useLibrary.getState().ownerId !== owner) return
     for (const row of complete) useLibrary.getState().claimFranchise(row.key, row.title || names[row.key] || 'Киносерия №' + Math.min(...row.ids), row.ids)
   }, [complete, names, owner])
   const visible = useMemo(() => {
-    const items = rows.map(row => ({ key: row.key, ids: row.ids, title: row.title || names[row.key] || earned.get(row.key)?.title || 'Киносерия №' + Math.min(...row.ids), count: row.count, total: row.ids.length, earned: row.earned }))
-    for (const [key, award] of earned) if (!items.some(item => item.key === key)) items.push({ key, ids: [], title: award.title, count: award.total, total: award.total, earned: true })
+    const items = rows.map(row => ({ key: row.key, ids: row.ids, title: row.title || names[row.key] || row.award?.award.title || 'Киносерия №' + Math.min(...row.ids), count: row.count, total: row.ids.length, earned: row.earned, awardKey:row.award?.key, earnedTotal:row.award?.award.total }))
+    for (const [key, award] of earned) if (!items.some(item => item.key === key || item.awardKey===key)) items.push({ key, ids: [], title: award.title, count: award.total, total: award.total, earned: true, awardKey:key, earnedTotal:award.total })
     return items.sort((a, b) => Number(b.earned) - Number(a.earned) || Number(b.count > 0) - Number(a.count > 0) || a.key.localeCompare(b.key, undefined, { numeric: true }))
   }, [rows, names, earned])
   const filtered = visible.filter(item => filter === 'all' || (filter === 'earned' ? item.earned : filter === 'active' ? !item.earned && item.count > 0 : !item.earned && item.count === 0))
@@ -124,7 +123,7 @@ function FranchiseAchievements() {
     </div>
     {status === 'loading' && <p role='status'>Загружаем полный индекс франшиз…</p>}
     {status === 'error' && <p role='status'>Не удалось загрузить полный индекс франшиз.</p>}
-    {!!shown.length && <ul>{shown.map(item => <li key={item.key} data-earned={item.earned || undefined}><div className='hive-award-medal'>{artwork[item.key] && artwork[item.key]!=='-' ? <img src={artwork[item.key]} alt='' loading='lazy' decoding='async'/> : <FilmIcon size={26}/>}<span><Trophy size={17}/></span></div><div className='hive-award-copy'>{item.ids.length ? <a href={'/franchise/'+item.ids[0]+'/series'}><strong>{item.title}</strong></a> : <strong>{item.title}</strong>}<span>{item.earned ? 'Получено' : item.count + ' / ' + item.total + ' частей'}</span><progress aria-label={'Прогресс: '+item.title} value={item.earned?item.total:item.count} max={Math.max(1,item.total)}/></div></li>)}</ul>}
+    {!!shown.length && <ul>{shown.map(item => <li key={item.key} data-earned={item.earned || undefined}><div className='hive-award-medal'>{artwork[item.key] && artwork[item.key]!=='-' ? <img src={artwork[item.key]} alt='' loading='lazy' decoding='async'/> : <FilmIcon size={26}/>}<span><Trophy size={17}/></span></div><div className='hive-award-copy'>{item.ids.length ? <a href={'/franchise/'+item.ids[0]+'/series'}><strong>{item.title}</strong></a> : <strong>{item.title}</strong>}<span>{item.earned ? 'Получено' + (item.count<item.total ? ' · сейчас '+item.count+' / '+item.total+' частей' : '') : item.count + ' / ' + item.total + ' частей'}</span><progress aria-label={'Прогресс: '+item.title} value={item.count} max={Math.max(1,item.total)}/></div></li>)}</ul>}
     {status === 'ready' && !shown.length && <p>В этой категории пока нет достижений.</p>}
     {pages > 1 && <div className='profile-franchise-filters'><button type='button' disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Назад</button><span>{currentPage} / {pages}</span><button type='button' disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Далее</button></div>}
   </section>
@@ -173,7 +172,7 @@ function SeriesRow({ film, entry, complete }: { film: Film; entry: FilmEntry; co
     <div>
       <div className='profile-series-heading'>
         <button type='button' onClick={() => openFilm(film)}>{film.title}</button>
-        <span>{complete ? 'Завершено' : entry.progress ? `Сезон ${entry.progress.season} · серия ${entry.progress.episode}` : entry.playback ? 'Начато' : 'Не начато'}</span>
+        <span>{complete ? 'Завершено' : entry.progress ? `Сезон ${entry.progress.season} · серия ${entry.progress.episode}` : entry.resumeEpisode ? `Отметка · С${entry.resumeEpisode.season} Э${entry.resumeEpisode.episode}` : entry.playback ? 'Начато' : 'Не начато'}</span>
       </div>
       <EpisodeCount film={film} marker={entry.progress} watched={complete} />
       {!complete && <button className='profile-series-next' type='button' disabled={busy}
@@ -209,7 +208,7 @@ export function ViewingProgress() {
   const episodes = entries.flatMap(entry => {
     const hasPlayback = Object.values(entry.playback ?? {}).some(position =>
       position.time > 0 || position.completed || position.nextEpisode || position.seriesEnded)
-    if (!entry.details || !(entry.progress || hasPlayback || entry.watched)) return []
+    if (!entry.details || !(entry.progress || entry.resumeEpisode || hasPlayback || entry.watched)) return []
     const film = new Film(entry.details)
     return film.mediaType === 'tv' ? [{ film, entry, complete: !!entry.watched || !!latestPlayback(entry)?.[1].seriesEnded }] : []
   })

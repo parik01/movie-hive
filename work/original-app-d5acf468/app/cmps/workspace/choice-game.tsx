@@ -40,11 +40,12 @@ function roomUrl(mode: ChoiceMode, code: string) {
   return `/together?${new URLSearchParams({ game: mode, room: code })}`
 }
 
-async function inviteSettings(code: string): Promise<{ mode: ChoiceMode; settings: RoomSettings }> {
+export async function inviteSettings(code: string): Promise<{ mode: ChoiceMode; settings: RoomSettings }> {
   const response = await fetch(`/api/choice-room?${new URLSearchParams({ code, info: '1' })}`, {
     headers: { 'X-Room-Player': getPlayerId() }, signal: AbortSignal.timeout(8000),
   })
-  if (!response.ok) throw new Error('Комната закрыта или срок приглашения истёк.')
+  if (response.status===404) throw new RoomError('Комната закрыта или срок приглашения истёк.',404)
+  if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw new RoomError('Не удалось проверить комнату. Проверьте связь и повторите.',response.status)
   return await response.json()
 }
 
@@ -119,8 +120,7 @@ function Setup({ mode, send, busy, questions, settings, local }: {
   const [saved, setSaved] = useState<CatalogSummary[]>()
   const nominate = mode === 'envelopes' || mode === 'tournament' && settings.tournamentSource === 'nominations'
   const limit = mode === 'tournament' ? 4 : 3
-  const compatible = (item: CatalogSummary) => settings.kind === 'all' || new Film(item).kind === settings.kind ||
-    settings.kind === 'movie' && new Film(item).mediaType === 'movie'
+  const compatible = (item: CatalogSummary) => settings.kind === 'all' || new Film(item).kind === settings.kind
   useEffect(() => {
     if (!nominate || query.trim().length < 2) return
     const controller = new AbortController()
@@ -185,7 +185,7 @@ function Setup({ mode, send, busy, questions, settings, local }: {
   const isVeto = mode === 'veto'
   return <form className='choice-form' onSubmit={event => {
     event.preventDefault()
-    const watched = local ? [] : Object.entries(useLibrary.getState().films).flatMap(([id, item]) => item.watched ? [Number(id)] : []).slice(0, 10_000)
+    const watched = Object.entries(useLibrary.getState().films).flatMap(([id, item]) => item.watched ? [Number(id)] : []).slice(0, 10_000)
     send('submit', { vetoes: isVeto ? picked : [], genres: isVeto ? [] : picked, mood, watched: isVeto ? watched : [] })
   }}>
     <h2>{isVeto ? 'На какие вопросы ответите «да»?' : 'Какого кино хочется?'}</h2>
@@ -218,12 +218,15 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
   const [player] = useState(getPlayerId)
   const [room, setRoom] = useState<ChoiceState>()
   const [revealed, setRevealed] = useState('')
-  const [joinCode, setJoinCode] = useState(inviteCode)
+  const joinCode = inviteCode
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [offline, setOffline] = useState(false)
   const [inviteStatus, setInviteStatus] = useState('')
   const [settings, setSettings] = useState(defaultRoomSettings)
+  const [format,setFormat]=useState<'solo'|'local'|'online'|undefined>(inviteCode||mode==='shelves'?'online':undefined)
+  const [restoreAttempt,setRestoreAttempt]=useState(0)
+  const [pollAttempt,setPollAttempt]=useState(0)
   const [curtain, setCurtain] = useState(false)
   const [localVote, setLocalVote] = useState(false)
   const [restoring, setRestoring] = useState(!!inviteCode)
@@ -233,16 +236,26 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
   const [invitePreferences, setInvitePreferences] = useState<RoomSettings>()
   const openFilm = useWorkspace(state => state.openFilm)
   const owner = useAccount(state => state.userId)
+  const accountReady=useAccount(state=>state.ready)
+  const resultOwner=useRef<{id:string|null}|undefined>(undefined)
+  const storedResultOwner=useRef<{id:string|null}|undefined>(undefined)
+  useEffect(()=>{
+    try{const saved=JSON.parse(sessionStorage.getItem('movie-hive-active-room')??'null');if(saved?.code===inviteCode&&('ownerId' in saved))storedResultOwner.current={id:saved.ownerId}}
+    catch{}
+  },[inviteCode])
+  useEffect(()=>{if(accountReady&&!resultOwner.current)resultOwner.current=storedResultOwner.current??{id:owner}},[owner,accountReady])
   const recordGame = useLibrary(state => state.recordGame)
   const code = room?.code
 
   useEffect(() => {
     if (!inviteCode) return
     const controller = new AbortController()
+    setRestoring(true);setError('');setInvitePreferences(undefined)
     roomRequest(player, inviteCode, undefined, undefined, controller.signal)
       .then(next => {
         if (controller.signal.aborted) return
-        setRoom(next)
+        setRoom(next);setSettings(next.settings);setOffline(false)
+        if(!next.local&&!next.practice)try{sessionStorage.setItem('movie-hive-active-room',JSON.stringify({mode,code:next.code,...(resultOwner.current&&{ownerId:resultOwner.current.id})}))}catch{}
         setCurtain(next.local && next.phase !== 'done')
       })
       .catch(async error => {
@@ -250,17 +263,17 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         if (error instanceof RoomError && error.status === 404) {
           try {
             const invite = await inviteSettings(inviteCode)
-            if (!controller.signal.aborted && invite.mode === mode) setInvitePreferences(invite.settings)
-          } catch { if (!controller.signal.aborted) setError('Комната закрыта или срок приглашения истёк.') }
+            if (!controller.signal.aborted && invite.mode === mode) {setInvitePreferences(invite.settings); setSettings(invite.settings);setFormat('online')}
+          } catch (error) { if (!controller.signal.aborted) {setError(error instanceof Error?error.message:'Не удалось проверить комнату. Попробуйте ещё раз.');if(error instanceof RoomError&&error.status===404)try{const saved=JSON.parse(sessionStorage.getItem('movie-hive-active-room')??'null');if(saved?.code===inviteCode)sessionStorage.removeItem('movie-hive-active-room')}catch{}} }
         } else setError('Не удалось восстановить комнату. Попробуйте войти по коду.')
       })
       .finally(() => { if (!controller.signal.aborted) setRestoring(false) })
     return () => controller.abort()
-  }, [inviteCode, mode, player])
+  }, [inviteCode, mode, player, restoreAttempt])
 
   useEffect(() => {
-    if (room?.result) recordGame(room.result, owner)
-  }, [room?.result?.id, recordGame, owner])
+    if (room?.result && accountReady && resultOwner.current?.id===owner && !room.local && !room.practice) recordGame(room.result, owner)
+  }, [room?.result?.id, recordGame, owner, accountReady])
 
   useEffect(() => {
     if (!code || busy || room?.local || room?.practice) return
@@ -293,7 +306,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
           timer = setTimeout(poll, failures ? Math.min(15_000, 1100 * 2 ** Math.min(failures, 4)) : room?.phase === 'done' ? 5000 : room?.phase === 'setup' && room.submitted ? 2500 : 1100)
       }
     }
-    const wake = () => { clearTimeout(timer); void poll() }
+    const wake = () => { clearTimeout(timer); if(navigator.onLine===false){setOffline(true);return} void poll() }
     document.addEventListener('visibilitychange', wake)
     window.addEventListener('online', wake)
     window.addEventListener('offline', wake)
@@ -304,7 +317,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
       window.removeEventListener('online', wake)
       window.removeEventListener('offline', wake)
     }
-  }, [code, busy, player, room?.local, room?.phase, room?.submitted])
+  }, [code, busy, player, room?.local, room?.phase, room?.submitted,pollAttempt])
 
   const send: Send = async (action, values = {}) => {
     if (pending.current) return
@@ -317,18 +330,18 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
       const invite = action === 'join' ? await inviteSettings(requestedCode) : undefined
       if (invite && invite.mode !== mode) throw new Error('Этот код относится к другой игре.')
       const activeSettings = invite?.settings ?? settings
+      if(starting)resultOwner.current={id:owner}
       const needsAccount = starting && (mode === 'shelves' || mode === 'tournament' && activeSettings.tournamentSource === 'shelves')
       const token = needsAccount && owner ? (await (await import('@/store/account')).accountClient?.auth.getSession())?.data.session?.access_token : undefined
       const next = await roomRequest(player, code ?? (action === 'join' ? requestedCode : ''), action, {
         mode, revision: room?.revision, seat: room?.seat, settings: activeSettings,
-        ...(starting && !('local' in values && values.local === true) && localPreferences(activeSettings, mode)), ...values,
+        ...(starting && localPreferences(activeSettings, mode)), ...values,
       }, AbortSignal.timeout(10000), token)
       if (action === 'leave') { try { sessionStorage.removeItem('movie-hive-active-room') } catch {}; onBack(); return }
-      setRoom(next)
+      setRoom(next);setSettings(next.settings)
       if (starting && !next.local && !next.practice) {
-        setJoinCode(next.code)
         history.replaceState(history.state, '', roomUrl(mode, next.code))
-        try { sessionStorage.setItem('movie-hive-active-room', JSON.stringify({ mode, code: next.code })) } catch {}
+        try { sessionStorage.setItem('movie-hive-active-room', JSON.stringify({ mode, code: next.code, ownerId: owner })) } catch {}
       }
       if (next.local && next.phase !== 'done' && (next.seat !== room?.seat || action === 'restart')) setCurtain(true)
       setOffline(false)
@@ -366,40 +379,67 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
     <button type='button' className='together-back' onClick={onBack}><ArrowLeft size={15} />К списку игр</button>
     <h1>{choiceGames[mode].title}</h1>
     {restoring ? <p role='status'>Восстанавливаем комнату…</p> : !room ? <>
-      <p>{choiceGames[mode].description}</p><small>Одиночная игра и игра на одном экране не зависят от сервера комнат. Интернет нужен для загрузки подборки и игры по приглашению.</small>
-      <div className='choice-lobby'>
+      <p>{choiceGames[mode].description}</p>
+      {inviteCode ? <div className='choice-invite-lobby'>
+        <h2>Комната {inviteCode}</h2>
+        {invitePreferences ? <>
+          <p>Приглашение в игру «{choiceGames[mode].title}» · {invitePreferences.size} игрока.</p>
+          {invitePreferences.watched!=='off'&&<small>Ваши отметки «Просмотрено» будут использованы только для отбора тайтлов.</small>}
+          {(mode==='shelves'||mode==='tournament'&&invitePreferences.tournamentSource==='shelves')&&!owner&&<p>Для сравнения списков нужно войти в профиль.</p>}
+          <button type='button' className='workspace-primary' disabled={busy||(mode==='shelves'||mode==='tournament'&&invitePreferences.tournamentSource==='shelves')&&!owner} onClick={()=>send('join')}>Войти в комнату</button>
+        </>:<button type='button' className='workspace-primary' disabled={busy} onClick={()=>setRestoreAttempt(n=>n+1)}>Повторить подключение</button>}
+      </div> : <div className='choice-lobby choice-lobby-new'>
+        <fieldset className='choice-format-picker' disabled={busy}>
+          <legend>Как будем играть?</legend>
+          <div className='choice-format-options'>
+            {([
+              ['solo','Один','Автоматический напарник'],
+              ['local','На одном экране','Два игрока по очереди'],
+              ['online','Онлайн','Приглашение по ссылке или коду'],
+            ] as const).filter(([id])=>id==='online'||mode!=='shelves'&&(id==='solo'||sharedScreenGames.includes(mode))).map(([id,title,description])=>
+              <button type='button' key={id} aria-pressed={format===id} onClick={()=>{
+                setFormat(id);setError('')
+                setSettings(old=>({...old,...(id!=='online'&&{size:2,watched:old.watched==='everyone'?'any':old.watched,tournamentSource:old.tournamentSource==='shelves'?'genre':old.tournamentSource})}))
+              }}><strong>{title}</strong><small>{description}</small></button>)}
+          </div>
+          {format&&<p className='choice-format-note'>{format==='solo'?'Игра с автоматическим напарником.':format==='local'?'Два игрока передают друг другу устройство.':'Каждый играет со своего устройства по приглашению.'}</p>}
+        </fieldset>
+        {!format?<p className='choice-lobby-hint'>Выберите формат, чтобы настроить игру.</p>:<>
         <fieldset className='choice-lobby-settings' disabled={busy}>
-          <legend>Настройки комнаты</legend>
-          {groupGames.includes(mode) && <GameSelect label='Игроки' disabled={busy} value={String(settings.size)}
-            options={['2', '3', '4', '5', '6'].map(value => [value, value] as const)} onChange={value => setOption('size', Number(value))} />}
+          <legend>Настройки игры</legend>
+          {format==='online'&&groupGames.includes(mode) && <GameSelect label='Игроки' disabled={busy} value={String(settings.size)}
+            options={['2','3','4','5','6'].map(value=>[value,value] as const)} onChange={value=>setOption('size',Number(value))}/>}
           <GameSelect label='Тайтлы' disabled={busy} value={settings.kind}
-            options={[[ 'movie', 'Фильмы'], ['tv', 'Сериалы'], ['anime', 'Аниме'], ['all', 'Всё']]} onChange={value => setOption('kind', value as RoomSettings['kind'])} />
-          <GameSelect label='Просмотры' disabled={busy} value={settings.watched}
-            options={[[ 'off', 'Любые'], ['any', 'Никто не смотрел'], ['everyone', 'Хотя бы один не смотрел']]} onChange={value => setOption('watched', value as RoomSettings['watched'])} />
+            options={[[ 'movie','Фильмы'],['tv','Сериалы'],['cartoon','Мультфильмы'],['anime','Аниме'],['all','Всё']]} onChange={value=>setOption('kind',value as RoomSettings['kind'])}/>
+          {mode!=='shelves'&&!(mode==='tournament'&&settings.tournamentSource==='shelves')&&<>
+            <GameSelect label='Просмотры' disabled={busy} value={settings.watched}
+              options={format==='online'?[['off','Любые'],['any','Никто не смотрел'],['everyone','Хотя бы один не смотрел']]:[['off','Любые'],['any','Не смотрел в моём профиле']]} onChange={value=>setOption('watched',value as RoomSettings['watched'])}/>
+            {format!=='online'&&settings.watched!=='off'&&<small>Учитывается библиотека этого устройства и аккаунта, не история второго человека.</small>}
+          </>}
           <GameSelect label='Длительность' disabled={busy} value={settings.duration}
-            options={[[ 'any', 'Любая'], ['short', 'До 90 минут'], ['evening', '95–135 минут']]} onChange={value => setOption('duration', value as RoomSettings['duration'])} />
-          {settings.duration !== 'any' && <small>Только тайтлы с известной длительностью. Для сериалов — на серию</small>}
-          {mode === 'blind' && <label><input type='checkbox' checked={settings.blindFrames} onChange={event => setOption('blindFrames', event.target.checked)} /> Показывать кадры</label>}
-          {mode === 'shelves' && <GameSelect label='Сравнить' disabled={busy} value={settings.shelfMode}
-            options={[[ 'watchlist', 'Хочу посмотреть'], ['favorites', 'Любимые и 5/5']]} onChange={value => setOption('shelfMode', value as RoomSettings['shelfMode'])} />}
-          {mode === 'tournament' && <>
+            options={[[ 'any','Любая'],['short','До 90 минут'],['evening','95–135 минут']]} onChange={value=>setOption('duration',value as RoomSettings['duration'])}/>
+          {settings.duration!=='any'&&<small>Только тайтлы с известной длительностью. Для сериалов — на серию.</small>}
+          {mode==='blind'&&<label><input type='checkbox' checked={settings.blindFrames} onChange={event=>setOption('blindFrames',event.target.checked)}/> Показывать кадры</label>}
+          {mode==='shelves'&&<GameSelect label='Сравнить' disabled={busy} value={settings.shelfMode}
+            options={[[ 'watchlist','Хочу посмотреть'],['favorites','Любимые и 5/5']]} onChange={value=>setOption('shelfMode',value as RoomSettings['shelfMode'])}/>}
+          {mode==='tournament'&&<>
             <GameSelect label='Источник' disabled={busy} value={settings.tournamentSource}
-              options={[[ 'genre', 'Из каталога'], ['nominations', 'Наши тайтлы'], ['shelves', 'Общее «Хочу посмотреть»']]} onChange={value => setOption('tournamentSource', value as RoomSettings['tournamentSource'])} />
-            {settings.tournamentSource === 'genre' && <GameSelect label='Жанр' disabled={busy} value={settings.tournamentGenre}
-              options={[['', 'Любой'], ...genres]} onChange={value => setOption('tournamentGenre', value)} />}
+              options={format==='online'?[['genre','Из каталога'],['nominations','Наши тайтлы'],['shelves','Общее «Хочу посмотреть»']]:[['genre','Из каталога'],['nominations','Наши тайтлы']]}
+              onChange={value=>setSettings(old=>({...old,tournamentSource:value as RoomSettings['tournamentSource'],...(value==='shelves'&&{watched:'off'})}))}/>
+            {settings.tournamentSource==='genre'&&<GameSelect label='Жанр' disabled={busy} value={settings.tournamentGenre} options={[['','Любой'],...genres]} onChange={value=>setOption('tournamentGenre',value)}/>}
           </>}
         </fieldset>
-        {userNeeded && !owner && <p>Войдите в профиль, чтобы использовать личные списки</p>}
-        <button className='workspace-primary' disabled={busy || userNeeded && !owner} onClick={() => send('create')}>Создать комнату</button>
-        {!userNeeded && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('practice')}>Играть одному</button>}
-        {!userNeeded && sharedScreenGames.includes(mode) && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => send('create', { local: true })}>На одном экране · 2 игрока</button>}
-        {mode === 'vote' && settings.size === 2 && settings.duration === 'any' && <button className='workspace-muted-action' type='button' disabled={busy} onClick={() => setLocalVote(true)}>Быстрый выбор вдвоём без комнаты</button>}
-        <form onSubmit={event => { event.preventDefault(); send('join') }}>
-          <label className='choice-label'>Код комнаты<input value={joinCode} maxLength={8} onChange={event => { setJoinCode(event.target.value.toUpperCase()); setInvitePreferences(undefined) }} placeholder='8 символов' /></label>
-          {invitePreferences?.watched && invitePreferences.watched !== 'off' && <small>Отметки «Просмотрено» используются для фильтра комнаты</small>}
-          <button type='submit' disabled={busy || !/^[0-9A-F]{8}$/.test(joinCode)}>Войти</button>
-        </form>
-      </div>
+        <div className='choice-lobby-start'>
+          {userNeeded&&!owner&&<p>Войдите в профиль, чтобы использовать личные списки.</p>}
+          <button className='workspace-primary' disabled={busy||userNeeded&&!owner} type='button' onClick={()=>{
+            if(format==='solo')send('practice')
+            else if(format==='local')send('create',{local:true})
+            else send('create')
+          }}>{busy?'Подготавливаем…':format==='online'?'Создать комнату':'Начать игру'}</button>
+          {format==='local'&&mode==='vote'&&settings.duration==='any'&&<button type='button' className='workspace-muted-action' disabled={busy} onClick={()=>setLocalVote(true)}>Быстрый выбор вдвоём без комнаты</button>}
+          <small>{format==='online'?'После создания получите код и ссылку для друзей.':'Интернет нужен только для подбора тайтлов.'}</small>
+        </div></>}
+      </div>}
     </> : <>
       <p className='choice-room-code'>{room.local ? 'На одном экране' : room.practice ? 'Пробная игра · автоматический напарник' :
         <>Код комнаты <strong>{room.code}</strong> · {room.players} из {room.settings.size} игроков</>}</p>
@@ -440,7 +480,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
           </button>
           <button type='button' className='workspace-primary' onClick={() => openFilm(new Film(winner), true)}><Play size={17} aria-hidden='true' /> Смотреть</button>
           <button type='button' className='workspace-muted-action' disabled={locked || room.requestedAgain} onClick={() => send('restart')}>
-            {room.requestedAgain ? `Ждём игроков · ${room.readyAgain} из ${room.settings.size}` : 'Ещё раунд'}
+            {room.requestedAgain ? `Ждём игроков · ${room.readyAgain} из ${room.settings.size}` : 'Ещё раунд с теми же условиями'}
           </button>
           <button type='button' className='workspace-muted-action' onClick={() => useWorkspace.getState().openInvite(new Film(winner))}>Позвать друга</button>
         </>}
@@ -497,7 +537,7 @@ export function ChoiceGame({ mode, inviteCode = '', onBack }: { mode: ChoiceMode
         </div>}
       </>}
     </>}
-    {offline && <p role='status'>Связь с комнатой потеряна. Пробуем подключиться снова.</p>}
+    {offline && <div className='choice-reconnect' role='status'><p>Связь с комнатой потеряна. Ваш ход сохранён на сервере, если он был принят. Пробуем подключиться снова.</p><button type='button' className='workspace-muted-action' disabled={busy} onClick={()=>setPollAttempt(n=>n+1)}>Подключиться сейчас</button></div>}
     {error && <p role='alert'>{error}</p>}
   </section>
 }

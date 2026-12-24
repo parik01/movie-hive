@@ -96,3 +96,32 @@
   .together-back{min-height:44px}
 }
 @media(max-width:350px){.together-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* A compact foyer: the most-used game and joining by code are the two actions. */
+.together-gallery{max-width:1180px;margin-inline:auto}
+.together-intro{padding:clamp(16px,2.6vw,30px);margin-bottom:20px}
+.together-intro h1{font-size:clamp(32px,4vw,48px)!important;margin:4px 0 8px}
+.together-intro-count{margin-top:9px}
+.together-start-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px;margin-bottom:32px}
+.together-card-copy{display:flex;flex-direction:column;flex:1;width:100%;min-width:0}
+.together-card-meta{display:block;color:var(--cinema-muted);font-size:11px;padding:0 15px 12px;line-height:1.45}
+.together-card-featured{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);min-height:235px;text-align:left;border-color:color-mix(in srgb,var(--cinema-accent) 60%,var(--cinema-line))}
+.together-card-featured .together-card-art{height:100%;aspect-ratio:auto}
+.together-card-featured .together-card-copy{padding:12px 0;justify-content:center}
+.together-card-featured .together-card-caption{font-size:clamp(23px,3vw,34px)}
+.together-card-featured .together-card-description{flex:0}
+.together-card-featured .together-card-cta{margin-top:auto;background:var(--cinema-accent);color:var(--cinema-accent-ink)}
+.together-join-card{display:grid;align-content:center;gap:10px;padding:18px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);min-width:0}
+.together-join-card h2,.together-group-heading h2{font:600 clamp(21px,3vw,28px)/1.2 var(--cinema-heading)}
+.together-join-card p,.together-group-heading p{color:var(--cinema-muted);font-size:13px;line-height:1.45}
+.together-join-card label{display:grid;gap:5px;font-size:12px;color:var(--cinema-muted)}
+.together-join-card input{width:100%;min-height:44px;padding:9px 12px;background:var(--cinema-raised);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);font:inherit;font-size:16px;letter-spacing:.08em}
+.together-join-card button{min-height:44px}
+.together-group{margin:0 0 32px}
+.together-group-heading{display:grid;gap:5px;margin-bottom:12px}
+.together-group .together-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.together-group .together-card-art{aspect-ratio:16/8}
+@media(max-width:720px){.together-start-grid{grid-template-columns:minmax(0,1fr)}.together-card-featured{min-height:0}.together-start-grid{gap:12px;margin-bottom:24px}.together-join-card{padding:14px}.together-group .together-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.together-card-meta{padding:0 4px 8px}.together-card-featured .together-card-meta{padding:0 12px 8px}.together-card-featured .together-card-caption{font-size:23px}.together-card-featured .together-card-description{padding-inline:12px}.together-card-featured .together-card-cta{margin-inline:12px}.together-card-featured{padding:0}.together-group{margin-bottom:24px}}
+@media(max-width:380px){.together-card-featured{grid-template-columns:minmax(0,36%) minmax(0,1fr)}.together-group .together-card-format{margin-inline:4px}.together-card-caption{padding-inline:4px}.together-card-featured .together-card-caption{padding-inline:12px}.together-card-featured .together-card-format{margin-inline:12px}}
+.together-join-card button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:600px){.together-intro{padding:14px}.together-intro p{font-size:13px;line-height:1.45}.together-intro-count{margin-top:7px}.together-card-featured .together-card-copy{padding-block:8px}}
