@@ -1,4 +1,5 @@
-import { choosePlot, cleanPlot } from './catalog-plot'
+import { choosePlot, cleanPlot, isRussianPlot } from './catalog-plot'
+import { applyCrossTypeMovieAliases } from './catalog-cross-type-aliases'
 import { existsSync, readFileSync } from 'node:fs'
 import { restoreRecognizedMovies } from './app/cmps/views/film/view/catalog-recognition'
 import { curatedFranchises, curatedFranchiseMovies, franchiseSearchAliases } from './app/cmps/views/film/view/curated-franchises'
@@ -595,9 +596,38 @@ export function loadCatalogData(workRoot: URL) {
     film.game_plot=cleanPlot(film.game_plot)||plot
     if(film.imdb_id==='tt0863136'||(film.tmdb_type==='movie'&&Number(film.tmdb_id||film.id)===14518&&Number(film.release_year)===2006)){film.title='Питер и волк';film.search_aliases=[film.search_aliases,'Петя и волк','Peter and the Wolf'].filter(Boolean).join('|');russianLabels[String(film.tmdb_id||film.id)]={title:'Питер и волк'}}
     if(film.tmdb_type==='tv'&&Number(film.tvmaze_id)>0&&!film.poster_path&&!film.poster_url)film.poster_url='/api/catalog/poster?id='+film.id
-    if(process.env.MOVIE_HIVE_TMDB_TOKEN&&film.tmdb_type==='movie'&&Number(film.tmdb_id)>0&&!film.poster_path&&!film.poster_url)film.poster_url='/api/catalog/poster?id='+film.id
+    if(process.env.MOVIE_HIVE_TMDB_TOKEN&&film.tmdb_type==='movie'&&(Number(film.tmdb_id)>0||/^tt\d+$/.test(String(film.imdb_id||'')))&&!film.poster_path&&!film.poster_url)film.poster_url='/api/catalog/poster?id='+film.id
     if (film.id === 43629) film.poster_url = 'https://m.media-amazon.com/images/M/MV5BNGYyMmIwNzYtMzU5Ni00NjkzLWI2ZTYtNzAzZTViNTUxMDI0XkEyXkFqcGc%40._V1_.jpg'
   }
+  // Bounded, separately reviewed metadata snapshot. Exact external identities only.
+  const enrichmentPath=new URL('catalog-data/film-metadata-enrichment.json',workRoot)
+  if(existsSync(enrichmentPath)){
+    const enrichment=JSON.parse(readFileSync(enrichmentPath,'utf8')) as Record<string,Partial<CatalogFilm>>
+    for(const film of localCatalog){
+      const row=enrichment[film.id]
+      if(!row||row.id!==film.id||row.tmdb_type!==film.tmdb_type||Number(row.release_year)!==Number(film.release_year))continue
+      const exactTv=!!row.imdb_id&&row.imdb_id===film.imdb_id&&Number(row.tvmaze_id)>0&&Number(row.tvmaze_id)===Number(film.tvmaze_id)
+      const exactAnime=film.kind==='anime'&&film.id<-2000000&&film.id>-2200000&&Number(row.mal_id)===-2000000-film.id&&!!row.original_title&&titleKey(row.original_title)===titleKey(film.original_title)
+      if(!exactTv&&!exactAnime)continue
+      if(!film.cast&&row.cast)film.cast=row.cast
+      if(!film.director&&row.director)film.director=row.director
+      if((!cleanPlot(film.overview)||!isRussianPlot(film.overview)&&isRussianPlot(row.overview))&&row.overview)film.overview=cleanPlot(row.overview)
+      if(!film.tmdb_seasons&&row.tmdb_seasons)film.tmdb_seasons=row.tmdb_seasons
+      if(!film.runtime&&row.runtime)film.runtime=row.runtime
+      if(row.source_tvmaze)film.source_tvmaze=row.source_tvmaze
+      if(row.source_metadata_license)film.source_metadata_license=row.source_metadata_license
+      if(row.source_metadata_snapshot)film.source_metadata_snapshot=row.source_metadata_snapshot
+    }
+  }
+  // Verified editorial metadata, keeping the old catalog IDs stable.
+  for(const film of localCatalog){
+    if(film.id===1304313&&Number(film.release_year)===2026&&!film.imdb_id)film.imdb_id='tt32612507'
+    if(film.imdb_id==='tt0266437'&&Number(film.release_year)===2000){
+      if(!cleanPlot(film.overview))film.overview='Трое непохожих друг на друга новобранцев оказываются в одной части. Пока они пытаются привыкнуть к армейским порядкам и дожить до присяги, с ними происходят абсурдные истории.'
+      film.original_language='ru';if(!film.director)film.director='Роман Качанов';if(!film.cast)film.cast='Пётр Коршунков|Станислав Дужников|Михаил Петровский';film.source_metadata='https://ruskino.ru/mov/40'
+    }
+  }
+  applyCrossTypeMovieAliases(localCatalog)
   const hiveOnly = [423204].flatMap(id => {
     const source = metadataById.get(id)
     if (!source) return []

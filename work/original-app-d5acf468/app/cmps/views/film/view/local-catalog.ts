@@ -113,13 +113,14 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     const details = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal)
     if (!details.film) details.film = catalogAdditions.find(item => item.id === id) ?? null
     if (!details.film) return details
+    const canonicalId = details.film.id
     const isTv = details.film.tmdb_type === 'tv' || (details.film.tmdb_type !== 'movie' && (details.film.kind === 'tv' || details.film.kind === 'anime'))
-    const group = isTv ? undefined : knownFilmSeriesFor(id)
-    const world = cinemaUniverseFor(id, details.film.imdb_id, isTv ? 'tv' : 'movie', details.film.tmdb_id, details.film.tvmaze_id)
-    const ids: readonly number[] | undefined = isTv ? undefined : group?.ids ?? await indexedFilmIds(id).catch(() => undefined)
+    const group = isTv ? undefined : knownFilmSeriesFor(canonicalId)
+    const world = cinemaUniverseFor(canonicalId, details.film.imdb_id, isTv ? 'tv' : 'movie', details.film.tmdb_id, details.film.tvmaze_id)
+    const ids: readonly number[] | undefined = isTv ? undefined : group?.ids ?? await indexedFilmIds(canonicalId).catch(() => undefined)
     transportSignal.throwIfAborted()
     const candidates = new Map([...details.related, ...(details.cinematicUniverse?.items??[])].map(item => [item.id, item]))
-    const wanted = [...new Set([...(ids ?? []), ...(!details.cinematicUniverse ? [...(world?.ids ?? []), ...(world?.seriesIds ?? [])] : [])])].filter(part => part !== id && !candidates.has(part))
+    const wanted = [...new Set([...(ids ?? []), ...(!details.cinematicUniverse ? [...(world?.ids ?? []), ...(world?.seriesIds ?? [])] : [])])].filter(part => part !== canonicalId && !candidates.has(part))
     try {
       const pages = await Promise.all(Array.from({ length: Math.ceil(wanted.length / CATALOG_PAGE_SIZE) }, (_, index) =>
         lookupCatalog(wanted.slice(index * CATALOG_PAGE_SIZE, (index + 1) * CATALOG_PAGE_SIZE).join(','), AbortSignal.any([transportSignal, AbortSignal.timeout(5000)]), false)))
@@ -141,7 +142,7 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
       candidates.set(item.id, item)
     }
     const legacyUniverse = details.universe
-    const related = isTv ? [] : orderedFilmParts([...candidates.values()].filter(item => item.id !== id && item.tmdb_type !== 'tv' && item.kind !== 'tv' && (group || legacyUniverse
+    const related = isTv ? [] : orderedFilmParts([...candidates.values()].filter(item => item.id !== canonicalId && item.tmdb_type !== 'tv' && item.kind !== 'tv' && (group || legacyUniverse
       ? !!ids?.includes(item.id)
       : details.related.some(old => old.id === item.id) || !!ids?.includes(item.id))), group?.ids)
     const universeItems = details.cinematicUniverse?.items ?? orderedFilmParts([...candidates.values()].filter(item => !sameCatalogIdentity(item, details.film!) && (
@@ -158,8 +159,8 @@ export async function loadCatalogDetails(id: number, signal?: AbortSignal): Prom
     const combinedWorldItems = orderedFilmParts([...universeItems, ...(sameWorld ? connected!.items : [])]).filter((item,index,all) => !sameCatalogIdentity(item, details.film!) && all.findIndex(other => sameCatalogIdentity(item,other)) === index).map(item => ({ ...item, ...((relationById.get(item.id)||cinemaWorldRelation(item.imdb_id)) && { relation: relationById.get(item.id)||cinemaWorldRelation(item.imdb_id) }) }))
     const separateStory = !sameWorld && connected?.items.length ? connected : undefined
     // Preserve server-provided TV links without counting them as film installments.
-    const fallbackStory = !world && !legacyUniverse && isTv && details.related.length ? { title: 'Связанные произведения', items: details.related.filter(item => item.id !== id).map(item => ({ ...item, relation: 'Связанное произведение' })) } : undefined
-    return { ...details, related, universe: undefined, ...((separateStory || fallbackStory) && { connectedStories: separateStory || fallbackStory }), ...((ids || related.length) && { franchiseIds: [...new Set([id, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
+    const fallbackStory = !world && !legacyUniverse && isTv && details.related.length ? { title: 'Связанные произведения', items: details.related.filter(item => item.id !== canonicalId).map(item => ({ ...item, relation: 'Связанное произведение' })) } : undefined
+    return { ...details, related, universe: undefined, ...((separateStory || fallbackStory) && { connectedStories: separateStory || fallbackStory }), ...((ids || related.length) && { franchiseIds: [...new Set([canonicalId, ...(ids ?? []), ...related.map(item => item.id)])] }), ...(group && { collectionName: group.title }),
       ...((details.cinematicUniverse || world || legacyUniverse) && { cinematicUniverse: { ...(details.cinematicUniverse?.key || world?.key ? {key:details.cinematicUniverse?.key ?? world?.key} : {}), title: details.cinematicUniverse?.title ?? world?.title ?? legacyUniverse!, items: combinedWorldItems } }) }
 
   }, signal)
@@ -262,6 +263,11 @@ export function loadSimilarFilm(film: Film, excluded: Set<number>, signal: Abort
 export async function loadSimilarShelf(film: Film, excluded: Set<number>, signal: AbortSignal) {
   const genres = film.genres ?? []
   if (!genres.length) return []
+  try {
+    const shelf = await catalogRequest<unknown>('/similar',{id:String(film.tmdbId),mode:'shelf',kind:film.kind,excluded:[...excluded].slice(0,64).join(',')},AbortSignal.any([signal,AbortSignal.timeout(5000)]))
+    if(Array.isArray(shelf))return shelf.filter((item):item is CatalogSummary=>item&&Number.isSafeInteger(item.id)&&item.id!==film.tmdbId&&!excluded.has(item.id)).slice(0,6)
+  }catch{signal.throwIfAborted()}
+  // Old backend compatibility until its metadata endpoint is updated.
   const pages = await Promise.all(genres.slice(0, 2).map(genre => loadCatalogPage({
     query: '', kind: film.kind, genre, actor: '', director: '', pageNumber: 1, sort: 'popular',
   }, signal)))

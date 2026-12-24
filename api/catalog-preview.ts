@@ -11,6 +11,30 @@ import { readFileSync } from 'node:fs'
 const upstream = 'https://lampac.48-102-181-54.sslip.io/movie-hive-api'
 const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview','game-pool','poster','library-aliases'])
 let catalog: ReturnType<CreateCatalogApi> | undefined
+type FirstPages = { createdAt:number; pages:Record<string,unknown> }
+let firstPages:FirstPages|undefined
+export function publicFirstPageKey(query:URLSearchParams,method:string|undefined,route:string){
+  if(method!=='GET'||route!=='')return
+  const allowedEmpty=new Set(['q','genre','actor','director','decade','minRating','beforeYear','maxRuntime'])
+  for(const [key,value] of query){
+    if(['kind','sort','page'].includes(key))continue
+    if(allowedEmpty.has(key)&&value==='')continue
+    return // Never cache user-specific or filtered requests as the public page.
+  }
+  if(query.getAll('kind').length>1||query.getAll('sort').length>1||query.getAll('page').length>1)return
+  const kind=query.get('kind')||'all',sort=query.get('sort')||'default'
+  if(!['all','movie','tv','cartoon','anime'].includes(kind)||!['default','popular','rating','newest','oldest'].includes(sort)||!['','1'].includes(query.get('page')||''))return
+  return kind+':'+sort
+}
+function readFirstPage(query:URLSearchParams,method:string|undefined,route:string){
+  const key=publicFirstPageKey(query,method,route);if(!key)return
+  try{
+    firstPages??=JSON.parse(readFileSync(resolve(process.cwd(),'work/catalog-runtime/first-pages.json'),'utf8')) as FirstPages
+    if(!firstPages||!Number.isFinite(firstPages.createdAt)||Date.now()-firstPages.createdAt>14*86400000||Date.now()<firstPages.createdAt)return
+    return firstPages.pages[key]
+  }catch{return}
+}
+
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://localhost')
@@ -21,6 +45,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   url.searchParams.delete('__catalog_path')
   req.url = '/api/catalog' + (route ? '/' + route : '') + url.search
+  const quickPage=readFirstPage(url.searchParams,req.method,route)
+  if(quickPage){
+    res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400','Vercel-CDN-Cache-Control':'public, s-maxage=3600, stale-while-revalidate=86400','Vercel-Cache-Tag':'movie-hive-catalog','X-Movie-Hive-Catalog':'first-page-snapshot-v1'})
+    res.end(JSON.stringify(quickPage));return
+  }
   // Serve the same versioned read-only catalog in preview and production.
   // Fall back to the VPS if the bundled snapshot cannot initialize.
   {

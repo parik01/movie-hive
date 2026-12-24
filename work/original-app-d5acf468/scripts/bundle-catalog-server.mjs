@@ -25,6 +25,14 @@ const server = createServer((req,res) => api(req,res,()=>{res.writeHead(404);res
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
 try {
   const base = 'http://127.0.0.1:'+server.address().port
+  // Small public-only first pages bypass expensive catalog initialization on cold starts.
+  const pages = {}
+  for (const kind of ['all','movie','tv','cartoon','anime']) for (const sort of ['default','popular','rating','newest','oldest']) {
+    const res=await fetch(base+'/api/catalog?kind='+kind+'&page=1&sort='+sort)
+    assert.equal(res.status,200)
+    pages[kind+':'+sort]=await res.json()
+  }
+  writeFileSync(new URL('../../catalog-runtime/first-pages.json',import.meta.url),JSON.stringify({createdAt:Date.now(),pages}))
   for (const kind of ['all','movie','tv']) for (const sort of ['default','popular','rating','newest']) {
     const res = await fetch(base+'/api/catalog?kind='+kind+'&page=1&sort='+sort)
     assert.equal(res.status,200)

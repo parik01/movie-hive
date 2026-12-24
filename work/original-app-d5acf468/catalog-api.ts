@@ -1,6 +1,7 @@
 import { createCatalogCreditsLookup } from './catalog-credits'
 import { createCatalogTvIdentityLookup } from './catalog-tv-identity'
 import { choosePlot, cleanPlot, isRussianPlot } from './catalog-plot'
+import { rankRelatedTitles } from './app/cmps/views/film/view/catalog-similarity'
 import { createPersonCreditsLookup, personCreditKeys } from './catalog-person-credits'
 import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
 import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
@@ -125,23 +126,24 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const loadCredits=createCatalogCreditsLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
   const loadTvIdentity=createCatalogTvIdentityLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
-  const extraDetails = new Map<number, Promise<Partial<CatalogFilm>>>()
+  const extraDetails = new Map<number,{expires:number;task:Promise<Partial<CatalogFilm>>}>()
   function loadExtra(film: CatalogFilm): Promise<Partial<CatalogFilm>> {
     const existing = extraDetails.get(film.id)
-    if (existing) return existing
+    if (existing&&existing.expires>Date.now()) return existing.task
     const task = (async (): Promise<Partial<CatalogFilm>> => {
-      if (film.id <= -1000000 && film.id > -2000000) {
-        const showId = -1000000 - film.id
+      if (film.tmdb_type === 'tv' && (Number(film.tvmaze_id)>0 || film.id <= -1000000 && film.id > -2000000)) {
+        const showId = Number(film.tvmaze_id) || -1000000 - film.id
         const response = await fetch(`https://api.tvmaze.com/shows/${showId}?embed[]=cast&embed[]=akas`, { signal: AbortSignal.timeout(8000) })
         if (!response.ok) throw new Error('TVmaze unavailable')
-        const show = await response.json() as { runtime?: number; averageRuntime?: number; _embedded?: { cast?: { person?: { name?: string; image?: { medium?: string } } }[]; akas?: { name: string; country?: { code?: string } }[] } }
+        const show = await response.json() as { id?:number; externals?:{imdb?:string}; summary?:string; runtime?: number; averageRuntime?: number; _embedded?: { cast?: { person?: { name?: string; image?: { medium?: string } } }[]; akas?: { name: string; country?: { code?: string } }[] } }
+        if(show.id!==showId || (film.imdb_id&&show.externals?.imdb&&film.imdb_id!==show.externals.imdb)) return {}
         const cast = (show._embedded?.cast ?? []).flatMap(item => item.person?.name ? [item.person] : []).slice(0, 8)
         const photos = Object.fromEntries(cast.flatMap(person => person.name && person.image?.medium ? [[person.name, person.image.medium]] : []))
         const title = show._embedded?.akas?.find(aka => aka.country?.code === 'RU')?.name
         const runtime = show.averageRuntime || show.runtime
-        return { ...(title && ![526,1292].includes(showId) && { title }), ...(runtime && { runtime }), ...(showId === 19 && { overview: 'Братья Сэм и Дин Винчестеры путешествуют по Америке и охотятся на сверхъестественных существ.' }), ...(cast.length && { cast: cast.map(person => person.name).join('|'), people_photos: JSON.stringify(photos) }) }
+        return { ...(title && ![526,1292].includes(showId) && { title }), ...(runtime && { runtime }), ...(!cleanPlot(film.overview)&&cleanPlot(show.summary)&&{overview:cleanPlot(show.summary),source_tvmaze:'https://www.tvmaze.com/shows/'+showId,source_metadata_license:'CC BY-SA 4.0'}), ...(cast.length && { cast: cast.map(person => person.name).join('|'), people_photos: JSON.stringify(photos) }) }
       }
-      if (film.id <= -2000000) {
+      if (film.kind === 'anime' && film.id <= -2000000) {
         const animeId = -2000000 - film.id
         const response = await fetch(`https://shikimori.one/api/animes/${animeId}`, {
           headers: { 'User-Agent': 'MovieHive local catalog' }, signal: AbortSignal.timeout(8000),
@@ -153,23 +155,32 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         return { ...(anime.russian && { title: anime.russian }), ...(anime.duration && { runtime: anime.duration }), ...(trailer && { trailer_url: trailer }), ...(cleanPlot(overview) && { overview: choosePlot(overview, film.overview), source_wikipedia: '' }) }
       }
       const token = process.env.MOVIE_HIVE_TMDB_TOKEN
-      const tmdbId = Number(film.tmdb_id)
+      let tmdbId = Number(film.tmdb_id)
+      const imdb=String(film.imdb_id||'')
+      const kind=film.tmdb_type==='tv'?'tv':'movie'
+      if(token&&!(tmdbId>0)&&/^tt\d+$/.test(imdb)){
+        const result=await fetch('https://api.themoviedb.org/3/find/'+imdb+'?external_source=imdb_id&language=ru-RU',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(4000)})
+        if(result.ok){const found=await result.json() as {movie_results?:{id:number;release_date?:string}[];tv_results?:{id:number;first_air_date?:string}[]};const rows=kind==='movie'?found.movie_results:found.tv_results;const exact=rows?.filter(row=>Number((('release_date' in row?row.release_date:row.first_air_date)??'').slice(0,4))===Number(film.release_year));if(exact?.length===1)tmdbId=exact[0].id}
+      }
       if (token && Number.isSafeInteger(tmdbId) && tmdbId > 0) {
-        const kind = film.tmdb_type === 'tv' ? 'tv' : 'movie'
         const response = await fetch(`https://api.themoviedb.org/3/${kind}/${tmdbId}?append_to_response=videos,external_ids&language=ru-RU`, {
           headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000),
         })
         if (!response.ok) throw new Error('TMDB unavailable')
-        const details = await response.json() as { overview?: string; external_ids?: { imdb_id?: string }; runtime?: number; episode_run_time?: number[]; belongs_to_collection?: { id: number }; videos?: { results?: { site?: string; key?: string; type?: string; official?: boolean }[] } }
+        const details = await response.json() as { overview?: string; poster_path?:string; original_language?:string; release_date?:string; first_air_date?:string; external_ids?: { imdb_id?: string }; runtime?: number; episode_run_time?: number[]; belongs_to_collection?: { id: number }; videos?: { results?: { site?: string; key?: string; type?: string; official?: boolean }[] } }
         const videos = details.videos?.results?.filter(video => video.site === 'YouTube' && video.type === 'Trailer' && /^[\w-]{11}$/.test(video.key ?? '')) ?? []
         const trailer = videos.find(video => video.official) ?? videos[0]
         const runtime = details.runtime || details.episode_run_time?.find(value => value > 0)
-        return { ...(isRussianPlot(details.overview) && (!film.imdb_id || details.external_ids?.imdb_id===film.imdb_id) && { overview: cleanPlot(details.overview), source_wikipedia: '' }), ...(runtime && { runtime }), ...(trailer && { trailer_url: `https://www.youtube.com/watch?v=${trailer.key}` }), ...(kind === 'movie' && Number.isSafeInteger(details.belongs_to_collection?.id) && { tmdb_collection_id: details.belongs_to_collection!.id }) }
+        if(film.imdb_id&&details.external_ids?.imdb_id&&film.imdb_id!==details.external_ids.imdb_id)return {}
+        if(!film.tmdb_id&&details.external_ids?.imdb_id!==imdb)return {}
+        const actualYear=Number((details.release_date??details.first_air_date??'').slice(0,4))
+        if(actualYear&&Number(film.release_year)&&actualYear!==Number(film.release_year))return {}
+        return { ...(!film.tmdb_id&&{tmdb_id:tmdbId}), ...(!film.poster_path&&(!film.poster_url||String(film.poster_url).startsWith('/api/catalog/poster?'))&&/^\/[\w.-]+\.(?:jpg|png|webp)$/i.test(details.poster_path??'')&&{poster_path:details.poster_path}), ...(details.original_language&&{original_language:details.original_language}), ...(!film.imdb_id&&/^tt\d+$/.test(details.external_ids?.imdb_id??'')&&{imdb_id:details.external_ids!.imdb_id}), ...(isRussianPlot(details.overview) && (!film.imdb_id || details.external_ids?.imdb_id===film.imdb_id) && { overview: cleanPlot(details.overview), source_wikipedia: '' }), ...(runtime && { runtime }), ...(trailer && { trailer_url: `https://www.youtube.com/watch?v=${trailer.key}` }), ...(kind === 'movie' && Number.isSafeInteger(details.belongs_to_collection?.id) && { tmdb_collection_id: details.belongs_to_collection!.id }) }
       }
       return {}
     })().catch(() => { extraDetails.delete(film.id); return {} })
     if (extraDetails.size >= 500) extraDetails.delete(extraDetails.keys().next().value!)
-    extraDetails.set(film.id, task)
+    extraDetails.set(film.id, {expires:Date.now()+30*60000,task})
     return task
   }
   // Only fetch a missing/invalid Russian plot; avoid an extra network request
@@ -178,7 +189,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   function loadRussianPlot(film:CatalogFilm):Promise<string>{
     if(isRussianPlot(film.overview))return Promise.resolve('')
     const token=process.env.MOVIE_HIVE_TMDB_TOKEN
-    if(!token||film.id<=-2000000)return Promise.resolve('')
+    if(!token||(film.kind==='anime'&&film.id<=-2000000))return Promise.resolve('')
     const old=plotCache.get(film.id)
     if(old&&old.expires>Date.now())return old.task
     const task=(async()=>{
@@ -203,14 +214,15 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   const byId = new Map([...hiveOnly, ...catalog].map(film => [film.id, film]))
   // Expose only catalog identity aliases, never account or viewing data.
   // Explicit duplicates or unique movie provider IDs can be safely remapped.
-  const aliases: Record<string,{id:number;sourceImdb?:string;targetImdb?:string;type:string;providerId?:number}> = {}
+  const aliases: Record<string,{id:number;sourceImdb?:string;targetImdb?:string;type:string;providerId?:number;sourceType?:string;kind?:string}> = {}
   const aliasFor = (oldId:number,source:CatalogFilm|undefined,target:CatalogFilm) => {
     if(oldId===target.id||target.catalog_duplicate_of)return
     const type=String(target.tmdb_type||'')
     if(type!=='movie'&&type!=='tv')return
-    if(source?.tmdb_type && source.tmdb_type!==type)return
+    const crossType=source?.tmdb_type && source.tmdb_type!==type
+    if(crossType&&!(source?.catalog_cross_type_alias===1&&source.imdb_id&&source.imdb_id===target.imdb_id&&Number(source.release_year)===Number(target.release_year)))return
     if(source?.imdb_id&&target.imdb_id&&source.imdb_id!==target.imdb_id)return
-    aliases[String(oldId)]={id:target.id,type,...(source?.imdb_id&&{sourceImdb:String(source.imdb_id)}),...(target.imdb_id&&{targetImdb:String(target.imdb_id)}),...(Number(target.tmdb_id)>0&&{providerId:Number(target.tmdb_id)})}
+    aliases[String(oldId)]={id:target.id,type,...(crossType&&{sourceType:String(source!.tmdb_type),kind:String(target.kind)}),...(source?.imdb_id&&{sourceImdb:String(source.imdb_id)}),...(target.imdb_id&&{targetImdb:String(target.imdb_id)}),...(Number(target.tmdb_id)>0&&{providerId:Number(target.tmdb_id)})}
   }
   const activeMoviesByProvider = new Map<number,CatalogFilm[]>()
   for(const film of catalog){
@@ -223,6 +235,10 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     }
   }
   for(const [providerId,matches] of activeMoviesByProvider)if(matches.length===1&&!byId.has(providerId))aliasFor(providerId,undefined,matches[0])
+  const canonicalById = (id:number) => {
+    const source=byId.get(id)
+    return source?.catalog_cross_type_alias===1 && aliases[String(id)] ? byId.get(aliases[String(id)].id) ?? source : source
+  }
   const animePosters = new Map<number,{expires:number;task:Promise<string|undefined>}>()
   function resolveAnimePoster(id:number,mal:number){
     const cached=animePosters.get(id);if(cached&&cached.expires>Date.now())return cached.task
@@ -288,6 +304,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const importFilms = new Map<string, CatalogFilm[]>()
   for (const film of catalog) {
+    if(film.catalog_cross_type_alias===1)continue
     const aliases = [film.title, film.original_title, ...String(film.search_aliases ?? '').split('|')]
       .map(value => matchTitle(String(value ?? ''))).filter(Boolean).map(value => 'title:' + value)
     const imdb = String(film.imdb_id ?? '').toLowerCase()
@@ -415,7 +432,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             const year = typeof query.year === 'number' && Number.isSafeInteger(query.year) ? query.year : undefined
             const title = typeof query.title === 'string' ? matchTitle(query.title.slice(0, 240)) : ''
             const imdb = typeof query.imdb === 'string' && /^tt\d{5,12}$/.test(query.imdb) ? query.imdb : ''
-            const hive = typeof query.id === 'number' && Number.isSafeInteger(query.id) ? byId.get(query.id) : undefined
+            const hive = typeof query.id === 'number' && Number.isSafeInteger(query.id) ? canonicalById(query.id) : undefined
             const exact = imdb ? importFilms.get('imdb:' + imdb) : undefined
             const provider = typeof query.providerId === 'number' && Number.isSafeInteger(query.providerId) &&
               (query.provider === 'tmdb' || query.provider === 'kinopoisk') ? importFilms.get(query.provider + ':' + query.providerId) : undefined
@@ -427,7 +444,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         }).catch(() => { if (!response.destroyed) send({ error: 'Invalid import request' }, 400) })
       }
       case '/api/catalog/episodes': {
-        const film = byId.get(id)
+        const film = canonicalById(id)
         if (!film) return send([], 404)
         if (film.tmdb_type === 'movie' || (film.tmdb_type !== 'tv' && film.kind !== 'tv' && film.kind !== 'anime')) return send([])
         return void loadEpisodes(film).then(episodes => { if (!response.destroyed) send(episodes) })
@@ -543,26 +560,28 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       }
       case '/api/catalog/preview': {
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', Vary: 'User-Agent' })
-        return response.end(filmPreview(byId.get(id)))
+        return response.end(filmPreview(canonicalById(id)))
       }
       case '/api/catalog/poster': {
         const film=byId.get(id)
         const mal=film?.kind==='anime'?(id<=-2000000?-2000000-id:narutoMovieMalIds[Number(film.tmdb_id)]):undefined
         const tvmazeId=film?.tmdb_type==='tv'?Number(film.tvmaze_id):0
         const tmdb=film?.tmdb_type==='movie'?Number(film.tmdb_id):0
-        if(!film||(!mal&&!(Number.isSafeInteger(tvmazeId)&&tvmazeId>0)&&!(Number.isSafeInteger(tmdb)&&tmdb>0))){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
-        return void (mal?resolveAnimePoster(id,mal):tvmazeId>0?resolveTvPoster(film,tvmazeId):resolveMoviePoster(film,tmdb)).then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
+        const imdbMovie=film?.tmdb_type==='movie'&&/^tt\d+$/.test(String(film.imdb_id||''))&&!!process.env.MOVIE_HIVE_TMDB_TOKEN
+        if(!film||(!mal&&!(Number.isSafeInteger(tvmazeId)&&tvmazeId>0)&&!(Number.isSafeInteger(tmdb)&&tmdb>0)&&!imdbMovie)){response.writeHead(404,{'Cache-Control':'public,max-age=60'});return response.end()}
+        const poster=mal?resolveAnimePoster(id,mal):tvmazeId>0?resolveTvPoster(film,tvmazeId):tmdb>0?resolveMoviePoster(film,tmdb):loadExtra(film).then(extra=>/^\/[\w.-]+\.(?:jpg|png|webp)$/i.test(String(extra.poster_path||''))?'https://image.tmdb.org/t/p/w500'+extra.poster_path:undefined)
+        return void poster.then(url=>{if(response.destroyed)return;if(!url){response.writeHead(404,{'Cache-Control':'public,max-age=60'});response.end();return}response.writeHead(302,{Location:url,'Cache-Control':'public,max-age=3600,s-maxage=86400'});response.end()})
       }
       case '/api/catalog/item': {
-        const { universe, members, known } = seriesFor(id)
-        const film = byId.get(id)
+        const film = canonicalById(id)
+        const { universe, members, known } = seriesFor(film?.id ?? id)
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }) })
-        if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+        if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== (film?.id ?? id) && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         return void Promise.all([loadExtra(film),loadRussianPlot(film),loadCredits(film),loadTvIdentity(film)]).then(async ([extra, russianPlot, credits, identity]) => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)
             parts = orderedFilmParts([...members, ...await fetchCollection(Number(extra.tmdb_collection_id))].filter(item => !knownFilmSeriesFor(item.id)))
-          if (!response.destroyed) send({ film: { ...film, ...extra, ...credits, ...identity, overview: choosePlot(russianPlot, extra.overview, film.overview, film.game_plot) }, ...cinematicShelf(film), related: parts.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+          if (!response.destroyed) send({ film: { ...film, ...extra, ...credits, ...identity, overview: choosePlot(russianPlot, extra.overview, film.overview, film.game_plot) }, ...cinematicShelf(film), related: parts.filter(item => item.id !== (film?.id ?? id) && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         })
       }
       case '/api/catalog/series': {
@@ -621,10 +640,11 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       case '/api/catalog/similar': {
         const requestedKind = param('kind')
         const kind = requestedKind === 'tv' || requestedKind === 'anime' || requestedKind === 'cartoon' ? requestedKind : 'movie'
-        const source = byId.get(id)
+        const source = canonicalById(id)
         const sourceGenres = String(source?.genres || param('genres', 320)).split(', ').filter(Boolean)
         const excluded = new Set(param('excluded', 1200).split(',').slice(0, 64).map(Number))
-        return send(similarFilm({ tmdbId: id, kind, genres: sourceGenres }, publicCatalog, excluded) ?? null)
+        if(param('mode')==='shelf')return send(source?rankRelatedTitles(source,publicCatalog.filter(item=>!adultTitle(item)),excluded).map(summarize):[])
+        return send(similarFilm({ tmdbId:source?.id??id, kind, genres: sourceGenres }, publicCatalog, excluded) ?? null)
       }
       default:
         return send({ error: 'Unknown route' }, 404)

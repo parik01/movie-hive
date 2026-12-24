@@ -55,6 +55,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const movieIdentity: MovieIdentity = { id: film.tmdbId, tmdbId: film.providerTmdbId, imdbId: film.imdbId, year: film.year, titles: [film.title, film.originalTitle ?? film.title] }
   const lookupCacheKey = useRef('')
   const [sources, setSources] = useState<Source[]>([])
+  const [verifiedMovieMetadata,setVerifiedMovieMetadata]=useState(false)
   const [quality, setQuality] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -369,6 +370,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     setLoading(true)
     setError('')
     setSources([])
+    setVerifiedMovieMetadata(false)
     setActiveProvider('')
     preferredAudio.current = useLibrary.getState().films[film.tmdbId]?.playbackPreference?.audio
     if (target) { setSeason(String(target.season)); setEpisode(String(target.episode)) }
@@ -405,6 +407,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
           setError('Источник не подтвердил фильм «' + film.title + '» (' + film.year + '). Другая версия не будет воспроизводиться.')
           return
         }
+        setVerifiedMovieMetadata(verified)
         if (verified && !cached) recentMovieReplies.set(cacheKey, data)
       }
       const sources = data.sources
@@ -516,6 +519,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const settingOrder=['Источник','Качество видео','Озвучка','Автопереход','Вы ещё смотрите?']
   playerSettings.sort((a,b)=>settingOrder.indexOf(a.label)-settingOrder.indexOf(b.label))
   return <section className='film-card-playback' aria-label='Плеер'>
+    {!episodic&&source&&<p className='film-card-hint' role='status'>{verifiedMovieMetadata?'Источник подтвердил идентификатор или название и год фильма.':'Источник не предоставил подтверждение точной версии фильма.'}</p>}
     {fallbackNote && <p className='film-card-hint' role='status'>{fallbackNote}</p>}
     {episodic && episodes === undefined && <div role='status'>
       <span className='sr-only'>Загружаем список серий.</span>
@@ -595,6 +599,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         else setError(sources.length > 1 ? 'Видео не удалось загрузить. Попробуйте другое качество.' : 'Браузер не смог воспроизвести поток.')
       }} />}
     </PlayerChrome>
+    {source&&audioOptions.length===0&&<p role='status' className='film-card-hint'>Наличие русской дорожки пока не подтверждено.</p>}
     {audioPreference === 'dub' && audioOptions.length > 0 && audioOptions.some(option => isForeignAudio(option.label, option.language)) && !audioOptions.some(option => isRussianAudio(option.label, option.language)) && <p role='status' className='film-card-hint'>Источник не сообщил о русской дорожке. Проверьте озвучку или выберите другой источник.</p>}
     {episodic && <div className='film-playing-episode' aria-live='polite' aria-atomic='true'>
       <span>{source && playbackTarget ? 'Сейчас смотрите' : loading ? 'Подключаем серию' : 'Выбрана серия'}</span>

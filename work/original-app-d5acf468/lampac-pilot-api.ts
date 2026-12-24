@@ -237,7 +237,9 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
       } catch { if (!response.headersSent) send(502, { error: 'Источник видео недоступен.' }); else response.destroy() }
       return
     }
-    const film = byId.get(legacy ? 157336 : Number(url.searchParams.get('id')))
+    const requestedFilm = byId.get(legacy ? 157336 : Number(url.searchParams.get('id')))
+    const canonical = requestedFilm?.catalog_cross_type_alias===1 ? byId.get(Number(requestedFilm.catalog_duplicate_of)) : undefined
+    const film = canonical && canonical.imdb_id===requestedFilm?.imdb_id ? canonical : requestedFilm
     if (!film) return send(404, { error: 'Карточка не найдена в каталоге.' })
     if (film.id === 1595124 || (film.tmdb_type === 'movie' && Number(film.tmdb_id) === 1595124)) return send(404, { error: 'Корректная версия «Сводных сестёр» с русской озвучкой пока не подтверждена. Ошибочный видеопоток отключён.' })
 
