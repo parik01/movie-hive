@@ -60,3 +60,22 @@ it('labels cropped widescreen streams without inventing resolution',()=>{
   expect(playbackQualityTier(1440,800)).toBe(800)
   expect(playbackQualityLabel(0,0,1500000)).toBe('1500 кбит/с')
 })
+
+import { createMovieReplyCache } from './series-playback'
+it('reuses a verified lookup only for the same key and before expiry', () => {
+  let now = 0
+  const cache = createMovieReplyCache(() => now, 30_000)
+  const key = JSON.stringify(['owner', playbackQuery(42, 'a')])
+  const reply = { sources: [{ label: '720p', url: '/fixture.mp4' }], verifiedMovie: { id: 42, year: 2026 } }
+  cache.set(key, { sources: reply.sources })
+  expect(cache.get(key)).toBeUndefined()
+  cache.set(key, reply)
+  expect(cache.get(key)).toEqual(reply)
+  expect(cache.get(JSON.stringify(['other', playbackQuery(42, 'a')]))).toBeUndefined()
+  expect(cache.get(JSON.stringify(['owner', playbackQuery(43, 'a')]))).toBeUndefined()
+  expect(cache.get(JSON.stringify(['owner', playbackQuery(42, 'b')]))).toBeUndefined()
+  now = 30_000
+  expect(cache.get(key)).toBeUndefined()
+  cache.set(key, reply); cache.delete(key)
+  expect(cache.get(key)).toBeUndefined()
+})

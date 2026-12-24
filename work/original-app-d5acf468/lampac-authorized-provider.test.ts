@@ -58,7 +58,7 @@ describe('manual source selection', () => {
 describe('Resident Evil 2026 release identity',()=>{
   const catalog=[{id:1423191,tmdb_id:1423191,imdb_id:'tt35538033',title:'Обитель зла',original_title:'Resident Evil',kind:'movie',tmdb_type:'movie',release_year:2026}] as unknown as CatalogFilm[]
   async function request(year?:number,itemYear?:number){
-    vi.stubGlobal('fetch',vi.fn().mockImplementation(async()=>new Response(JSON.stringify({type:'movie',year,data:[{method:'play',year:itemYear,translate:'Дубляж',url:'http://127.0.0.1:19118/proxy/test.m3u8'}]}))))
+    vi.stubGlobal('fetch',vi.fn().mockImplementation(async()=>new Response(JSON.stringify({type:'movie',year,movie_title:'Resident Evil',data:[{method:'play',year:itemYear,translate:'Дубляж',url:'http://127.0.0.1:19118/proxy/test.m3u8'}]}))))
     const writeHead=vi.fn(),end=vi.fn()
     await createLampacPlaybackApi(catalog)({url:'/api/playback?id=1423191&provider=lordfilm',method:'GET'} as IncomingMessage,{writeHead,end,destroyed:false} as unknown as ServerResponse,vi.fn())
     return {status:writeHead.mock.calls[0]?.[0],body:JSON.parse(end.mock.calls[0]?.[0]??'{}')}
@@ -72,5 +72,30 @@ describe('Resident Evil 2026 release identity',()=>{
     const result=await request(2026)
     expect(result.status).toBe(200)
     expect(result.body.verifiedReleaseYear).toBe(2026)
+  })
+})
+
+describe('movie identity regression', () => {
+  const catalog = [
+    { id: 1304313, tmdb_id: 1304313, title: 'Мумия', original_title: "Lee Cronin's The Mummy", kind: 'movie', tmdb_type: 'movie', release_year: 2026 },
+    { id: 99, tmdb_id: 99, imdb_id: 'tt1234', title: 'Мумия', original_title: 'The Mummy', kind: 'movie', tmdb_type: 'movie', release_year: 1999 },
+  ] as unknown as CatalogFilm[]
+  async function request(id: number, metadata: object, itemMetadata: object = {}) {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ type: 'movie', ...metadata, data: [{ method: 'play', translate: 'Дубляж', url: 'http://127.0.0.1:19118/proxy/fixture.m3u8', ...itemMetadata }] }))))
+    const writeHead = vi.fn(), end = vi.fn()
+    await createLampacPlaybackApi(catalog)({ url: `/api/playback?id=${id}&provider=lordfilm`, method: 'GET' } as IncomingMessage, { writeHead, end, destroyed: false } as unknown as ServerResponse, vi.fn())
+    return { status: writeHead.mock.calls[0]?.[0], body: JSON.parse(end.mock.calls[0]?.[0] ?? '{}') }
+  }
+  it('rejects the wrong or unconfirmed Mummy (2026)', async () => {
+    for (const evidence of [{ year: 1999 }, {}, { year: 2026 }, { tmdb_id: 99, year: 2026 }, { tmdb_id: 1304313 }, { year: 2026, movie_title: 'Different movie' }]) {
+      expect((await request(1304313, evidence)).status).toBe(404)
+    }
+  })
+  it('accepts consistent explicit identity but rejects conflicting individual items', async () => {
+    const evidence = { year: 2026, movie_title: "Lee Cronin's The Mummy", tmdb_id: 1304313 }
+    expect((await request(1304313, evidence)).body.verifiedMovie).toEqual({ id: 1304313, year: 2026 })
+    expect((await request(1304313, evidence, { tmdb_id: 99 })).status).toBe(404)
+    expect((await request(99, {})).status).toBe(404)
+    expect((await request(99, { imdb_id: 'tt1234', year: 1999 })).status).toBe(200)
   })
 })

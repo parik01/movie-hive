@@ -1,7 +1,8 @@
 import type { EpisodeProgress } from '@/store/library'
+import type { VerifiedMovie } from './movie-identity'
 
 export type PlaybackSource = { label: string; url: string; intro?: { start: number; end: number }; credits?: { start: number; end: number } }
-export type PlaybackReply = { sources?: PlaybackSource[]; error?: string; provider?: string; code?: string }
+export type PlaybackReply = { sources?: PlaybackSource[]; error?: string; provider?: string; code?: string; verifiedMovie?: VerifiedMovie; verifiedReleaseYear?: number }
 export function playbackErrorMessage(status: number, reply: PlaybackReply | undefined, target?: EpisodeProgress) {
   const detail = target ? 'Сезон ' + target.season + ', серия ' + target.episode + '. ' : ''
   if (typeof reply?.error === 'string' && reply.error.trim()) return detail + reply.error
@@ -17,6 +18,26 @@ export function playbackQuery(id: number, provider: string, target?: EpisodeProg
   if (target) { query.set('season', String(target.season)); query.set('episode', String(target.episode)) }
   return '/api/playback?' + query
 }
+// Short-lived, memory-only lookup replies. Never reuse a different account,
+// film, provider or episode, and never cache an unverified movie response.
+export function createMovieReplyCache(now = Date.now, ttl = 30_000) {
+  const records = new Map<string, { reply: PlaybackReply; expires: number }>()
+  return {
+    get(key: string) {
+      const entry = records.get(key)
+      if (!entry || entry.expires <= now()) { records.delete(key); return }
+      return entry.reply
+    },
+    set(key: string, reply: PlaybackReply) {
+      if (!reply.verifiedMovie || !reply.sources?.length) return
+      records.delete(key)
+      records.set(key, { reply, expires: now() + ttl })
+      while (records.size > 12) records.delete(records.keys().next().value!)
+    },
+    delete(key: string) { records.delete(key) },
+  }
+}
+export const recentMovieReplies = createMovieReplyCache()
 type Health = { success: number; failure: number; startup: number }
 export function createSourceHealth(storageKey?: string) {
   const values = new Map<string, Health>()

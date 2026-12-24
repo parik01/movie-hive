@@ -14,7 +14,8 @@ import { PlayerChrome, type PartNavigation, type PlayerSetting } from './player-
 import type Hls from 'hls.js'
 import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
-import { createSourceHealth, createNextPreparation, playbackQuery, playbackErrorMessage, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
+import { matchesVerifiedMovie, needsMovieIdentity, type MovieIdentity } from './movie-identity'
+import { recentMovieReplies, createSourceHealth, createNextPreparation, playbackQuery, playbackErrorMessage, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
 
 type Source = PlaybackSource
 type AudioOption = { index: number; label: string; language: string; dubbed: boolean; theaterAudio: boolean }
@@ -51,6 +52,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
   const [episode, setEpisode] = useState(String(rangerCombined&&![5,6,14].includes(initialSeason)?1:savedResume?.episode ?? nextEpisode?.episode ?? lastEpisode?.[1] ?? progress?.episode ?? 1))
   const [episodes, setEpisodes] = useState<CatalogEpisode[]>()
   const onEnrichEpisodes = useCallback((items: CatalogEpisode[]) => setEpisodes(previous => mergeEpisodeLists(previous, items)), [])
+  const movieIdentity: MovieIdentity = { id: film.tmdbId, tmdbId: film.providerTmdbId, imdbId: film.imdbId, year: film.year, titles: [film.title, film.originalTitle ?? film.title] }
+  const lookupCacheKey = useRef('')
   const [sources, setSources] = useState<Source[]>([])
   const [quality, setQuality] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -183,7 +186,8 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     let successRecorded = false
     let failureRecorded = false
     const clearStall = () => { window.clearTimeout(stallTimer); stallTimer = undefined }
-    const reportFailure = () => { if (!failureRecorded) { sourceHealth.record(activeProvider, false); failureRecorded = true } }
+    const cacheKey = lookupCacheKey.current
+    const reportFailure = () => { if (cacheKey) recentMovieReplies.delete(cacheKey); if (!failureRecorded) { sourceHealth.record(activeProvider, false); failureRecorded = true } }
     const onPlaying = () => {
       clearStall(); stallRecovered = false; metrics.playing()
       if (!successRecorded) { sourceHealth.record(activeProvider, true, performance.now() - startupStarted.current); successRecorded = true }
@@ -231,7 +235,7 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         let format = streamFormat(source!.url, window.location.href)
         if (format === 'unknown') {
           probeTimer = window.setTimeout(() => {
-            metrics.error()
+            metrics.error(); reportFailure()
             setError('Источник не ответил. Попробуйте ещё раз.')
             controller.abort()
           }, 12_000)
@@ -370,7 +374,12 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
     if (target) { setSeason(String(target.season)); setEpisode(String(target.episode)) }
     try {
       const query = playbackQuery(film.tmdbId, requestedProvider, target)
-      let data = await nextPreparation.take(query, controller.signal)
+      const cacheKey = JSON.stringify([libraryOwner ?? 'guest', query, film.year, film.providerTmdbId, film.imdbId])
+      lookupCacheKey.current = episodic ? '' : cacheKey
+      if (error || fallback) recentMovieReplies.delete(cacheKey)
+      let data = !episodic && !error && !fallback ? recentMovieReplies.get(cacheKey) : undefined
+      const cached = !!data
+      if (!data) data = await nextPreparation.take(query, controller.signal)
       preparedKey.current = ''
       if (controller.signal.aborted) return
       let ok = true
@@ -387,10 +396,16 @@ export function FilmCardPlayback({ film, progress, autoResume = false }: { film:
         setError(playbackErrorMessage(status, data, target))
         return
       }
-      // Older VPS deployments may return an unverified same-title movie.
-      if (!episodic && (film.tmdbId === 1423191 || film.providerTmdbId === 1423191 || film.imdbId === 'tt35538033' || (film.year === 2026 && /^(resident evil|обитель зла)$/i.test(film.title.trim()))) && (data as PlaybackReply & {verifiedReleaseYear?:number}).verifiedReleaseYear !== 2026) {
-        setError('Источник не подтвердил фильм «Обитель зла» (2026). Воспроизведение другой версии остановлено.')
-        return
+      // Reject mismatched identity from any server, and fail closed for known
+      // ambiguous releases even when the VPS still returns the old schema.
+      if (!episodic) {
+        const verified = matchesVerifiedMovie(movieIdentity, data.verifiedMovie)
+        if ((data.verifiedMovie && !verified) || (needsMovieIdentity(movieIdentity) && !verified)) {
+          recentMovieReplies.delete(cacheKey)
+          setError('Источник не подтвердил фильм «' + film.title + '» (' + film.year + '). Другая версия не будет воспроизводиться.')
+          return
+        }
+        if (verified && !cached) recentMovieReplies.set(cacheKey, data)
       }
       const sources = data.sources
       const library = useLibrary.getState()

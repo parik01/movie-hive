@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Readable } from 'node:stream'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { isRejectedRelease, isRussianDub } from './app/utils/playback-audio'
+import { checkMovieIdentity, needsMovieIdentity, normalizeMovieTitle, type MovieIdentity, type ProviderMovieIdentity, type VerifiedMovie } from './app/cmps/views/film/view/movie-identity'
 
 const lampac = new URL(process.env.MOVIE_HIVE_LAMPAC_ORIGIN ?? 'http://127.0.0.1:19118').origin
 const legacyPath = '/api/playback/interstellar'
@@ -11,7 +12,7 @@ const streamPath = '/api/playback-stream'
 const streamSecret = process.env.MOVIE_HIVE_STREAM_SECRET
 const moanaRemakeId = 1108427
 
-type Stream = { method?: string; url?: string; title?: string; translate?: string | number; year?: number | string; quality?: Record<string, string>; s?: number | string; e?: number | string }
+type Stream = ProviderMovieIdentity & { method?: string; url?: string; title?: string; translate?: string | number; year?: number | string; quality?: Record<string, string>; s?: number | string; e?: number | string }
 type PlaybackResult = Stream & { type?: string; data?: Stream[] }
 const movieProviders = ['veoveo'] as const
 const animeProviders = ['aniliberty', 'kodik', ...movieProviders] as const
@@ -99,14 +100,14 @@ async function lookup(url: URL, signal: AbortSignal): Promise<PlaybackResult | n
   return response.ok ? response.json().catch(() => null) : null
 }
 
-async function followMovieMatch(result: PlaybackResult | null, path: string, titles: string[], year: string, signal: AbortSignal, requireReleaseYear = false) {
+async function followMovieMatch(result: PlaybackResult | null, path: string, titles: string[], year: string, signal: AbortSignal) {
   if (result?.type !== 'similar' || !Array.isArray(result.data)) return result
-  const names = titles.map(title => title.trim().toLowerCase())
+  const names = titles.map(normalizeMovieTitle)
   const matches = result.data.flatMap(item => {
     if (item?.method !== 'link' || typeof item.url !== 'string' || !URL.canParse(item.url, lampac)) return []
     const url = new URL(item.url, lampac)
     if (url.origin !== lampac || url.pathname !== path || url.username || url.password) return []
-    const title = (url.searchParams.get('title') || item.title || '').trim().toLowerCase().replace(/\s*\(\d{4}\)$/, '')
+    const title = normalizeMovieTitle(url.searchParams.get('title') || item.title || '')
     const resultYear = url.searchParams.get('year') || String(item.year ?? '')
     if (!names.includes(title) || resultYear !== year || url.searchParams.get('serial') === '1') return []
     return [url]
@@ -114,7 +115,8 @@ async function followMovieMatch(result: PlaybackResult | null, path: string, tit
   if (matches.length !== 1) return null
   matches[0].searchParams.set('rjson', 'true')
   const match = await lookup(matches[0], signal)
-  return requireReleaseYear && match?.type === 'movie' ? { ...match, year: match.year ?? year } : match
+  // The exact candidate itself supplies the year/title; never overwrite a contradictory response.
+  return match?.type === 'movie' ? { ...match, year: match.year ?? year, movie_title: match.movie_title ?? matches[0].searchParams.get('title') ?? undefined } : match
 }
 
 function localProviderUrl(value: unknown, path: string) {
@@ -176,6 +178,16 @@ async function resolveKodikStream(item: Stream, path: string, signal: AbortSigna
 
 export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
   const byId = new Map(catalog.map(film => [film.id, film]))
+  const titleIds = new Map<string, Set<number>>()
+  for (const film of catalog) {
+    if (film.tmdb_type === 'tv' || (film.tmdb_type !== 'movie' && (film.kind === 'tv' || film.kind === 'anime'))) continue
+    for (const name of [film.title, film.original_title]) {
+      if (!name) continue
+      const normalized = normalizeMovieTitle(String(name))
+      const ids = titleIds.get(normalized) ?? new Set<number>()
+      ids.add(film.id); titleIds.set(normalized, ids)
+    }
+  }
   return async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const legacy = url.pathname === legacyPath
@@ -275,8 +287,11 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     const releaseYear = String(film.release_year)
     const movieTitles = [...new Set([original, film.title])]
     const animeTitles = [...new Set([film.title, original, ...(animeTitleAliases[film.id] ?? [])])]
+    const identity: MovieIdentity = { id: film.id, tmdbId: Number(film.tmdb_id) > 0 ? Number(film.tmdb_id) : undefined, imdbId: imdbId || undefined, year: Number(film.release_year), titles: movieTitles }
+    const ambiguous = movieTitles.some(name => (titleIds.get(normalizeMovieTitle(name))?.size ?? 0) > 1)
+    const requiresVerification = !episodic && needsMovieIdentity(identity, ambiguous || isMoanaRemake || isResidentEvilRemake)
     const dubbedOnly = film.kind === 'movie' || film.kind === 'cartoon'
-    let fallback: { sources: ReturnType<typeof listSources>; provider: string; verifiedReleaseYear?: number } | undefined
+    let fallback: { sources: ReturnType<typeof listSources>; provider: string; verifiedReleaseYear?: number; verifiedMovie?: VerifiedMovie } | undefined
     let completedLookup = false
     for (const provider of providers) {
       if (response.destroyed) return
@@ -303,7 +318,7 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
           if (searchAnimeByTitle) {
             result = await followAnimeMatch(result, path, animeTitles, String(film.release_year), signal)
           } else if (!episodic && provider !== 'kodik') {
-            result = await followMovieMatch(result, path, movieTitles, releaseYear, signal, isMoanaRemake)
+            result = await followMovieMatch(result, path, movieTitles, releaseYear, signal)
           }
           if (provider === 'kodik' && episodic && result?.type === 'season') {
             ({ result, providerSeason } = await followKodikSeason(result, season, searchAnimeByTitle && film.id <= -2000000, signal))
@@ -315,7 +330,8 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
             if (!item) continue
             if (episodic && (Number(item.s) !== providerSeason || Number(item.e) !== episode)) continue
             if (!episodic && item.year != null && String(item.year) !== releaseYear) continue
-            if ((isMoanaRemake || isResidentEvilRemake) && String(item.year ?? result.year ?? '') !== releaseYear) continue
+            const identityCheck = episodic ? 'unknown' : checkMovieIdentity(identity, result, item)
+            if (identityCheck === 'mismatch' || requiresVerification && identityCheck !== 'verified') continue
             // Film titles may contain words that also occur in release tags. Check the provider's track label only.
             const audioLabel = [typeof item.translate === 'string' ? item.translate : '', item.title?.match(/\(([^()]*)\)\s*$/u)?.[1]]
               .filter(Boolean).join(' ')
@@ -328,7 +344,7 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
             if (stream?.method !== 'play') continue
             const sources = listSources(stream, provider)
             if (!sources.length) continue
-            const reply = { sources, provider, ...(isResidentEvilRemake ? {verifiedReleaseYear:2026} : {}) }
+            const reply = { sources, provider, ...(identityCheck === 'verified' ? { verifiedMovie: { id: film.id, year: identity.year } } : {}), ...(isResidentEvilRemake && identityCheck === 'verified' ? {verifiedReleaseYear:2026} : {}) }
             if (dubbed) return send(200, reply)
             fallback ??= reply
           }
@@ -340,6 +356,7 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     if (fallback) return send(200, fallback)
     if (isResidentEvilRemake) return send(404, { error: 'Не найден подтверждённый источник фильма «Обитель зла» (2026). Старый фильм не будет воспроизводиться.' })
     if (isMoanaRemake) return send(404, { error: 'Видео для «Моаны» (2026) пока недоступно.' })
+    if (requiresVerification && completedLookup) return send(404, { error: 'Источник не подтвердил именно этот фильм. Другая версия не будет воспроизводиться.' })
     const source = requestedProvider ? providerLabels[requestedProvider] : 'Доступные источники'
     const target = episodic ? 'этой серии' : 'этого фильма'
     return send(completedLookup ? 404 : 503, { error: `${source}: не удалось получить видео для ${target}. Попробуйте другой источник.` })
