@@ -1,3 +1,4 @@
+import {sitePosterUrl} from '@/utils/poster-delivery'
 import { catalogEpisodeSnapshot } from '../views/film/view/local-catalog'
 import { resumePresentation } from '../views/film/view/episode-resume'
 import { CatalogBrand } from './catalog-brand'
@@ -349,7 +350,7 @@ export function Workspace() {
       // Warm only the first four posters, using exactly the same srcset/sizes as visible tiles.
       for (const item of result.items.slice(0, 4)) {
         const poster = posterUrl(new Film(item))
-        if (!poster || !/^https?:\/\//.test(poster)) continue
+        if (!poster || !/^https?:\/\//.test(poster) && !poster.startsWith('/poster-image/')) continue
         const image = new Image()
         image.decoding = 'async'
         image.fetchPriority = 'low'
@@ -650,7 +651,7 @@ export function Workspace() {
           {profileUserId ? <>
             <section className='profile-diary-header' aria-labelledby='workspace-profile-title'>
               {profileBackdrop && <img className='profile-header-backdrop' alt='' loading='lazy'
-                src={profileBackdrop.startsWith('/') ? `https://image.tmdb.org/t/p/w1280${profileBackdrop}` : profileBackdrop} />}
+                src={sitePosterUrl(profileBackdrop.startsWith('/') ? `/poster-image/w1280${profileBackdrop}` : profileBackdrop)} />}
               <div>
                 <h1 id='workspace-profile-title'>Мой профиль</h1>
                 <div className='profile-diary-identity'>

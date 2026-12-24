@@ -14,6 +14,9 @@ const lampacPlaybackApi = createLampacPlaybackApi([...hiveOnly, ...localCatalog]
 const voteRoomApi = createVoteRoomApi(localCatalog)
 
 const assetProxy: Record<string, ProxyOptions> = {
+  '^/poster-image/(w92|w154|w185|w342|w500|w780|w1280|w300_and_h450_bestv2)/[A-Za-z0-9_-]+\\.(jpg|jpeg|png|webp)$': {
+    target:'https://image.tmdb.org',changeOrigin:true,rewrite:path=>path.replace(/^\/poster-image\//,'/t/p/'),
+  },
   '^/original-localized/json/': {
     target: 'https://ntw-assets.port80.ch', changeOrigin: true, selfHandleResponse: true,
     rewrite: path => path.replace(/^\/original-localized/, ''),

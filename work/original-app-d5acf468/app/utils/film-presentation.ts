@@ -1,5 +1,6 @@
 import type { Film, FilmData } from '@/vf/utils/films'
 import config from '../config'
+import {sitePosterUrl} from './poster-delivery'
 
 export const genreNames: Record<string, string> = {
   Action: 'Боевик', Adventure: 'Приключения', Animation: 'Анимация', Comedy: 'Комедия',
@@ -15,7 +16,7 @@ export const genreNames: Record<string, string> = {
 }
 export const kindNames = { movie: 'Фильм', tv: 'Сериал', cartoon: 'Мультфильм', anime: 'Аниме' }
 export function posterUrl(film: Pick<Film, 'poster' | 'posterUrl'>) {
-  return film.posterUrl || (film.poster && film.poster !== 'undefined' ? `${config.posterBaseUrl}${film.poster}` : '')
+  return sitePosterUrl(film.posterUrl || (film.poster && film.poster !== 'undefined' ? `${config.posterBaseUrl}${film.poster}` : ''))
 }
 export function actorInitials(name: string) {
   const words = name.trim().split(/\s+/)

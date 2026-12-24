@@ -26,7 +26,7 @@ export function canWarmConnection(connection?: Connection) {
 }
 
 export function catalogPosterAttributes(poster: string, eager: boolean, responsive = true) {
-  const match = responsive ? poster.match(/^(https:\/\/(?:image|media)\.tmdb\.org\/t\/p\/)w300_and_h450_bestv2(\/[^/?#]+)$/) : null
+  const match = responsive ? poster.match(/^(https:\/\/(?:image|media)\.tmdb\.org\/t\/p\/|\/poster-image\/)w300_and_h450_bestv2(\/[^/?#]+)$/) : null
   return {
     srcSet: match ? `${match[1]}w185${match[2]} 185w, ${match[1]}w342${match[2]} 342w` : undefined,
     sizes: match ? `${eager ? '' : 'auto, '}(max-width: 363px) calc(100vw - 56px), (max-width: 526px) calc((100vw - 74px) / 2), 185px` : undefined,

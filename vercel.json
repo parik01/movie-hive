@@ -4,6 +4,19 @@
   "outputDirectory": "work/original-app-d5acf468/dist",
   "headers": [
     {
+      "source": "/poster-image/:size(w92|w154|w185|w342|w500|w780|w1280|w300_and_h450_bestv2)/:file([A-Za-z0-9_-]+\\.(?:jpg|jpeg|png|webp))",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
       "source": "/reset-password",
       "headers": [
         {
@@ -127,6 +140,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/poster-image/:size(w92|w154|w185|w342|w500|w780|w1280|w300_and_h450_bestv2)/:file([A-Za-z0-9_-]+\\.(?:jpg|jpeg|png|webp))",
+      "destination": "https://image.tmdb.org/t/p/:size/:file"
+    },
     {
       "source": "/film/:id(-?[0-9]+)",
       "has": [

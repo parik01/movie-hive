@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import config from '@/config'
+import {directPosterUrl,sitePosterUrl} from './poster-delivery'
 import type { Film } from '@/vf/utils/films'
 type PosterFilm = Pick<Film,'tmdbId'|'providerTmdbId'|'mediaType'|'wikipediaSource'>
 const remembered = new Map<string,string>()
@@ -41,6 +42,8 @@ async function wikipediaImage(source:string) {
   return request
 }
 export async function posterCandidates(film:PosterFilm, primary:string, attempted:Set<string>, allowDetails:boolean, signal:AbortSignal) {
+  const direct=directPosterUrl(primary)
+  if(direct&&!attempted.has(direct))return direct
   const key='film:'+film.tmdbId
   const old=remembered.get(key)
   if(old && !attempted.has(old) && old!==primary) return old
@@ -50,7 +53,7 @@ export async function posterCandidates(film:PosterFilm, primary:string, attempte
     const {POSTER_OVERRIDES}=await import('./poster-overrides')
     signal.throwIfAborted()
     const override=POSTER_OVERRIDES[id]
-    const url=override?.startsWith('/') ? config.posterBaseUrl+override : override
+    const url=sitePosterUrl(override?.startsWith('/') ? config.posterBaseUrl+override : override || '')
     if(url && url!==primary && !attempted.has(url) && (url.startsWith('https://') || url.startsWith('/'))) return url
   }
   let source=film.wikipediaSource || ''

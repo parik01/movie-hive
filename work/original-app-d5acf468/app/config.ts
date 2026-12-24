@@ -5,8 +5,8 @@ const env = import.meta.env as unknown as {
 }
 
 export default {
-  backdropBaseUrl: 'https://image.tmdb.org/t/p/w1280',
-  posterBaseUrl: 'https://image.tmdb.org/t/p/w300_and_h450_bestv2',
+  backdropBaseUrl: '/poster-image/w1280',
+  posterBaseUrl: '/poster-image/w300_and_h450_bestv2',
   sourceCodeUrl: 'https://github.com/gnovotny/nothing-to-watch',
   tmdbUrl: 'https://themoviedb.org',
   tmdbFilmBaseUrl: 'https://www.themoviedb.org/movie/',

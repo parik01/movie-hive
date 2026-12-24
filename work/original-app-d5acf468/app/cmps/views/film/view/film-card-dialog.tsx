@@ -1,3 +1,4 @@
+import {sitePosterUrl} from '@/utils/poster-delivery'
 import { ShelfFilmMarks, franchiseWatched } from '../../../workspace/shelf-film-marks'
 import { CatalogBrand } from '../../../workspace/catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from '../../../workspace/collection-access'
@@ -22,7 +23,7 @@ import { knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import './film-card.css'
 
 const ratingLabel = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
-const personPhoto = (path: string) => path.startsWith('https://') ? path : `https://image.tmdb.org/t/p/w185${path}`
+const personPhoto = (path: string) => sitePosterUrl(path.startsWith('https://') ? path : `/poster-image/w185${path}`)
 
 function FilmHeaderArtwork({ backdrop, poster }: { backdrop: string; poster: string }) {
   const [backdropFailed, setBackdropFailed] = useState(false)
@@ -209,7 +210,7 @@ export function FilmCardDialog() {
   const trailerId=(()=>{try{const url=new URL(verifiedTrailer);const id=url.hostname==='youtu.be'?url.pathname.slice(1):url.hostname==='www.youtube.com'||url.hostname==='youtube.com'?url.searchParams.get('v')||url.pathname.match(/^\/embed\/([\w-]{11})$/)?.[1]:undefined;return id&&/^[\w-]{11}$/.test(id)?id:undefined}catch{return undefined}})()
   const backdropPath = film?.backdrop ?? ''
   const backdrop = backdropPath.startsWith('/') && !backdropPath.startsWith('//')
-    ? config.backdropBaseUrl + backdropPath : backdropPath.startsWith('https://') ? backdropPath : ''
+    ? config.backdropBaseUrl + backdropPath : backdropPath.startsWith('https://') ? sitePosterUrl(backdropPath) : ''
   const { poster, broken: posterError, recover: recoverPoster, remember: rememberPoster } = usePosterRecovery(film, film ? posterUrl(film) : '', true)
   const updateEntry = (id: number, patch: Parameters<typeof library.updateFilm>[1]) => {
     library.updateFilm(id, { ...patch, ...(film ? { details: snapshotFilm(film) } : {}) })
