@@ -1,7 +1,9 @@
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
-import { validSegment, type PlaybackSource } from './series-playback'
+import { seekThumbnailAt, validSegment, type PlaybackSource } from './series-playback'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ChevronLeft, ChevronRight, Maximize, Minimize, PictureInPicture2, Monitor, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react'
+import { chooseRemoteDevice, remoteConnected, type RemoteVideo } from './remote-playback'
+import type { PlaybackPhase } from './film-card-playback'
+import { Cast, ChevronLeft, ChevronRight, Maximize, Minimize, PictureInPicture2, Monitor, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react'
 
 export type PartNavigation = { title: string; open: () => void }
 type Option = { value: string; label: string }
@@ -15,9 +17,9 @@ function formatTime(seconds: number) {
   const minutes = Math.floor(total / 60) % 60
   return (hours ? hours + ':' + String(minutes).padStart(2, '0') : String(minutes)) + ':' + String(total % 60).padStart(2, '0')
 }
-export function PlayerChrome({ children, videoRef, session, available, loading, previous, next, settings, error, segments, upNext }: {
+export function PlayerChrome({ children, videoRef, session, available, loading, phase, onCancel, previous, next, settings, error, segments, upNext }: {
   children: ReactNode; videoRef: RefObject<HTMLVideoElement | null>; session: string; available: boolean; loading: boolean;
-  previous?: PartNavigation; next?: PartNavigation; settings: PlayerSetting[]; error?: string; segments?: Pick<PlaybackSource, 'intro' | 'credits'>;
+  phase?:PlaybackPhase;onCancel?:()=>void;previous?: PartNavigation; next?: PartNavigation; settings: PlayerSetting[]; error?: string; segments?: Pick<PlaybackSource, 'intro' | 'credits' | 'thumbnails'>;
   upNext?: { label: string; seconds?: number; open: () => void; cancel: () => void }
 }) {
   const surface = useRef<HTMLDivElement>(null)
@@ -30,6 +32,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const [fullscreen, setFullscreen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [notice, setNotice] = useState('')
+  const [casting,setCasting]=useState(false)
+  const [castPending,setCastPending]=useState(false)
+  const [castHelp,setCastHelp]=useState('')
   const [native, setNative] = useState(false)
   const [theater, setTheater] = useState(false)
   const [pip, setPip] = useState(false)
@@ -52,6 +57,15 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       if (videoRef.current === video && !video.paused && !video.ended) setVisible(false)
     }, 2800)
   }
+  useEffect(()=>{
+    const video=videoRef.current as RemoteVideo|null
+    const update=()=>{const connected=remoteConnected(video);setCasting(connected);if(connected)setCastHelp('Трансляция подключена.')}
+    setCastHelp('');setCastPending(false);update()
+    if(!video)return
+    video.remote?.addEventListener('connect',update);video.remote?.addEventListener('disconnect',update);video.remote?.addEventListener('connecting',update)
+    video.addEventListener('webkitcurrentplaybacktargetiswirelesschanged',update)
+    return()=>{video.remote?.removeEventListener('connect',update);video.remote?.removeEventListener('disconnect',update);video.remote?.removeEventListener('connecting',update);video.removeEventListener('webkitcurrentplaybacktargetiswirelesschanged',update)}
+  },[session,available,videoRef])
   useEffect(() => {
     const video = videoRef.current
     if (!video) { setState(old => ({ ...old, time: 0, duration: 0, paused: true })); setBuffered([]); setVisible(true); return }
@@ -187,6 +201,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
       const dialog=target?.closest('[role="dialog"]')
       if(dialog&&!dialog.contains(area))return
       if(document.fullscreenElement&&!document.fullscreenElement.contains(area))return
+      if(target?.closest('button,a,[role=button]')&&!area.contains(target))return
+      const key=event.key.toLowerCase()
+      if(key==='f'||key==='m'){event.preventDefault();if(event.repeat)return;if(key==='f')void toggleFullscreen();else video.muted=!video.muted;return}
       if (![' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return
       if(event.key===' '&&event.repeat){event.preventDefault();return}
       event.preventDefault()
@@ -202,8 +219,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     return()=>document.removeEventListener('keydown',onPlaybackKey,true)
   },[available,session,native,expanded,videoRef])
   const immersive=fullscreen||expanded||theater
+  const hoverThumbnail=hoverTime===undefined?undefined:seekThumbnailAt(segments?.thumbnails,hoverTime,location.href)
   return <><div ref={surface} className='hive-player-surface' data-theater={theater || undefined} data-expanded={expanded || undefined} data-fullscreen={fullscreen || undefined} data-fill={fill || undefined}
-    data-controls={visible || (immersive&&optionsOpen) || state.paused || loading || !available || !!error || !!upNext ? 'visible' : 'hidden'}
+    data-controls={visible || (immersive&&optionsOpen) || state.paused || loading || phase==='connecting' || phase==='buffering' || !available || !!error || !!upNext ? 'visible' : 'hidden'}
     onPointerMove={reveal} onPointerDown={reveal} onFocusCapture={reveal}
     onKeyDown={event => {
       if (event.defaultPrevented) return
@@ -232,11 +250,12 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         {previous && <button type='button' className='hive-player-side-prev' title={previous.title} aria-label={previous.title} disabled={loading} onClick={previous.open}><ChevronLeft size={30}/></button>}
         {next && <button type='button' className='hive-player-side-next' title={next.title} aria-label={next.title} disabled={loading} onClick={next.open}><ChevronRight size={30}/></button>}
       </div>}
-      {!available && loading && <p className='hive-player-wait' role='status'>Подключаем видео…</p>}
+      {!error&&(loading||phase==='connecting'||phase==='buffering')&&<div className='hive-player-wait hive-player-stage' role='status'><span>{phase==='buffering'?'Буферизация…':phase==='connecting'?'Подключаем видео…':'Ищем источник…'}</span>{onCancel&&<button type='button' onClick={onCancel}>Отмена</button>}</div>}
       {!!error && !available && <p className='hive-player-wait' role='status'>{error}</p>}
     </div>
+    {castHelp&&<div className='hive-player-cast-help' role='status'><span>{castHelp}</span><button type='button' aria-label='Закрыть подсказку трансляции' onClick={()=>setCastHelp('')}>×</button></div>}
     {!native && (available || loading || fullscreen || expanded) && <div className='hive-player-controls'>
-      <div className='hive-player-timeline-wrap' onPointerMove={event=>{if(!state.duration)return;const r=event.currentTarget.getBoundingClientRect();setHoverTime(Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(1,r.width)))*state.duration)}} onPointerLeave={()=>setHoverTime(undefined)}><div className='hive-player-buffer' aria-hidden='true'>{buffered.map((range,i)=><span key={i} style={{left:range.start+'%',width:(range.end-range.start)+'%'}}/>)}<span className='hive-player-played' style={{width:state.duration?Math.min(100,state.time/state.duration*100)+'%':'0%'}}/></div>{hoverTime!==undefined&&state.duration>0&&<span className='hive-player-hover-time' style={{left:Math.max(5,Math.min(95,hoverTime/state.duration*100))+'%'}}>{formatTime(hoverTime)}</span>}<input className='hive-player-timeline' aria-label='Позиция воспроизведения' type='range' min={0} max={state.duration || 1} step={0.1}
+      <div className='hive-player-timeline-wrap' onPointerMove={event=>{if(!state.duration)return;const r=event.currentTarget.getBoundingClientRect();setHoverTime(Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(1,r.width)))*state.duration)}} onPointerLeave={()=>setHoverTime(undefined)}><div className='hive-player-buffer' aria-hidden='true'>{buffered.map((range,i)=><span key={i} style={{left:range.start+'%',width:(range.end-range.start)+'%'}}/>)}<span className='hive-player-played' style={{width:state.duration?Math.min(100,state.time/state.duration*100)+'%':'0%'}}/></div>{hoverTime!==undefined&&state.duration>0&&<span className='hive-player-hover-time' style={{left:Math.max(5,Math.min(95,hoverTime/state.duration*100))+'%'}}>{hoverThumbnail&&<img src={hoverThumbnail} alt='' decoding='async'/>}{formatTime(hoverTime)}</span>}<input className='hive-player-timeline' aria-label='Позиция воспроизведения' type='range' min={0} max={state.duration || 1} step={0.1}
         value={Math.min(state.time, state.duration || 1)} disabled={!available || !state.duration} onChange={event => seek(Number(event.target.value))} /></div>
       <div className='hive-player-controls-row'>
         <button type='button' aria-label={state.paused ? 'Воспроизвести' : 'Пауза'} disabled={!available} onClick={toggle}>{state.paused ? <Play size={22} fill='currentColor'/> : <Pause size={22} fill='currentColor'/>}</button>
@@ -256,7 +275,8 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
         <label className='hive-player-setting hive-player-inline-setting'><span className='sr-only'>Скорость</span><select aria-label='Скорость' value={String(rate)} onChange={event => { if (videoRef.current) videoRef.current.playbackRate = Number(event.target.value) }}>
           {[.5,.75,1,1.25,1.5,1.75,2].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
         {document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
-        <button type='button' aria-pressed={theater} aria-label='Кинотеатральный режим' disabled={!available} onClick={() => setTheater(value => !value)}><Monitor size={19}/></button>
+        <button type='button' aria-pressed={theater} title='Кинотеатральный режим (на этом экране)' aria-label='Кинотеатральный режим' disabled={!available} onClick={() => setTheater(value => !value)}><Monitor size={19}/></button>
+        <button type='button' aria-pressed={casting} title='На телевизор или другое устройство' aria-label='На телевизор' disabled={!available||castPending} onClick={()=>{setCastPending(true);setCastHelp('');const video=videoRef.current as RemoteVideo|null;void chooseRemoteDevice(video).then(message=>{if(videoRef.current===video){setCastHelp(message);setCasting(remoteConnected(video))}}).finally(()=>{if(videoRef.current===video)setCastPending(false)})}}><Cast size={19}/></button>
         <button type='button' aria-label={fullscreen || expanded ? 'Выйти из полноэкранного режима' : 'Полноэкранный режим'} disabled={!available && !fullscreen && !expanded} onClick={() => void toggleFullscreen()}>{fullscreen || expanded ? <Minimize size={20}/> : <Maximize size={20}/>}</button>
       </div>
       {notice && <p role='status'>{notice}</p>}

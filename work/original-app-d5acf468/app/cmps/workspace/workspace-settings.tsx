@@ -8,7 +8,8 @@ import { useTheme } from '../layout/theme/theme-provider'
 import { DeviceTools } from './device-tools'
 import { ThemeCord } from '../views/settings/theme-cord'
 
-export function DisplaySettings() {
+export function DisplaySettings({initialTab='player'}:{initialTab?:'player'|'appearance'|'hive'|'diagnostics'}={}) {
+  const [tab,setTab]=useState(initialTab)
   const { theme, setTheme } = useTheme()
   const [error, setError] = useState('')
   const [preferences, setPreferences] = useState(getPersistentSettings)
@@ -31,8 +32,10 @@ export function DisplaySettings() {
     }
   }
 
-  return <div className='workspace-settings-grid'>
-    <section className='workspace-settings-section workspace-settings-appearance' aria-label='Оформление'>
+  return <div className='workspace-settings-tabs-layout'>
+    <div className='workspace-settings-tabs' role='group' aria-label='Разделы настроек'>{([{id:'player',label:'Плеер'},{id:'appearance',label:'Оформление'},{id:'hive',label:'Улей'},{id:'diagnostics',label:'Диагностика'}] as const).map(item=><button type='button' key={item.id} aria-pressed={tab===item.id} onClick={()=>setTab(item.id)}>{item.label}</button>)}</div>
+    <div className='workspace-settings-grid'>
+    <section className='workspace-settings-section workspace-settings-appearance' aria-label='Оформление' hidden={tab!=='appearance'}>
       <ThemeCord light={light} toggle={() => setTheme(light ? THEME.dark : THEME.light)} />
       <label className='workspace-settings-option'>
         <span>Тема</span>
@@ -46,13 +49,15 @@ export function DisplaySettings() {
         onClick={toggleFullscreen}>Переключить полноэкранный режим</button>}
       {error && <p role='alert'>{error}</p>}
     </section>
-    <section className='workspace-settings-section' aria-label='Плеер'>
+    <section className='workspace-settings-section' aria-label='Плеер' hidden={tab!=='player'}>
       <h3>Плеер</h3>
       <label className='workspace-settings-option'>
         <span>Качество по умолчанию</span>
         <select value={preferences.playbackQuality ?? 'auto'} onChange={event =>
           setPreferences(updatePersistentSetting('playbackQuality', event.target.value as PlaybackQuality))}>
           <option value='auto'>Авто</option>
+          <option value='2160'>2160p (4K, если доступно)</option>
+          <option value='1440'>1440p (2K, если доступно)</option>
           <option value='1080'>1080p</option>
           <option value='720'>720p</option>
         </select>
@@ -80,7 +85,7 @@ export function DisplaySettings() {
           setPreferences(updatePersistentSetting('autoplayNextEpisode', event.target.checked))} />
       </label>
     </section>
-    <section className='workspace-settings-section' aria-label='Улей'>
+    <section className='workspace-settings-section' aria-label='Улей' hidden={tab!=='hive'}>
       <h3>Улей</h3>
       <label className='workspace-settings-option'>
         <span>Качество графики</span>
@@ -114,7 +119,8 @@ export function DisplaySettings() {
         </label>
       </details>
     </section>
-    <DeviceTools />
+    <div className='workspace-settings-device-tab' hidden={tab!=='diagnostics'}><DeviceTools /></div>
+    </div>
   </div>
 }
 

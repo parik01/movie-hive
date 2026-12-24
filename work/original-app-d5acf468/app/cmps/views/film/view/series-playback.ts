@@ -1,7 +1,8 @@
 import type { EpisodeProgress } from '@/store/library'
 import type { VerifiedMovie } from './movie-identity'
 
-export type PlaybackSource = { label: string; url: string; intro?: { start: number; end: number }; credits?: { start: number; end: number } }
+export type SeekThumbnail={start:number;end:number;url:string}
+export type PlaybackSource = { label: string; url: string; format?: 'hls' | 'file'; thumbnails?:SeekThumbnail[]; intro?: { start: number; end: number }; credits?: { start: number; end: number } }
 export type PlaybackReply = { sources?: PlaybackSource[]; error?: string; provider?: string; code?: string; verifiedMovie?: VerifiedMovie; verifiedReleaseYear?: number }
 export function playbackErrorMessage(status: number, reply: PlaybackReply | undefined, target?: EpisodeProgress) {
   const detail = target ? 'Сезон ' + target.season + ', серия ' + target.episode + '. ' : ''
@@ -117,4 +118,13 @@ export function playbackQualityLabel(width: number, height: number, bitrate = 0)
   if (!tier) return bitrate > 0 ? Math.round(bitrate / 1000) + ' кбит/с' : 'Неизвестное разрешение'
   const resolution = width > 0 ? width + '×' + height : ''
   return tier === height ? tier + 'p' : tier + 'p (' + resolution + ')'
+}
+
+// Only display an explicitly supplied, same-origin preview image. No frame
+// extraction, video request or synthetic thumbnail is performed.
+export function seekThumbnailAt(thumbnails:SeekThumbnail[]|undefined,time:number,base:string){
+  if(!Array.isArray(thumbnails)||!Number.isFinite(time))return
+  const frame=thumbnails.find(t=>t&&Number.isFinite(t.start)&&Number.isFinite(t.end)&&t.start>=0&&t.end>t.start&&time>=t.start&&time<t.end&&typeof t.url==='string')
+  if(!frame)return
+  try{const u=new URL(frame.url,base),origin=new URL(base).origin;if(u.origin===origin&&!u.username&&!u.password&&/^https?:$/.test(u.protocol)&&/\.(?:jpg|jpeg|png|webp|avif)$/i.test(u.pathname))return u.href}catch{}
 }

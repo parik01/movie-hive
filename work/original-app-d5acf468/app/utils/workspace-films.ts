@@ -65,6 +65,6 @@ export function savedFilms(catalog: CatalogSummary[], entries: Record<string, Fi
   const index = new Map(catalog.map(film => [film.id, film]))
   return [...ids].filter(id => {
     const entry = entries[id]
-    return !!(entry?.watched || entry?.watchlist || entry?.favorite || entry?.rating || entry?.review || entry?.progress || entry?.playback || collectionIds.has(id))
+    return !!(entry?.watched || entry?.watchlist || entry?.favorite || entry?.rating || entry?.review || entry?.progress || entry?.resumeEpisode || entry?.playback || collectionIds.has(id))
   }).map(id => ({ ...(index.get(id) ?? { id, title: `Произведение №${id}`, cast: '', genres: '' }), ...entries[id]?.details }) as CatalogFilm)
 }

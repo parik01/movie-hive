@@ -105,12 +105,27 @@ export async function loadCatalogBasic(id:number,signal?:AbortSignal) {
   return catalogRequest<CatalogDetails>('/item',{id:String(id),basic:'1'},signal)
 }
 
+const coreDetailsCache = new Map<number, {value:CatalogDetails;expires:number}>()
+const sharedCore = createSharedCatalogRequest<number,CatalogDetails>((id,value)=>{
+  if(!value.film)return
+  if(coreDetailsCache.size>=64)coreDetailsCache.delete(coreDetailsCache.keys().next().value!)
+  coreDetailsCache.set(id,{value,expires:Date.now()+120_000})
+})
+let coreFetch=globalThis.fetch
+export async function loadCatalogCore(id:number,signal?:AbortSignal):Promise<CatalogDetails>{
+  signal?.throwIfAborted()
+  if(coreFetch!==globalThis.fetch){coreDetailsCache.clear();coreFetch=globalThis.fetch}
+  const cached=coreDetailsCache.get(id)
+  if(cached&&cached.expires>Date.now())return cached.value
+  return sharedCore(id,transport=>catalogRequest<CatalogDetails>('/item',{id:String(id)},transport),signal)
+}
+
 export async function loadCatalogDetails(id: number, signal?: AbortSignal): Promise<CatalogDetails> {
   signal?.throwIfAborted()
   const cached = getCachedCatalogDetails(id)
   if (cached) return cached
   return sharedDetails(id, async transportSignal => {
-    const details = await catalogRequest<CatalogDetails>('/item', { id: String(id) }, transportSignal)
+    const details = {...await loadCatalogCore(id,transportSignal)}
     if (!details.film) details.film = catalogAdditions.find(item => item.id === id) ?? null
     if (!details.film) return details
     const canonicalId = details.film.id
@@ -212,19 +227,45 @@ export async function loadCatalogSeries(ids: number[], signal: AbortSignal) {
   }
   return result
 }
-export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, metadata?: { seasonCounts?: string; tvmazeId?: number }): Promise<CatalogEpisode[]> {
+type EpisodeMetadata = { seasonCounts?: string; tvmazeId?: number }
+export function catalogEpisodeSnapshot(id:number,imdbId?:string,metadata?:EpisodeMetadata){
   const ranger=requestedRangerSeason(imdbId)
-  const combined = isCombinedRangers(id,imdbId,metadata?.tvmazeId)
-  const snapshot = episodesFromSeasonCounts(combined?selectedRangerCounts:ranger?knownSeasonCounts(id,imdbId):mergeSeasonCounts(metadata?.seasonCounts, knownSeasonCounts(id,imdbId)))
+  const combined=isCombinedRangers(id,imdbId,metadata?.tvmazeId)
+  const rows=episodesFromSeasonCounts(combined?selectedRangerCounts:ranger?knownSeasonCounts(id,imdbId):mergeSeasonCounts(metadata?.seasonCounts,knownSeasonCounts(id,imdbId)))
+  return requestedSeriesEpisodes(id,imdbId,rows.filter(e=>!ranger||(e.season===1&&e.episode<=ranger[1])),metadata?.tvmazeId)
+}
+type EpisodeReply={payload:CatalogEpisode[];legacy:boolean}
+const episodeResponseCache=new Map<number,{value:EpisodeReply;expires:number}>()
+const sharedEpisodeResponse=createSharedCatalogRequest<number,EpisodeReply>((id,value)=>{
+  if(value.legacy||!value.payload.length)return
+  if(episodeResponseCache.size>=64)episodeResponseCache.delete(episodeResponseCache.keys().next().value!)
+  episodeResponseCache.set(id,{value,expires:Date.now()+90_000})
+})
+let episodeFetch=globalThis.fetch
+export function invalidateCatalogEpisodes(id:number){episodeResponseCache.delete(id)}
+async function readEpisodeResponse(id:number,signal:AbortSignal){
+  signal.throwIfAborted()
+  if(episodeFetch!==globalThis.fetch){episodeResponseCache.clear();episodeFetch=globalThis.fetch}
+  const cached=episodeResponseCache.get(id)
+  if(cached&&cached.expires>Date.now())return cached.value
+  return sharedEpisodeResponse(id,async transport=>{
+    const response=await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`,{signal:AbortSignal.any([transport,AbortSignal.timeout(10_000)])})
+    if(!response.ok)throw new Error('Episode data unavailable')
+    const payload=await response.json()
+    if(!Array.isArray(payload))throw new Error('Invalid episode data')
+    return {payload,legacy:response.headers.get('X-Movie-Hive-Catalog')==='legacy-vps'}
+  },signal)
+}
+export async function loadCatalogEpisodes(id: number, imdbId: string | undefined, signal: AbortSignal, metadata?: EpisodeMetadata): Promise<CatalogEpisode[]> {
+  const ranger=requestedRangerSeason(imdbId)
+  const snapshot=catalogEpisodeSnapshot(id,imdbId,metadata)
   let catalog: CatalogEpisode[] = []
   let failed: unknown
   let legacy = false
   try {
-    const response = await fetch(`/api/catalog/episodes?id=${encodeURIComponent(id)}`, { signal })
-    if (!response.ok) throw new Error('Episode data unavailable')
-    legacy = response.headers.get('X-Movie-Hive-Catalog') === 'legacy-vps'
-    const payload = await response.json()
-    if (!Array.isArray(payload)) throw new Error('Invalid episode data')
+    const received=await readEpisodeResponse(id,signal)
+    legacy=received.legacy
+    const payload=received.payload
     // Legacy combined records must not leak unrelated Ranger seasons.
     catalog = ranger
       ? mergeEpisodeLists(payload.filter(e=>e?.season===(legacy?ranger[0]:1)&&e.episode<=ranger[1]).map(e=>({...e,season:1})))

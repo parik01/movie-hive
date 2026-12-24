@@ -23,7 +23,7 @@ export function actorInitials(name: string) {
 }
 export function snapshotFilm(film: Film): FilmData {
   return { id: film.tmdbId, title: film.title, original_title: film.originalTitle || film.title,
-    release_year: film.year, kind: film.kind, tmdb_type: film.mediaType, tmdb_id: film.providerTmdbId ?? '',
+    release_year: film.year, kind: film.kind, tmdb_type: film.mediaType, tmdb_id: film.providerTmdbId ?? '', ...(film.seasonCounts&&{tmdb_seasons:film.seasonCounts}), ...(film.providerTvmazeId&&{tvmaze_id:film.providerTvmazeId}),
     vote_average: Number.isFinite(film.rating) ? film.rating / 10 : '',
     popularity: film.popularity || 0, poster_path: film.poster, poster_url: film.posterUrl || '',
     backdrop_path: film.backdrop, genres: film.genres?.join(', ') || '', overview: film.overview || '',

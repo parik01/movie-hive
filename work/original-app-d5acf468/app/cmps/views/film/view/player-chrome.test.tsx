@@ -100,3 +100,16 @@ it('keeps fullscreen controls hidden during keyboard seek, volume changes and re
     expect(surface).toHaveAttribute('data-controls','visible')
   } finally { if(previous) Object.defineProperty(document,'fullscreenElement',previous);else Reflect.deleteProperty(document,'fullscreenElement') }
 })
+
+it('separates TV casting from theater mode and leaves focus on other page controls alone',async()=>{
+ const {video,surface}=setup();const remote=Object.assign(new EventTarget(),{state:'disconnected',prompt:vi.fn(async()=>{remote.state='connected';remote.dispatchEvent(new Event('connect'))})})
+ Object.defineProperty(video,'remote',{configurable:true,value:remote})
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'На телевизор'}));await Promise.resolve()})
+ expect(remote.prompt).toHaveBeenCalledTimes(1);expect(screen.getByRole('button',{name:'На телевизор'})).toHaveAttribute('aria-pressed','true');expect(surface).not.toHaveAttribute('data-theater')
+ const unrelated=document.createElement('button');document.body.append(unrelated);const play=vi.spyOn(video,'play').mockResolvedValue();fireEvent.keyDown(unrelated,{key:' '});expect(play).not.toHaveBeenCalled();unrelated.remove()
+})
+it('shows a cancellable buffering stage even after a source has been selected',()=>{
+ const ref=createRef<HTMLVideoElement>();const cancel=vi.fn()
+ render(<PlayerChrome videoRef={ref} session='buffer' available loading={false} phase='buffering' onCancel={cancel} settings={[]}><video ref={ref}/></PlayerChrome>)
+ expect(screen.getByText('Буферизация…')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Отмена'}));expect(cancel).toHaveBeenCalledTimes(1)
+})

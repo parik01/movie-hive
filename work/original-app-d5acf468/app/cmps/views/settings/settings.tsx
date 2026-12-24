@@ -28,7 +28,7 @@ export const Settings = () => {
       >
         <div className='grid gap-4 px-4 pb-18 md:px-6 md:pb-24'>
           <SmallScreenWarning />
-          <DisplaySettings />
+          <DisplaySettings initialTab='hive' />
         </div>
       </ScrollArea>
     </Modal>

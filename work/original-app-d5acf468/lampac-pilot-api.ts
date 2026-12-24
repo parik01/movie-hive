@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Readable } from 'node:stream'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
+import { streamFormat } from './app/cmps/views/film/view/playback-performance'
 import { isRejectedRelease, isRussianDub } from './app/utils/playback-audio'
 import { checkMovieIdentity, needsMovieIdentity, normalizeMovieTitle, type MovieIdentity, type ProviderMovieIdentity, type VerifiedMovie } from './app/cmps/views/film/view/movie-identity'
 
@@ -81,13 +82,14 @@ function listSources(item: Stream, provider: string) {
     if (provider === 'aniliberty' && url.hostname === 'cache.libria.fun') return url.href
     if (provider === 'kodik' && /^p\d+\.solodcdn\.com$/.test(url.hostname)) return url.href
   }
+  const formatHint = (value:unknown) => {const format=typeof value==='string'?streamFormat(value,lampac):'unknown';return format==='unknown'?{}:{format}}
   const qualities = Object.entries(item.quality ?? {}).flatMap(([label, value]) => {
     const url = playbackUrl(value)
-    return url && /^[1-9]\d{2,3}p$/.test(label) ? [{ label, url }] : []
+    return url && /^[1-9]\d{2,3}p$/.test(label) ? [{ label, url, ...formatHint(value) }] : []
   }).sort((a, b) => Number.parseInt(b.label) - Number.parseInt(a.label))
   if (qualities.length) return qualities
   const url = playbackUrl(item.url)
-  return url ? [{ label: 'Авто', url }] : []
+  return url ? [{ label: 'Авто', url, ...formatHint(item.url) }] : []
 }
 
 function episodeNumber(value: string | null) {

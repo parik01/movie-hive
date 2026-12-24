@@ -5,7 +5,8 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Check, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { selectIsSelectMode, useShallowState } from '@/store'
-import { resumablePlayback, useLibrary } from '@/store/library'
+import { useLibrary } from '@/store/library'
+import { resumePresentation } from './episode-resume'
 import { useAccount } from '@/store/account-state'
 import { useWorkspace } from '@/store/workspace'
 import { showToast } from '@/store/toast'
@@ -13,11 +14,10 @@ import { usePosterRecovery } from '@/utils/poster-recovery'
 import { actorInitials, genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { Film } from '@/vf/utils/films'
 import config from '@/config'
-import { EpisodeProgress } from './episode-progress'
 import { ProgressPill } from './episode-count'
 import { FilmCardPlayback } from './film-card-playback'
 import { FilmSharedCollections } from './film-shared-collections'
-import { getCachedCatalogDetails, loadCatalogBasic, loadCatalogDetails, loadSimilarShelf, type CatalogDetails, type CatalogFilters, type CatalogSummary } from './local-catalog'
+import { catalogEpisodeSnapshot, getCachedCatalogDetails, loadCatalogBasic, loadCatalogCore, loadCatalogDetails, loadSimilarShelf, type CatalogDetails, type CatalogFilters, type CatalogSummary } from './local-catalog'
 import { knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import './film-card.css'
 
@@ -103,8 +103,8 @@ export function FilmCardDialog() {
   const catalogError = filmId !== undefined && failedId === filmId
   const loading = filmId !== undefined && !currentDetails && !catalogError
   const entry = film ? library.films[film.tmdbId] ?? {} : {}
-  const savedPlayback = resumablePlayback(entry)
-  const shouldResume = filmId !== undefined && (requestedResume === filmId || !!resumeFilm && selectedFilm?.tmdbId === filmId)
+  const savedPlayback = resumePresentation(entry,film?.mediaType==='tv',film?.mediaType==='tv'?catalogEpisodeSnapshot(film.tmdbId,film.imdbId,{seasonCounts:film.seasonCounts,tvmazeId:film.providerTvmazeId}):[])
+  const shouldResume = !!film && filmId !== undefined && (requestedResume !== undefined && requestedResume === film.tmdbId || !!resumeFilm && selectedFilm?.tmdbId === filmId)
   const related = currentDetails?.related ?? []
   const universe = currentDetails?.cinematicUniverse
   const watchedParts = Number(franchiseWatched(entry)) + related.filter(item => franchiseWatched(library.films[item.id])).length
@@ -154,7 +154,8 @@ export function FilmCardDialog() {
     setDetails(cached?{id,data:cached}:undefined)
     setBasicDetails(undefined)
     setFailedId(undefined)
-    if(!cached && !summary) void loadCatalogBasic(id,AbortSignal.any([request.signal,AbortSignal.timeout(10000)])).then(data=>{if(!request.signal.aborted&&data.film)setBasicDetails({id,data})}).catch(()=>{})
+    if(!cached && !summary) void loadCatalogBasic(id,AbortSignal.any([request.signal,AbortSignal.timeout(10000)])).then(data=>{if(!request.signal.aborted&&data.film)setBasicDetails(previous=>previous?.id===id?previous:{id,data})}).catch(()=>{})
+    if(!cached) void loadCatalogCore(id,AbortSignal.any([request.signal,AbortSignal.timeout(12000)])).then(data=>{if(!request.signal.aborted&&data.film)setBasicDetails({id,data})}).catch(()=>{})
     loadCatalogDetails(id, AbortSignal.any([request.signal, AbortSignal.timeout(12000)]))
       .then(data => {
         if (request.signal.aborted) return
@@ -316,7 +317,7 @@ export function FilmCardDialog() {
               heading?.scrollIntoView({
                 block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
               })
-            }}><Play size={17} aria-hidden='true' />{savedPlayback ? 'Продолжить' : 'Смотреть'}</button><button type='button' className='hive-trailer-button' aria-expanded={trailerOpen} onClick={()=>setTrailerOpen(v=>!v)}><Play size={16} aria-hidden='true'/>Трейлер</button></div>
+            }}><Play size={17} aria-hidden='true' />{savedPlayback ? (savedPlayback.target?'Продолжить · С'+savedPlayback.target.season+' Э'+savedPlayback.target.episode:'Продолжить') : 'Смотреть'}</button><button type='button' className='hive-trailer-button' aria-expanded={trailerOpen} onClick={()=>setTrailerOpen(v=>!v)}><Play size={16} aria-hidden='true'/>Трейлер</button></div>
             {trailerOpen&&<section className='hive-trailer-panel' aria-label='Трейлер'><header><strong>Трейлер</strong><button type='button' aria-label='Закрыть трейлер' onClick={()=>setTrailerOpen(false)}><X size={18}/></button></header>{trailerId?<iframe title={'Трейлер: '+film.title} src={'https://www.youtube-nocookie.com/embed/'+trailerId+'?autoplay=1&rel=0'} allow='autoplay; encrypted-media; picture-in-picture; fullscreen' allowFullScreen referrerPolicy='strict-origin-when-cross-origin'/>:<p>{loading?'Ищем ссылку на трейлер…':verifiedTrailer?'Трейлер доступен на площадке источника.':'В каталоге пока нет подтверждённой ссылки на трейлер.'}</p>}<a href={verifiedTrailer||trailerSearch} target='_blank' rel='noopener noreferrer'>{verifiedTrailer?'Открыть трейлер в новой вкладке':'Найти официальный трейлер'}</a></section>}
             <section className='film-card-personal'>
               <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
@@ -373,8 +374,6 @@ export function FilmCardDialog() {
               <button aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(value => !value)}><FolderPlus size={17} />В коллекцию{membershipCount > 0 && <span className='film-card-count'>{membershipCount}</span>}</button>
               <button type='button' onClick={() => { if (!isCatalogPage) close(); useWorkspace.getState().openInvite(film) }}>Позвать друга</button>
             </div>
-            {film.mediaType === 'tv' && <EpisodeProgress key={film.tmdbId} film={film} watched={entry.watched} progress={entry.progress}
-              save={progress => updateEntry(film.tmdbId, { progress })} />}
             {collectionsOpen && <section className='film-card-collections' aria-label='Коллекции'>
               <h3>Мои коллекции</h3>
               {library.collections.length ? <div className='film-card-collection-list'>{library.collections.map(collection => <label key={collection.id}>
@@ -415,7 +414,7 @@ export function FilmCardDialog() {
             </section>}
             {<section className='film-card-page-player' aria-labelledby='film-card-player-title'>
               <h3 id='film-card-player-title' tabIndex={-1} ref={playerHeadingRef}>Плеер</h3>
-              <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined} autoResume={shouldResume} />
+              <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} onSaveProgress={progress=>updateEntry(film.tmdbId,{progress})} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined} autoResume={shouldResume} />
             </section>}
             {currentDetails && (!!currentDetails.related.length || awardIds.length > 1) && <section className='film-card-universe film-card-franchise' aria-labelledby='film-card-universe-title'>
               <div className='film-card-franchise-header'>

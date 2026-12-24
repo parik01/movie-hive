@@ -1,10 +1,12 @@
+import { catalogEpisodeSnapshot } from '../views/film/view/local-catalog'
+import { resumePresentation } from '../views/film/view/episode-resume'
 import { CatalogBrand } from './catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from './collection-access'
 import { cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from '../views/film/view/cartoon-filters'
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, CheckCheck, ChevronDown, Film as FilmIcon, Heart, Play, Plus, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react'
 import { useAccount } from '@/store/account-state'
-import { collectionColors, latestPlayback, resumablePlayback, selectShowcaseTicket, useLibrary, type Collection, type FilmEntry } from '@/store/library'
+import { collectionColors, selectShowcaseTicket, useLibrary, type Collection, type FilmEntry } from '@/store/library'
 import { destinations, useWorkspace, type WorkspacePage } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
 import { CATALOG_PAGE_SIZE, loadCatalogDetails, loadCatalogPage, lookupCatalog, type CatalogFilters, type CatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
@@ -484,18 +486,14 @@ export function Workspace() {
     .sort(byWatchDate).map(item => new Film(item).backdrop).find(Boolean) : undefined, [profile, saved, library.films, byWatchDate])
   const continueFilms = useMemo(() => profile ? saved.flatMap(item => {
     const entry = library.films[item.id]
-    if (entry?.resumeHidden) return []
-    const playback = resumablePlayback(entry)
-    if (!playback && (!entry?.progress || entry.watched || latestPlayback(entry))) return []
-    const [season, episode] = playback?.[0].split(':').map(Number) ?? []
-    const target = playback?.[1].nextEpisode && playback[1].time === 0 ? playback[1].nextEpisode
-      : season && episode ? { season, episode } : entry?.progress
-    const seconds = playback?.[1].time ?? 0
-    const time = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : ''
-    const label = [target && `Сезон ${target.season} · Серия ${target.episode}`, time].filter(Boolean).join(' · ')
-    const duration = playback?.[1].duration ?? 0
-    const percent = duration > 0 ? Math.min(100, Math.max(0, seconds / duration * 100)) : undefined
-    return [{ item, label, percent, updatedAt: playback?.[1].updatedAt ?? entry?.progressUpdatedAt ?? 0 }]
+    const film=new Film(item)
+    const episodic=film.mediaType==='tv'
+    const resume=resumePresentation(entry,episodic,episodic?catalogEpisodeSnapshot(film.tmdbId,film.imdbId,{seasonCounts:film.seasonCounts,tvmazeId:film.providerTvmazeId}):[])
+    if(!resume)return []
+    const {target,pendingFrom,seconds,percent,updatedAt}=resume
+    const time=seconds?`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`:''
+    const label=[target&&`Сезон ${target.season} · Серия ${target.episode}`,pendingFrom&&`Последняя отметка: С${pendingFrom.season} Э${pendingFrom.episode}`,time].filter(Boolean).join(' · ')
+    return [{item,label,percent,updatedAt}]
   }).sort((a, b) => b.updatedAt - a.updatedAt) : [], [profile, saved, library.films])
   const profileFilms = useMemo(() => {
     if (!profile) return []

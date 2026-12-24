@@ -449,3 +449,24 @@ html:not([data-tv-navigation=true]) .hive-player-surface .hive-player-video:focu
 
 .film-playing-episode{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:10px 0 14px;padding:10px 14px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);background:var(--cinema-surface);font-size:13px;color:var(--cinema-muted)}
 .film-playing-episode strong{color:var(--cinema-ink);font-weight:650;font-variant-numeric:tabular-nums}
+
+/* Wider viewing area on desktop without changing the catalog or the compact mobile card. */
+@media(min-width:1000px){
+ .film-card-page .film-card-scroll{--film-player-sidebar:clamp(190px,17vw,290px);--film-player-gap:clamp(20px,3vw,44px);grid-template-columns:var(--film-player-sidebar) minmax(0,1fr);column-gap:var(--film-player-gap)}
+ .film-card-page .film-card-poster-column{position:relative;top:auto}
+ .film-card-page .film-card-body>.film-card-page-player{box-sizing:border-box;width:calc(100% + var(--film-player-sidebar) + var(--film-player-gap));max-width:none;margin-inline-start:calc(-1 * (var(--film-player-sidebar) + var(--film-player-gap)));position:relative;z-index:1}
+ .film-card-page .film-card-body>.film-card-page-player .hive-player-surface:not([data-theater]):not([data-expanded]):not([data-fullscreen]){max-width:none}
+}
+.film-progress-manual{margin:12px 0;padding:12px;border:1px solid var(--cinema-line);border-radius:10px;background:var(--cinema-raised)}
+.film-progress-manual summary{cursor:pointer;color:var(--cinema-muted);font-weight:600}
+.film-progress-manual .film-card-episode{margin:12px 0 0;padding:0;border:0}
+.film-restart{margin:8px 0 0}
+.hive-player-stage{max-width:none;position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;pointer-events:none;background:#0006;z-index:3;white-space:normal;text-align:center;padding:12px;color:#fff}
+.hive-player-stage button{pointer-events:auto;background:#202020;color:#fff;border:1px solid #ffffff62;border-radius:8px;padding:8px 16px;min-height:38px}
+.hive-player-cast-help{position:absolute;z-index:6;left:12px;right:12px;top:12px;background:#161616eb;color:white;border:1px solid #ffffff44;border-radius:8px;padding:10px 12px;display:flex;align-items:flex-start;gap:12px;font-size:13px;line-height:1.45}
+.hive-player-cast-help span{flex:1;min-width:0}.hive-player-cast-help button{color:white;min-width:32px;min-height:32px;font-size:19px}
+.hive-player-hover-time{display:grid;justify-items:center;gap:4px;white-space:nowrap;max-width:min(160px,35vw)}
+.hive-player-hover-time img{width:128px;max-width:100%;aspect-ratio:16/9;object-fit:contain;background:#111;border-radius:4px}
+/* Theater mode is local to the screen, including cards opened in a modal. */
+.film-card-dialog:not(.film-card-page):has(.hive-player-surface[data-theater]){inset:0;transform:none;width:100%;height:100dvh;max-height:none;border:0;border-radius:0;overflow:visible}
+.film-card-page:has(.hive-player-surface[data-theater]) .film-card-scroll{isolation:auto}

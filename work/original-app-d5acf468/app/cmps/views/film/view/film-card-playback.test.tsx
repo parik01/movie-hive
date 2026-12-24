@@ -6,7 +6,7 @@ import { FilmCardPlayback } from './film-card-playback'
 // Test the real start/reopen entry point with a stubbed player surface.
 // No video, audio, manifest or external service is loaded.
 vi.mock('./player-chrome', () => ({
-  PlayerChrome: ({ available }: { available: boolean }) => <div data-testid='fixture-player'>{available ? 'ready' : 'empty'}</div>,
+  PlayerChrome: ({ available, loading, onCancel }: { available: boolean;loading?:boolean;onCancel?:()=>void }) => <div data-testid='fixture-player'>{available ? 'ready' : 'empty'}{loading&&onCancel&&<button onClick={onCancel}>Отмена</button>}</div>,
 }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 const mummy = new Film({ id: 1304313, tmdb_id: 1304313, title: 'Мумия', original_title: "Lee Cronin's The Mummy", release_year: 2026, tmdb_type: 'movie' })
@@ -33,4 +33,20 @@ describe('movie playback entry point', () => {
     expect(await screen.findByText('ready')).toBeVisible()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+})
+
+it('cancels the lookup and rejects a late response without opening a player',async()=>{
+ const film=new Film({id:42,title:'Fixture',tmdb_type:'movie',release_year:2000})
+ let resolve:(response:Response)=>void=()=>{}
+ const fetchMock=vi.fn().mockImplementation(()=>new Promise<Response>(r=>{resolve=r}))
+ vi.stubGlobal('fetch',fetchMock)
+ render(<FilmCardPlayback film={film}/>)
+ fireEvent.click(screen.getByRole('button',{name:'Смотреть'}))
+ expect(await screen.findByRole('button',{name:'Отмена'})).toBeVisible()
+ await vi.waitFor(()=>expect(fetchMock).toHaveBeenCalledTimes(1))
+ fireEvent.click(screen.getByRole('button',{name:'Отмена'}))
+ expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true)
+ resolve(new Response(JSON.stringify(fixture)))
+ expect(await screen.findByRole('button',{name:'Смотреть'})).toBeEnabled()
+ expect(screen.getByTestId('fixture-player')).toHaveTextContent('empty')
 })

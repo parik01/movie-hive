@@ -5,7 +5,7 @@ import type { CELL_LIMIT, DEVICE_CLASS } from '../vf/consts'
 // Version for migration tracking
 const SETTINGS_VERSION = 1
 
-export type PlaybackQuality = 'auto' | '1080' | '720'
+export type PlaybackQuality = 'auto' | '2160' | '1440' | '1080' | '720'
 export type AudioPreference = 'dub' | 'any' | 'last'
 export type HiveGraphics = 'auto' | 'light' | 'standard' | 'max'
 

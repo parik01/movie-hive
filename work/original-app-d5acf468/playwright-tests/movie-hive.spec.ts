@@ -298,3 +298,36 @@ test('small phone layouts keep filters and pages inside the viewport', async ({p
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
   }
 })
+
+test('shares the episode list and makes the viewing area usable without starting video',async({page})=>{
+  let requests=0
+  await page.route('https://**',route=>route.abort())
+  await page.route('**/api/playback**',route=>route.abort())
+  await page.route('**/api/catalog/item?*',route=>route.fulfill({json:{film:{...fixtures.tv,tmdb_type:'tv',cast:'',overview:'Проверочное описание',tmdb_seasons:'[[1,3],[2,2]]'},related:[]}}))
+  await page.route('**/api/catalog/episodes?*',route=>{requests++;return route.fulfill({json:[{season:1,episode:1,airdate:'2021-01-01'},{season:1,episode:2,airdate:'2021-01-08'},{season:1,episode:3,airdate:'2021-01-15'},{season:2,episode:1,airdate:'2022-01-01'},{season:2,episode:2,airdate:'2022-01-08'}]})})
+  await page.goto('/film/102')
+  await expect(page.getByRole('heading',{name:fixtures.tv.title,exact:true})).toBeVisible()
+  await expect(page.getByText('Отметить последнюю просмотренную серию')).toBeVisible()
+  await expect(page.getByRole('button',{name:'Смотреть серию',exact:true})).toBeVisible()
+  await expect.poll(()=>requests).toBe(1)
+  await page.getByText('Отметить последнюю просмотренную серию').click()
+  await expect(page.getByRole('button',{name:'Сохранить прогресс'})).toBeVisible()
+  const geometry=await page.evaluate(()=>({viewport:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+2,player:document.querySelector('.film-card-page-player')!.getBoundingClientRect().width,heading:document.querySelector('.film-card-heading')!.getBoundingClientRect().width}))
+  expect(geometry.overflow).toBe(false)
+  if(geometry.viewport>=1000)expect(geometry.player).toBeGreaterThan(geometry.heading+100)
+  expect(requests).toBe(1)
+})
+
+test('settings use compact tabs and preserve the original options',async({page})=>{
+  await page.getByRole('button',{name:'Настройки',exact:true}).click()
+  const dialog=page.getByRole('dialog',{name:'Настройки'})
+  await expect(dialog.getByRole('combobox',{name:'Качество по умолчанию'})).toBeVisible()
+  await expect(dialog.getByRole('combobox',{name:'Качество по умолчанию'}).locator('option[value="2160"]')).toBeAttached()
+  await dialog.getByRole('button',{name:'Оформление',exact:true}).click()
+  await expect(dialog.getByRole('combobox',{name:'Тема'})).toBeVisible()
+  await expect(dialog.getByRole('combobox',{name:'Качество по умолчанию'})).not.toBeVisible()
+  await dialog.getByRole('button',{name:'Диагностика',exact:true}).click()
+  await expect(dialog.getByRole('button',{name:'Обновить диагностику плеера'})).toBeVisible()
+  await dialog.getByRole('button',{name:'Улей',exact:true}).click()
+  await expect(dialog.getByRole('combobox',{name:'Качество графики'})).toBeVisible()
+})

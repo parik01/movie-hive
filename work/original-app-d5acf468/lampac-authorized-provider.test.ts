@@ -44,6 +44,7 @@ describe('manual source selection', () => {
     const body = JSON.parse(end.mock.calls[0]?.[0] ?? '{}')
     expect(body.provider).toBe('lordfilm')
     expect(body.sources[0].url).toMatch(/^\/api\/playback-stream\?token=/)
+    expect(body.sources[0].format).toBe('hls')
   })
   it('keeps previously retired providers disabled', async () => {
     const fetchMock = vi.fn()

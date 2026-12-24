@@ -79,3 +79,13 @@ it('reuses a verified lookup only for the same key and before expiry', () => {
   cache.set(key, reply); cache.delete(key)
   expect(cache.get(key)).toBeUndefined()
 })
+
+import { seekThumbnailAt } from './series-playback'
+it('shows only an explicit same-origin image for a known seek interval',()=>{
+ const base='https://movie.example/film/42'
+ const frames=[{start:0,end:10,url:'/thumbs/42.webp'},{start:10,end:20,url:'https://remote.example/wrong.jpg'}]
+ expect(seekThumbnailAt(frames,5,base)).toBe('https://movie.example/thumbs/42.webp')
+ expect(seekThumbnailAt(frames,15,base)).toBeUndefined()
+ expect(seekThumbnailAt(frames,30,base)).toBeUndefined()
+ expect(seekThumbnailAt(undefined,5,base)).toBeUndefined()
+})
