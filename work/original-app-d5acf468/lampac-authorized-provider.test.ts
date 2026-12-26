@@ -100,3 +100,33 @@ describe('movie identity regression', () => {
     expect((await request(99, { imdb_id: 'tt1234', year: 1999 })).status).toBe(200)
   })
 })
+
+// Regression: an episode lookup may return the same allowlisted router with
+// an opaque pathname. No stream requests are performed by these fixtures.
+describe('episodic opaque media metadata', () => {
+  const series = [{ id: -1000019, title: 'Fixture series', original_title: 'Fixture series', imdb_id: 'tt0460681', kind: 'tv', tmdb_type: 'tv', release_year: 2005 }] as unknown as CatalogFilm[]
+  const allowed = 'https://api.rstprgapipt.com/content-router/fixture-episode'
+  async function episodeRequest(url: string, season = 2, episode = 3) {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ type: 'episode', data: [
+      { method: 'play', s: 2, e: 2, url: 'https://api.rstprgapipt.com/content-router/wrong-episode' },
+      { method: 'play', s: season, e: episode, url },
+    ] })))
+    vi.stubGlobal('fetch', fetchMock)
+    const writeHead = vi.fn(), end = vi.fn()
+    await createLampacPlaybackApi(series)({ url: '/api/playback?id=-1000019&provider=veoveo&season=2&episode=3', method: 'GET' } as IncomingMessage, { writeHead, end, destroyed: false } as unknown as ServerResponse, vi.fn())
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    return { status: writeHead.mock.calls[0]?.[0], body: JSON.parse(end.mock.calls[0]?.[0] ?? '{}') }
+  }
+  it('passes the exact episode from the existing trusted router without assuming its format', async () => {
+    expect(await episodeRequest(allowed)).toEqual({ status: 200, body: { provider: 'veoveo', sources: [{ label: 'Авто', url: allowed }] } })
+  })
+  it('retains the restrictions on hosts, protocols and paths', async () => {
+    for (const url of ['https://example.test/content-router/fixture', 'http://api.rstprgapipt.com/content-router/fixture', 'https://api.rstprgapipt.com:8443/content-router/fixture', 'https://user@api.rstprgapipt.com/content-router/fixture', 'https://api.rstprgapipt.com/other/fixture']) {
+      expect((await episodeRequest(url)).status).toBe(404)
+    }
+  })
+  it('does not accept an unrelated season or episode', async () => {
+    expect((await episodeRequest(allowed, 1, 3)).status).toBe(404)
+    expect((await episodeRequest(allowed, 2, 4)).status).toBe(404)
+  })
+})

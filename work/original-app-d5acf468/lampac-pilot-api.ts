@@ -77,8 +77,13 @@ function listSources(item: Stream, provider: string) {
     if (local) return publicStream(local)
     if (typeof value !== 'string' || !URL.canParse(value)) return
     const url = new URL(value)
-    if (url.protocol !== 'https:' || url.port || url.username || url.password || !url.pathname.endsWith('.m3u8')) return
-    if (provider === 'veoveo' && url.hostname === 'api.rstprgapipt.com') return url.href
+    if (url.protocol !== 'https:' || url.port || url.username || url.password) return
+    // The existing content router can return an opaque path without an HLS
+    // filename. Keep the same host and route boundary; the client probes the
+    // content type when the path does not identify a media format.
+    if (provider === 'veoveo' && url.hostname === 'api.rstprgapipt.com' &&
+        (url.pathname.endsWith('.m3u8') || url.pathname.startsWith('/content-router/'))) return url.href
+    if (!url.pathname.endsWith('.m3u8')) return
     if (provider === 'aniliberty' && url.hostname === 'cache.libria.fun') return url.href
     if (provider === 'kodik' && /^p\d+\.solodcdn\.com$/.test(url.hostname)) return url.href
   }
