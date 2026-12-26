@@ -1,0 +1,10 @@
+{
+  "confirmed": [
+    {"id":1788735,"kind":"cartoon","type":"movie","year":2026,"original_title":"Family Guy Happy Hell-o-ween","imdb_id":"tt43665190","source":"https://www.imdb.com/title/tt43665190/","source_id":1788735,"source_property":"P4947","note":"IMDb classifies the exact October 5 special as an episode; preserve the standalone TMDB special card, not the parent-series IMDb.","secondary_source":"https://press.hulu.com/shows/family-guy-halloween-special/"},
+    {"id":1802674,"kind":"cartoon","type":"movie","year":2026,"original_title":"Hot Wheels Let's Race: Attack of the T-Rex","imdb_id":"tt49317723","source":"https://www.imdb.com/title/tt49317723/","source_id":1802674,"source_property":"P4947","secondary_source":"https://www.netflix.com/title/82063750"}
+  ],
+  "unresolved": [
+    {"id":1147411,"reason":"Two distinct public IMDb entries describe the same 2025 TV special; canonical cross-reference not verified.","sources":["https://www.imdb.com/title/tt13701240/","https://www.imdb.com/title/tt39012071/"]},
+    {"id":1750432,"reason":"Two distinct public IMDb entries describe the same 2026 TV special; canonical cross-reference not verified.","sources":["https://www.imdb.com/title/tt37850679/","https://www.imdb.com/title/tt44171293/"]}
+  ]
+}
