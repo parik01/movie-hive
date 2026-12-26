@@ -113,3 +113,23 @@ it('shows a cancellable buffering stage even after a source has been selected',(
  render(<PlayerChrome videoRef={ref} session='buffer' available loading={false} phase='buffering' onCancel={cancel} settings={[]}><video ref={ref}/></PlayerChrome>)
  expect(screen.getByText('Буферизация…')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Отмена'}));expect(cancel).toHaveBeenCalledTimes(1)
 })
+
+// Mobile framing must start with the whole frame even if another device or
+// an earlier session saved the cropping preference.
+it('starts mobile playback uncropped, toggles framing, and keeps custom fullscreen controls',async()=>{
+ const previous=localStorage.getItem('settings')
+ const query=vi.spyOn(window,'matchMedia').mockImplementation(q=>({matches:true,media:q,addListener:vi.fn(),removeListener:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn(),dispatchEvent:vi.fn(),onchange:null}))
+ try{
+  localStorage.setItem('settings',JSON.stringify({version:1,theme:'dark',playedIntro:true,userConfig:{},playbackFill:true}))
+  const {surface,video}=setup()
+  const native=vi.fn();Object.defineProperty(video,'webkitEnterFullscreen',{configurable:true,value:native})
+  const framing=screen.getByRole('button',{name:'Кадрирование'})
+  expect(framing).toHaveAttribute('aria-pressed','false');expect(framing).toHaveTextContent('Целиком');expect(surface).not.toHaveAttribute('data-fill')
+  fireEvent.click(framing);expect(framing).toHaveAttribute('aria-pressed','true');expect(surface).toHaveAttribute('data-fill','true')
+  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Полноэкранный режим'})))
+  expect(native).not.toHaveBeenCalled();expect(surface).toHaveAttribute('data-expanded','true');expect(framing).toBeVisible()
+  fireEvent.click(framing);expect(framing).toHaveAttribute('aria-pressed','false');expect(surface).not.toHaveAttribute('data-fill')
+  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Выйти из полноэкранного режима'})))
+  expect(surface).not.toHaveAttribute('data-expanded');expect(JSON.parse(localStorage.getItem('settings')!).playbackFill).toBe(true)
+ }finally{query.mockRestore();if(previous===null)localStorage.removeItem('settings');else localStorage.setItem('settings',previous)}
+})

@@ -17,6 +17,8 @@ function formatTime(seconds: number) {
   const minutes = Math.floor(total / 60) % 60
   return (hours ? hours + ':' + String(minutes).padStart(2, '0') : String(minutes)) + ':' + String(total % 60).padStart(2, '0')
 }
+// Do not carry a previous cropped desktop frame onto a phone or tablet.
+const compactPlayback = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse), (max-width: 700px)').matches
 export function PlayerChrome({ children, videoRef, session, available, loading, phase, onCancel, previous, next, settings, error, segments, upNext }: {
   children: ReactNode; videoRef: RefObject<HTMLVideoElement | null>; session: string; available: boolean; loading: boolean;
   phase?:PlaybackPhase;onCancel?:()=>void;previous?: PartNavigation; next?: PartNavigation; settings: PlayerSetting[]; error?: string; segments?: Pick<PlaybackSource, 'intro' | 'credits' | 'thumbnails'>;
@@ -39,7 +41,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
   const [theater, setTheater] = useState(false)
   const [pip, setPip] = useState(false)
   const [rate, setRate] = useState(1)
-  const [fill, setFill] = useState(() => !!getPersistentSettings().playbackFill)
+  const [fill, setFill] = useState(() => !compactPlayback() && !!getPersistentSettings().playbackFill)
   const [tracks, setTracks] = useState<TextTrack[]>([])
   const [subtitle, setSubtitle] = useState(-1)
   const [delay, setDelay] = useState(0)
@@ -182,7 +184,9 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
     if (surface.current.requestFullscreen && document.fullscreenEnabled) {
       try { await surface.current.requestFullscreen(); return } catch {}
     }
-    if (video?.webkitEnterFullscreen) {
+    // The native mobile player hides our framing controls; use the in-page
+    // viewport fallback when browser fullscreen is unavailable.
+    if (!compactPlayback() && video?.webkitEnterFullscreen) {
       try { video.controls = true; setNative(true); video.webkitEnterFullscreen(); return }
       catch { video.controls = false; setNative(false) }
     }
@@ -271,7 +275,7 @@ export function PlayerChrome({ children, videoRef, session, available, loading, 
           tracks.forEach((track,i) => { track.mode = i === index ? 'showing' : 'disabled' }); setSubtitle(index)
         }}><option value={-1}>Субт.: выкл.</option>{tracks.map((track,i) => <option key={i} value={i}>{track.label || track.language || 'Дорожка ' + (i+1)}</option>)}</select></label>}
         {subtitle >= 0 && <label className='hive-player-setting'><span>Задержка субтитров</span><select aria-label='Задержка субтитров' value={delay} onChange={event => setDelay(Number(event.target.value))}>{[-3,-2,-1,-.5,0,.5,1,2,3].map(value => <option key={value} value={value}>{value} с</option>)}</select></label>}
-        <button type='button' aria-label='Заполнить экран' aria-pressed={fill} disabled={!available} onClick={() => { setFill(!fill); updatePersistentSetting('playbackFill', !fill) }}>▣</button>
+        <button type='button' className='hive-player-framing' aria-label='Кадрирование' aria-pressed={fill} title={fill ? 'Заполнение экрана с обрезкой · показать кадр целиком' : 'Кадр целиком · заполнить экран с обрезкой'} disabled={!available} onClick={() => { const next = !fill; setFill(next); if (!compactPlayback()) updatePersistentSetting('playbackFill', next); reveal() }}><span aria-hidden='true'>▣</span><span className='hive-player-framing-label'>{fill ? 'Заполнить' : 'Целиком'}</span></button>
         <label className='hive-player-setting hive-player-inline-setting'><span className='sr-only'>Скорость</span><select aria-label='Скорость' value={String(rate)} onChange={event => { if (videoRef.current) videoRef.current.playbackRate = Number(event.target.value) }}>
           {[.5,.75,1,1.25,1.5,1.75,2].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
         {document.pictureInPictureEnabled && <button type='button' aria-pressed={pip} aria-label='Картинка в картинке' disabled={!available} onClick={() => void togglePip()}><PictureInPicture2 size={19}/></button>}
