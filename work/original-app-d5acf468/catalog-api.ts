@@ -14,6 +14,7 @@ import { alternateCatalogQuery, createCatalogFilter, filterCatalog, normalizePer
 import { episodesFromSeasonCounts, fetchProviderEpisodes, knownSeasonCounts, mergeEpisodeLists, mergeSeasonCounts, requestedRangerSeason, isCombinedRangers, selectedRangerCounts, requestedSeriesEpisodes, type CatalogEpisode } from './app/cmps/views/film/view/episode-provider'
 
 import { knownFilmSeriesFor, orderedFilmParts } from './app/cmps/views/film/view/franchise-order'
+import { isLegacyCatalogEntry, legacyFilmGroupFor, relatedAnthologyIds } from './app/cmps/views/film/view/legacy-film-groups'
 
 const universes = [
   { name: 'Паучьи вселенные', ids: [324857, 569094] },
@@ -321,7 +322,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   const personCredits = createPersonCreditsLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
   const knownActors = new Set(catalog.flatMap(f=>String(f.cast||'').split('|').map(normalizePersonName)).filter(Boolean))
   const personMatches = (film:CatalogFilm, keys:Set<string>) => personCreditKeys(film).some(key=>keys.has(key))
-  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&publicRussianAudioVisible(f)&&publicAnimationVisible(f)&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
+  const franchiseSearchCatalog = createCatalogFilter(catalog.filter(f=>!f.catalog_duplicate_of&&!isLegacyCatalogEntry(f.id)&&publicRussianAudioVisible(f)&&publicAnimationVisible(f)&&(visible(f)||!!cinemaUniverseFor(f.id,f.imdb_id,f.tmdb_type,f.tmdb_id,f.tvmaze_id))))
   // Cache full public result order, not individual pages. Personal POSTs never
   // enter this cache. Bound both memory and the lifetime of ranked selections.
   const cartoonIndex=new Map(publicCatalog.filter(f=>f.kind==='cartoon').map(f=>[f.id,cartoonTags(f)]))
@@ -396,8 +397,10 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     return {cinematicUniverse:{key:world.key,title:world.title,items}}
   }
   function seriesFor(id: number) {
-    const known = knownFilmSeriesFor(id)
+    const known = knownFilmSeriesFor(id) ?? legacyFilmGroupFor(id)
     if (known) return { universe: undefined, collection: undefined, known, members: known.ids.flatMap(key => byId.get(key) ?? []) }
+    const anthology = relatedAnthologyIds(id)
+    if(anthology.length)return {universe:undefined,collection:undefined,known:undefined,members:anthology.flatMap(key=>byId.get(key)??[])}
     const universe = universeByFilm.get(id)
     const collection = collectionByFilm[id]
     const members = (universe ? universe.ids.flatMap(key => byId.get(key) ?? []) : (collectionMembers.get(collection) ?? []).filter(item => !knownFilmSeriesFor(item.id)))
@@ -446,6 +449,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       case '/api/catalog/episodes': {
         const film = canonicalById(id)
         if (!film) return send([], 404)
+        if(isLegacyCatalogEntry(film.id))return send([])
         if (film.tmdb_type === 'movie' || (film.tmdb_type !== 'tv' && film.kind !== 'tv' && film.kind !== 'anime')) return send([])
         return void loadEpisodes(film).then(episodes => { if (!response.destroyed) send(episodes) })
           .catch(() => { if (!response.destroyed) send({ error: 'Episode provider unavailable' }, 502) })
@@ -576,7 +580,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
         const film = canonicalById(id)
         const { universe, members, known } = seriesFor(film?.id ?? id)
         if (!film) return send({ film: null, related: members.filter(item => item.id !== id && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }) })
-        if (param('basic') === '1') return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== (film?.id ?? id) && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
+        if (param('basic') === '1' || isLegacyCatalogEntry(film.id)) return send({ film, ...cinematicShelf(film), related: members.filter(item => item.id !== (film?.id ?? id) && publicAnimationVisible(item) && publicRussianAudioVisible(item)).map(summarize), ...(universe && { universe: universe.name }), ...(known && { collectionName: known.title }) })
         return void Promise.all([loadExtra(film),loadRussianPlot(film),loadCredits(film),loadTvIdentity(film)]).then(async ([extra, russianPlot, credits, identity]) => {
           let parts = members
           if (!known && !universe && Number(extra.tmdb_collection_id) > 0)

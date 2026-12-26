@@ -1,6 +1,7 @@
 import { cartoonTags } from './cartoon-filters'
 import type { CatalogSummary } from './local-catalog'
 import { curatedFranchiseIds } from './curated-franchises'
+import {isLegacyCatalogEntry} from './legacy-film-groups'
 // Public discovery policy. Never delete archived entries or personal library data.
 export const EARLIEST_MOVIE_YEAR = 1970
 export const ERA_POLICY = '1970-curated-movies-v2'
@@ -60,6 +61,7 @@ export function publicAnimationVisible(film: MovieRecord) {
 // Public movie and animation discovery policies; preserve archived library data.
 // Archived records remain accessible by ID, import, franchise and personal shelves.
 export function publicMovieVisible(film: MovieRecord) {
+  if(isLegacyCatalogEntry(film.id))return false
   if (!publicRussianAudioVisible(film) || !publicAnimationVisible(film)) return false
   if (film.tmdb_type === 'tv' || (film.kind !== 'movie' && (film.kind || film.tmdb_type !== 'movie'))) return true
   if (curatedFranchiseIds.has(film.id) || film.editorial_classic === 1) return true
