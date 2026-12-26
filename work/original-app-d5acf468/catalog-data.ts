@@ -11,6 +11,7 @@ import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { cinemaUniverses } from './app/cmps/views/film/view/cinema-universes'
 import { extraSeriesIdentities } from './app/cmps/views/film/view/connected-stories'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
+import { restoreImportedTvmazeIds, applyVerifiedSeasonSnapshots, type VerifiedSeasonSnapshot } from './catalog-season-metadata'
 
 
 // A frozen list of metadata-only identity cross-references. Never replace a
@@ -708,9 +709,19 @@ export function loadCatalogData(workRoot: URL) {
   const rebelGroup=localCatalog.find(f=>f.id===-1070770&&f.tmdb_type==='tv'&&Number(f.tvmaze_id)===70770&&f.imdb_id==='tt14998742'&&f.original_title==='Rebel Moon')
   if(rebelGroup){rebelGroup.imdb_id='';rebelGroup.title='Мятежная Луна (серия фильмов)';rebelGroup.source_identity_metadata='https://www.tvmaze.com/shows/70770/rebel-moon'}
   const identityPath=new URL('catalog-data/catalog-identity-enrichment.json',workRoot)
-  if(existsSync(identityPath))applyVerifiedCatalogIdentities(localCatalog,JSON.parse(readFileSync(identityPath,'utf8')) as CatalogIdentityRecord[])
+  const verifiedIdentities=existsSync(identityPath)?JSON.parse(readFileSync(identityPath,'utf8')) as CatalogIdentityRecord[]:[]
+  applyVerifiedCatalogIdentities(localCatalog,verifiedIdentities)
   const specialIdentityPath=new URL('catalog-data/catalog-special-identity-audit.json',workRoot)
   if(existsSync(specialIdentityPath))applyVerifiedCatalogIdentities(localCatalog,(JSON.parse(readFileSync(specialIdentityPath,'utf8')) as {confirmed:CatalogIdentityRecord[]}).confirmed)
+  // Read the original import rows afresh; the assembled rows are mutated by
+  // later enrichments and cannot serve as independent identity evidence.
+  const rawTvmazeRows=['expansion-tvmaze','historical-series-tvmaze'].flatMap(name=>{
+    const path=new URL('catalog-data/'+name+'.json',workRoot)
+    return existsSync(path)?JSON.parse(readFileSync(path,'utf8')) as CatalogFilm[]:[]
+  })
+  restoreImportedTvmazeIds(localCatalog,rawTvmazeRows,verifiedIdentities)
+  const verifiedSeasonPath=new URL('catalog-data/catalog-season-snapshot.json',workRoot)
+  if(existsSync(verifiedSeasonPath))applyVerifiedSeasonSnapshots(localCatalog,JSON.parse(readFileSync(verifiedSeasonPath,'utf8')) as VerifiedSeasonSnapshot[])
   const posterPath=new URL('catalog-data/catalog-poster-enrichment.json',workRoot)
   if(existsSync(posterPath))applyVerifiedCatalogPosters(localCatalog,JSON.parse(readFileSync(posterPath,'utf8')) as CatalogPosterRecord[])
   const hiveOnly = [423204].flatMap(id => {
