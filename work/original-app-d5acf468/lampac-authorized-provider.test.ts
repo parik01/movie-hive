@@ -156,3 +156,21 @@ describe('Russian-dub inventory regression',()=>{
   expect((await request(label,'http://127.0.0.1:19118/proxy/fixture.m3u8',1999)).status).toBe(404)
  })
 })
+
+describe('playback lookup error classification', () => {
+  const film = { id: 21, tmdb_id: 21, title: 'Fixture title', original_title: 'Fixture title', kind: 'movie', tmdb_type: 'movie', release_year: 2020 } as unknown as CatalogFilm
+  async function check(response: () => Response) {
+    vi.stubGlobal('fetch', vi.fn(async () => response()))
+    const writeHead = vi.fn(), end = vi.fn()
+    await createLampacPlaybackApi([film])({ url: '/api/playback?id=21&provider=veoveo', method: 'GET' } as IncomingMessage, { writeHead, end, destroyed: false } as unknown as ServerResponse, vi.fn())
+    return { status: writeHead.mock.calls[0]?.[0], body: JSON.parse(end.mock.calls[0]?.[0] ?? '{}') }
+  }
+  it('distinguishes upstream errors and malformed replies from a confirmed empty lookup', async () => {
+    for (const status of [408, 429, 500, 503]) {
+      expect(await check(() => new Response(null, { status }))).toMatchObject({ status: 503, body: { code: 'source_unavailable' } })
+    }
+    expect(await check(() => new Response('not json'))).toMatchObject({ status: 503, body: { code: 'source_unavailable' } })
+    expect((await check(() => new Response(null, { status: 404 }))).status).toBe(404)
+    expect((await check(() => new Response(JSON.stringify({ type: 'movie', data: [] })))).status).toBe(404)
+  })
+})

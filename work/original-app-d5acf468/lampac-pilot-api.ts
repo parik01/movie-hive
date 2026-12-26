@@ -103,8 +103,10 @@ function episodeNumber(value: string | null) {
 
 async function lookup(url: URL, signal: AbortSignal): Promise<PlaybackResult | null> {
   const response = await fetch(url, { redirect: 'error', signal })
-  if (response.status >= 500) throw new Error('Playback lookup failed')
-  return response.ok ? response.json().catch(() => null) : null
+  if (response.status === 404 || response.status === 204) return null
+  if (!response.ok) throw new Error('Playback lookup failed')
+  // An invalid or empty JSON response is a service failure, not proof of absence.
+  return await response.json()
 }
 
 async function followMovieMatch(result: PlaybackResult | null, path: string, titles: string[], year: string, signal: AbortSignal) {
@@ -302,6 +304,7 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
     const dubbedOnly = film.kind === 'movie' || film.kind === 'cartoon'
     let fallback: { sources: ReturnType<typeof listSources>; provider: string; verifiedReleaseYear?: number; verifiedMovie?: VerifiedMovie } | undefined
     let completedLookup = false
+    let lookupFailed = false
     for (const provider of providers) {
       if (response.destroyed) return
       // VeoVeo currently returns the 2016 animation for the remake's TMDB ID.
@@ -362,11 +365,13 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
             fallback ??= reply
           }
         } catch {
+          lookupFailed = true
           // A failed lookup must not prevent the next provider from responding.
         }
       }
     }
     if (fallback) return send(200, fallback)
+    if (lookupFailed) return send(503, { error: 'Источник временно недоступен или вернул некорректный ответ. Повторите запрос позже.', code: 'source_unavailable' })
     if (isResidentEvilRemake) return send(404, { error: 'Не найден подтверждённый источник фильма «Обитель зла» (2026). Старый фильм не будет воспроизводиться.' })
     if (isMoanaRemake) return send(404, { error: 'Видео для «Моаны» (2026) пока недоступно.' })
     if (requiresVerification && completedLookup) return send(404, { error: 'Источник не подтвердил именно этот фильм. Другая версия не будет воспроизводиться.' })
