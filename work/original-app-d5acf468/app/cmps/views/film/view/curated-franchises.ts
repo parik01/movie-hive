@@ -238,7 +238,8 @@ export const curatedFranchises: readonly {key:string;title:string;ids:readonly n
     "title": "Миньоны",
     "ids": [
       211672,
-      438148
+      438148,
+      1315772
     ],
     "seriesIds": []
   },
@@ -495,6 +496,8 @@ export const curatedFranchises: readonly {key:string;title:string;ids:readonly n
 ]
 export const curatedFranchiseMovies: CatalogFilm[] = [
   ...groupedFilmMovies,
+  // Wikidata Q114589148: exact TMDB 945729 and IMDb tt22687790 (2023).
+  {id:945729,tmdb_id:945729,tmdb_type:'movie',kind:'movie',title:'Призраки в Венеции',original_title:'A Haunting in Venice',release_year:2023,imdb_id:'tt22687790',genres:'Mystery, Thriller, Crime',director:'Kenneth Branagh',cast:'Kenneth Branagh|Michelle Yeoh|Tina Fey|Jamie Dornan|Kelly Reilly',runtime:103,overview:'После войны Эркюль Пуаро живёт в Венеции. Убийство во время спиритического сеанса заставляет сыщика вернуться к расследованиям.',poster_url:'https://thumb.wikimedia.org/wikipedia/ru/thumb/9/94/%D0%9F%D1%80%D0%B8%D0%B7%D1%80%D0%B0%D0%BA%D0%B8_%D0%B2_%D0%92%D0%B5%D0%BD%D0%B5%D1%86%D0%B8%D0%B8_%28%D1%84%D0%B8%D0%BB%D1%8C%D0%BC%2C_2023%29.webp/500px-%D0%9F%D1%80%D0%B8%D0%B7%D1%80%D0%B0%D0%BA%D0%B8_%D0%B2_%D0%92%D0%B5%D0%BD%D0%B5%D1%86%D0%B8%D0%B8_%28%D1%84%D0%B8%D0%BB%D1%8C%D0%BC%2C_2023%29.webp',source_wikipedia:'https://ru.wikipedia.org/wiki/Призраки_в_Венеции',source_identity_metadata:'https://www.wikidata.org/wiki/Q114589148',search_aliases:'Эркюль Пуаро|A Haunting in Venice|Призраки в Венеции'},
   {"id":359246,"tmdb_id":359246,"tmdb_type":"movie","kind":"movie","title":"Дом ада","original_title":"Hell House LLC","imdb_id":"tt4267026","release_year":2015,"release_date":"2015-10-16","genres":"Horror, Mystery","original_language":"en","runtime":93,"cast":"Ryan Jennifer Jones|Danny Bellini|Gore Abrams|Jared Hacker|Adam Schneider|Alice Bahlke","director":"Stephen Cognetti","overview":"Съёмочная группа возвращается в заброшенный отель, чтобы выяснить причины трагедии, случившейся во время открытия аттракциона ужасов. Найденные записи раскрывают загадки прошлого отеля.","poster_path":"/xUSCQEbbAy3Lv6r00RfXtdxhRDX.jpg","backdrop_path":"/yIxnn3tcSwHe0DXvvQ3dfFVEPSR.jpg","search_aliases":"Hell House LLC|Дом ада|Отель Абаддон|Отель Аббадон|Отель Аббаддон|Abaddon Hotel|ООО Дом ада","source_metadata":"https://www.imdb.com/title/tt4267026/"},
   {"id":532973,"tmdb_id":532973,"tmdb_type":"movie","kind":"movie","title":"Дом ада 2: Отель «Абаддон»","original_title":"Hell House LLC II: The Abaddon Hotel","imdb_id":"tt8707374","release_year":2018,"release_date":"2018-09-20","genres":"Horror, Mystery","original_language":"en","runtime":89,"cast":"Vasile Flutur|Jillian Geurts|Joy Shatz|Dustin Austin|Kyle Ingleman","director":"Stephen Cognetti","overview":"Журналистка Джессика Фокс собирает команду для нового расследования в отеле «Абаддон», где сохранились улики исчезновения предыдущей съёмочной группы.","poster_path":"/sFPkQLUq8wmNOL2XMow4WF5tOpu.jpg","backdrop_path":"/8X2ldTImcNyBAnFs0JSDaetNnCz.jpg","search_aliases":"Hell House LLC|Дом ада|Отель Абаддон|Отель Аббадон|Отель Аббаддон|Abaddon Hotel|Дом ада 2|Дом ада. 2 Отель Абаддон|ООО Дом ада 2","source_metadata":"https://www.imdb.com/title/tt8707374/"},
   {"id":614722,"tmdb_id":614722,"tmdb_type":"movie","kind":"movie","title":"Дом ада 3: Озеро огня","original_title":"Hell House LLC III: Lake of Fire","imdb_id":"tt10675136","release_year":2019,"release_date":"2019-09-19","genres":"Horror, Mystery","original_language":"en","runtime":86,"cast":"Gabriel Chytry|Elizabeth Vermilyea|Sam Kazzi|Ryan Jennifer Jones|Theodore Bouloukos","director":"Stephen Cognetti","overview":"Новый владелец отеля «Абаддон» готовит там театральное представление. Журналистская команда наблюдает за репетициями и замечает тревожные события.","poster_path":"/gchygJq6AnzGFg0uYRDKn7mqsyU.jpg","backdrop_path":"/gKfmVuT9WIKZrpAlR8a8vIVEBGJ.jpg","search_aliases":"Hell House LLC|Дом ада|Отель Абаддон|Отель Аббадон|Отель Аббаддон|Abaddon Hotel|Дом ада 3|Дом ада. 3 Озеро огня|Озеро огня","source_metadata":"https://www.imdb.com/title/tt10675136/"},
@@ -1864,4 +1867,4 @@ export const curatedFranchiseMovies: CatalogFilm[] = [
   }
 ]
 export const franchiseSearchAliases: Record<number,string> = {"2300":"Космический джем|Космический джэм|Space Jam","379686":"Космический джем|Космический джэм|Space Jam|Space Jam: A New Legacy","679":"Чужие","871":"Планета обезьян","1685":"Под планетой обезьян","1688":"Завоевание планеты обезьян","1705":"Битва за планету обезьян","49018":"Астрал","61791":"Восстание планеты обезьян"}
-export const curatedFranchiseIds = new Set<number>([...curatedFranchises.flatMap(group=>group.ids),176,215,214,663,11917,22804,41439,298250,602734,951491,49018,91586,280092,406563,614479,1291595])
+export const curatedFranchiseIds = new Set<number>([...curatedFranchises.flatMap(group=>group.ids),945729,176,215,214,663,11917,22804,41439,298250,602734,951491,49018,91586,280092,406563,614479,1291595])

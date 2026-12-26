@@ -26,7 +26,7 @@ const archivedAnimationIds = new Set([72478,13535,19035])
 const archivedAnimationImdb = new Set(['tt1808454','tt0441787','tt0084362'])
 const preservedShorts = new Set([14518,399106,53565,45665,88018,34463,58159])
 // Identified franchise/holiday specials in the existing catalog, independent of votes.
-const preservedAnimationSpecials = new Set([1716604,1780407,1802674,1788735,1750432,1488195,1147411,1550797])
+const preservedAnimationSpecials = new Set([1716604,1780407,1802674,1788735,1750432,1488195,1147411,1550797,1203329,438747,15567,21316])
 export function publicAnimationVisible(film: MovieRecord) {
   if (archivedAnimationIds.has(film.id) || archivedAnimationImdb.has(String(film.imdb_id))) return false
   if (film.kind !== 'cartoon') return true

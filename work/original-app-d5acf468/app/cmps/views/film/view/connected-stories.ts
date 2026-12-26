@@ -329,16 +329,23 @@ export const connectedStories: Group[] = [
   {key:'westeros',title:'Мир Вестероса',members:[{id:-1000082,imdb:'tt0944947',role:'Основной сериал'},{id:1000094997,imdb:'tt11198330',role:'Приквел'},{id:1000224372,imdb:'tt27497448',role:'Приквел'}]},
   {key:'walking-dead',title:'Ходячие мертвецы',members:[show('tt1520211','Основной сериал'),show('tt3743822','Спин-офф'),show('tt18546730','Спин-офф'),show('tt13062500','Спин-офф'),show('tt9859436','Спин-офф')]},
   {key:'yellowstone',title:'Вселенная Йеллоустоуна',members:[show('tt4236770','Основной сериал'),show('tt13991232','Приквел'),show('tt18335752','Приквел'),tvmaze(84526,'Спин-офф')]},
-  {key:'star-wars',title:'Звёздные войны',members:[...([11,1891,1892,1893,1894,1895,140607,181808,181812].map(id=>movie(id))),movie(330459,'Спин-офф'),movie(348350,'Спин-офф'),show('tt8111088','Сериал'),show('tt9253284','Сериал'),show('tt13622776','Сериал'),show('tt8466564','Сериал'),show('tt0458290','Мультсериал'),show('tt2930604','Мультсериал'),show('tt12708542','Мультсериал'),show('tt20600980','Сериал')]},
+  {key:'star-wars',title:'Звёздные войны',members:[...([11,1891,1892,1893,1894,1895,140607,181808,181812].map(id=>movie(id))),movie(330459,'Спин-офф'),movie(348350,'Спин-офф'),show('tt8111088','Сериал'),show('tt9253284','Сериал'),show('tt13622776','Сериал'),show('tt8466564','Сериал'),show('tt0458290','Мультсериал'),show('tt2930604','Мультсериал'),show('tt12708542','Мультсериал'),show('tt20600980','Сериал'),show('tt13668894','Сериал'),show('tt12262202','Сериал'),show('tt36594331','Мультсериал'),show('tt32019314','Мультсериал'),show('tt20674124','Мультсериал'),show('tt20723374','Мультсериал'),show('tt8336340','Мультсериал'),movie(12180,'Анимационный фильм')]},
   {key:'kung-fu-panda',title:'Кунг-фу Панда',members:[movie(9502),movie(49444),movie(140300),movie(1011985),show('tt1545214','Мультсериал'),show('tt18783984','Мультсериал')]},
   {key:'shrek',title:'Мир Шрека',members:[movie(808),movie(809),movie(810),movie(10192),movie(417859,'Спин-офф'),movie(315162,'Продолжение спин-оффа')]},
   {key:'madagascar',title:'Мадагаскар',members:[movie(953),movie(10527),movie(80321),movie(270946,'Спин-офф'),show('tt0892700','Мультсериал'),show('tt3807022','Мультсериал')]},
   {key:'dragons',title:'Как приручить дракона',members:[movie(10191),movie(82702),movie(166428),movie(638507,'Спецвыпуск'),show('tt2325846','Мультсериал')]},
-  {key:'despicable-me',title:'Гадкий я и Миньоны',members:[movie(20352),movie(93456),movie(324852),movie(519182),movie(211672,'Спин-офф'),movie(438148,'Спин-офф')]},
+  {key:'despicable-me',title:'Гадкий я и Миньоны',members:[movie(20352),movie(93456),movie(324852),movie(519182),movie(211672,'Спин-офф'),movie(438148,'Спин-офф'),movie(1315772,'Продолжение спин-оффа')]},
   {key:'rocky',title:'Рокки и Крид',members:[movie(1366),movie(1367),movie(1371),movie(1374),movie(1375),movie(1246),movie(312221,'Спин-офф'),movie(480530,'Продолжение спин-оффа'),movie(677179,'Продолжение спин-оффа')]},
   {key:'ice-age-world',title:'Вселенная Ледникового периода',members:[movie(425),movie(950),movie(8355),movie(57800),movie(278154),movie(774825,'Спин-офф')]},
   {key:'boss-baby-world',title:'Вселенная Босса-молокососа',members:[movie(295693),movie(459151),{...tvmaze(35181,'Мультсериал'),imdb:'tt7741824'},tvmaze(61910,'Продолжение мультсериала')]},
   {key:'spongebob-world',title:'Вселенная Губки Боба',members:[movie(11836),movie(228165),movie(400160),movie(991494),show('tt0206512','Основной мультсериал'),{...tvmaze(42437,'Спин-офф'),imdb:'tt10436284'}]},
+  // Shared worlds are broader than sequential film collections. Label spin-offs
+  // and alternate movie cycles explicitly instead of merging their watch order.
+  {key:'monsterverse',title:'Вселенная MonsterVerse',members:[movie(124905),movie(293167,'Самостоятельная история Конга'),movie(373571),movie(399566,'Кроссовер'),movie(823464,'Кроссовер'),show('tt17220216','Сериал')]},
+  {key:'fast-furious-world',title:'Вселенная Форсажа',members:[...[9799,584,9615,13804,51497,82992,168259,337339,385128,385687].map(id=>movie(id)),movie(384018,'Спин-офф')]},
+  {key:'men-in-black-world',title:'Вселенная Людей в чёрном',members:[movie(607),movie(608),movie(41154),movie(479455,'Отдельная история')]},
+  {key:'oceans-world',title:'Вселенная друзей Оушена',members:[movie(161),movie(163),movie(298),movie(402900,'Спин-офф')]},
+  {key:'transformers-live-world',title:'Трансформеры · игровые фильмы',members:[...[1858,8373,38356,91314,335988].map(id=>movie(id,'Оригинальная киносага')),movie(424783,'Новая киносага'),movie(667538,'Продолжение новой киносаги')]},
   {key:'john-wick',title:'Джон Уик',members:[movie(245891),movie(324552),movie(458156),movie(603692),movie(541671,'Спин-офф'),show('tt6486762','Приквел-сериал')]},
 ]
 const matchesStory = (member: Story, film: Pick<CatalogSummary,'id'> & { imdb_id?: unknown }) => member.id === film.id || !!member.aliases?.includes(film.id) || (!!member.imdb && member.imdb === film.imdb_id)
