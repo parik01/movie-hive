@@ -815,6 +815,8 @@ verifiedUniverseAdditions.push(...[
     "kind": "cartoon",
     "genres": "Animation, Adventure, Fantasy",
     "cast": "",
+    "poster_path": "/zj82L9maBSW6CAVZltBoFBSuTk1.jpg",
+    "source_poster": "https://movie.best-item.co.jp/movie/438747",
     "search_aliases": "Рапунцель: До и после|Tangled Before Ever After"
   }
 ] as CatalogFilm[])
