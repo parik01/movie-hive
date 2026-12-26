@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Readable } from 'node:stream'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
 import { streamFormat } from './app/cmps/views/film/view/playback-performance'
-import { isRejectedRelease, isRussianDub } from './app/utils/playback-audio'
+import { hasListedRussianDub, isRejectedRelease, isRussianDub, isTheaterAudio } from './app/utils/playback-audio'
 import { checkMovieIdentity, needsMovieIdentity, normalizeMovieTitle, type MovieIdentity, type ProviderMovieIdentity, type VerifiedMovie } from './app/cmps/views/film/view/movie-identity'
 
 const lampac = new URL(process.env.MOVIE_HIVE_LAMPAC_ORIGIN ?? 'http://127.0.0.1:19118').origin
@@ -344,8 +344,12 @@ export function createLampacPlaybackApi(catalog: CatalogFilm[]) {
             // Film titles may contain words that also occur in release tags. Check the provider's track label only.
             const audioLabel = [typeof item.translate === 'string' ? item.translate : '', item.title?.match(/\(([^()]*)\)\s*$/u)?.[1]]
               .filter(Boolean).join(' ')
-            const dubbed = isRussianDub(audioLabel)
-            if (dubbedOnly && isRejectedRelease(audioLabel)) continue
+            // A structured track-list label may explicitly advertise Russian dub
+            // plus other languages. Keep foreign-only and cinema releases out;
+            // do not weaken the identity checks or the allowed stream origins.
+            const listedRussianDub = !isTheaterAudio(audioLabel) && hasListedRussianDub(item.translate)
+            const dubbed = isRussianDub(audioLabel) || listedRussianDub
+            if (dubbedOnly && isRejectedRelease(audioLabel) && !listedRussianDub) continue
             if (provider === 'veoveo' && film.id === 569094 && !dubbed) continue
             let stream: Stream | null = item
             if (provider === 'kodik') stream = await resolveKodikStream(item, path, signal)

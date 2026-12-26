@@ -130,3 +130,29 @@ describe('episodic opaque media metadata', () => {
     expect((await episodeRequest(allowed, 2, 4)).status).toBe(404)
   })
 })
+
+// The metadata fixture lists multiple distinct translations. It never loads
+// media or contacts an external provider.
+describe('Russian-dub inventory regression',()=>{
+ const movie=[{id:4242,tmdb_id:4242,title:'Synthetic film',original_title:'Synthetic film',kind:'movie',tmdb_type:'movie',release_year:2000,imdb_id:'tt1234567'}] as unknown as CatalogFilm[]
+ async function request(translate:string,url='http://127.0.0.1:19118/proxy/fixture.m3u8',year=2000){
+  const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({type:'movie',year,data:[{method:'play',translate,url}]})))
+  vi.stubGlobal('fetch',fetchMock)
+  const writeHead=vi.fn(),end=vi.fn()
+  await createLampacPlaybackApi(movie)({url:'/api/playback?id=4242&provider=lordfilm',method:'GET'} as IncomingMessage,{writeHead,end,destroyed:false} as unknown as ServerResponse,vi.fn())
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  return {status:writeHead.mock.calls[0]?.[0],body:JSON.parse(end.mock.calls[0]?.[0]??'{}')}
+ }
+ it('keeps the existing allowed source when an independently labelled Russian dub is available',async()=>{
+  const reply=await request('Рус. Дублированный, Омикрон (укр), Eng.Original')
+  expect(reply.status).toBe(200);expect(reply.body.sources).toHaveLength(1)
+ })
+ it('continues to reject foreign-only, ambiguous audio and cinema audio',async()=>{
+  for(const label of ['English original, Украинский дубляж','Русский дубляж (English original), Eng.Original','Русский дубляж HDTS, English original','Дублированный, Eng.Original'])expect((await request(label)).status).toBe(404)
+ })
+ it('does not relax host or film identity restrictions',async()=>{
+  const label='Русский дубляж, English original'
+  expect((await request(label,'https://untrusted.example/fixture.m3u8')).status).toBe(404)
+  expect((await request(label,'http://127.0.0.1:19118/proxy/fixture.m3u8',1999)).status).toBe(404)
+ })
+})

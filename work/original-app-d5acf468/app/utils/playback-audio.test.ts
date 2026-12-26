@@ -36,3 +36,9 @@ it('recognizes Russian voice-over labels with missing language metadata',()=>{
  expect(selectAudioTrack([foreign,rus],0,'dub')).toEqual(rus)
  expect(selectAudioTrack([foreign,rus,dub],0,'dub')).toEqual(dub)
 })
+
+import {hasListedRussianDub} from './playback-audio'
+it('accepts a separately advertised clean Russian dub in a multilingual inventory',()=>{
+ for(const label of ['Рус. Дублированный, Позитив-Мультимедиа, Так Треба Продакшн, Омикрон (укр), Eng.Original','Русский дубляж / English original','Russian dubbed; English original'])expect(hasListedRussianDub(label)).toBe(true)
+ for(const label of ['English original, Украинский дубляж','Русский, английский дубляж','Русский дубляж (англ, укр), English original','Русский дубляж (французский), English original','Дублированный, Eng.Original','Русский дубляж HDTS, English original','Русский дубляж, Cinema audio','Русский закадровый, English original','Русский дубляж (English original','Русский дубляж','Русский дубляж (English original)','English original'])expect(hasListedRussianDub(label)).toBe(false)
+})
