@@ -12,6 +12,52 @@ import { cinemaUniverses } from './app/cmps/views/film/view/cinema-universes'
 import { extraSeriesIdentities } from './app/cmps/views/film/view/connected-stories'
 import { mergeSeasonCounts } from './app/cmps/views/film/view/episode-provider'
 
+
+// A frozen list of metadata-only identity cross-references. Never replace a
+// valid identity or change a local card ID, and reject conflicting candidates.
+export type CatalogIdentityRecord = {id:number;kind:string;type:string;year:number;original_title:string;imdb_id:string;source:string;source_id:number;source_property:'P4947'|'P4983'|'P8600'}
+export function applyVerifiedCatalogIdentities(catalog: CatalogFilm[], records: CatalogIdentityRecord[]) {
+  const byId = new Map(catalog.map(film => [film.id,film]))
+  const valid = (value:unknown) => /^tt\d{5,12}$/.test(String(value??''))
+  const used = new Set(catalog.filter(film => !film.catalog_duplicate_of && valid(film.imdb_id)).map(film => String(film.imdb_id)))
+  const counts = new Map<string,number>(), localCounts = new Map<number,number>()
+  for(const record of records){counts.set(record.imdb_id,(counts.get(record.imdb_id)??0)+1);localCounts.set(record.id,(localCounts.get(record.id)??0)+1)}
+  let applied=0
+  for(const record of records){
+    const film=byId.get(record.id)
+    if(!film||film.catalog_duplicate_of||valid(film.imdb_id)||!valid(record.imdb_id)||used.has(record.imdb_id)||counts.get(record.imdb_id)!==1||localCounts.get(record.id)!==1)continue
+    if(film.kind!==record.kind||film.tmdb_type!==record.type||Number(film.release_year)!==record.year||film.original_title!==record.original_title)continue
+    if(!Number.isSafeInteger(record.source_id)||record.source_id<1||!/^https:\/\/(?:www\.wikidata\.org\/wiki\/Q\d+|www\.imdb\.com\/title\/tt\d+\/?|www\.tvmaze\.com\/shows\/\d+|www\.themoviedb\.org\/(?:movie|tv)\/\d+)$/u.test(record.source))continue
+    if(record.source.startsWith('https://www.imdb.com/title/')&&record.source.replace(/\/$/,'')!=='https://www.imdb.com/title/'+record.imdb_id)continue
+    if(record.source.startsWith('https://www.tvmaze.com/shows/')&&(record.source_property!=='P8600'||record.source!=='https://www.tvmaze.com/shows/'+record.source_id))continue
+    const maze=Number(film.tvmaze_id)||(film.id<=-1000000&&film.id>-2000000?-1000000-film.id:0)
+    const anchored=record.source_property==='P4947'?film.tmdb_type==='movie'&&Number(film.tmdb_id)===record.source_id:record.source_property==='P4983'?film.tmdb_type==='tv'&&Number(film.tmdb_id)===record.source_id:record.source_property==='P8600'&&film.tmdb_type==='tv'&&maze===record.source_id
+    if(!anchored)continue
+    film.imdb_id=record.imdb_id;film.source_identity_metadata=record.source
+    used.add(record.imdb_id);applied++
+  }
+  return applied
+}
+
+
+// Verified poster links are a fallback for missing artwork only. Keep the
+// original poster when it is present, and bind each link to exact movie metadata.
+export type CatalogPosterRecord={id:number;imdb_id:string;year:number;original_title:string;source:string;poster_url:string}
+export function applyVerifiedCatalogPosters(catalog:CatalogFilm[],records:CatalogPosterRecord[]){
+  const byId=new Map(catalog.map(f=>[f.id,f]));let applied=0
+  for(const record of records){
+    const film=byId.get(record.id)
+    if(!film||film.catalog_duplicate_of||film.tmdb_type!=='movie'||film.imdb_id!==record.imdb_id||Number(film.release_year)!==record.year||film.original_title!==record.original_title||film.poster_path||(film.poster_url&&film.poster_url!=='/api/catalog/poster?id='+film.id))continue
+    try{
+      const poster=new URL(record.poster_url),source=new URL(record.source)
+      if(poster.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(poster.hostname)||poster.username||poster.password||poster.port||poster.search||poster.hash||!/^\/wikipedia\//.test(poster.pathname)||! /\.(?:jpg|jpeg|png|webp)$/i.test(poster.pathname))continue
+      if(source.protocol!=='https:'||!['ru.wikipedia.org','en.wikipedia.org'].includes(source.hostname)||!source.pathname.startsWith('/wiki/')||source.username||source.password||source.port)continue
+      film.poster_url=record.poster_url;film.source_poster=record.source;applied++
+    }catch{continue}
+  }
+  return applied
+}
+
 // Shared metadata snapshot for Vite and the isolated preview catalog API.
 export function loadCatalogData(workRoot: URL) {
   const russianLabels = JSON.parse(readFileSync(new URL('catalog-data/tmdb-russian-labels-v7.json', workRoot), 'utf8')) as Record<string, { title: string }>
@@ -628,6 +674,15 @@ export function loadCatalogData(workRoot: URL) {
     }
   }
   applyCrossTypeMovieAliases(localCatalog)
+  // TVmaze groups Rebel Moon's separate films and director's cuts into one
+  // show. IMDb tt14998742 belongs only to Part One, not the group. Retain the
+  // old library card and its local ID, but do not advertise a false identity.
+  const rebelGroup=localCatalog.find(f=>f.id===-1070770&&f.tmdb_type==='tv'&&Number(f.tvmaze_id)===70770&&f.imdb_id==='tt14998742'&&f.original_title==='Rebel Moon')
+  if(rebelGroup){rebelGroup.imdb_id='';rebelGroup.title='Мятежная Луна (серия фильмов)';rebelGroup.source_identity_metadata='https://www.tvmaze.com/shows/70770/rebel-moon'}
+  const identityPath=new URL('catalog-data/catalog-identity-enrichment.json',workRoot)
+  if(existsSync(identityPath))applyVerifiedCatalogIdentities(localCatalog,JSON.parse(readFileSync(identityPath,'utf8')) as CatalogIdentityRecord[])
+  const posterPath=new URL('catalog-data/catalog-poster-enrichment.json',workRoot)
+  if(existsSync(posterPath))applyVerifiedCatalogPosters(localCatalog,JSON.parse(readFileSync(posterPath,'utf8')) as CatalogPosterRecord[])
   const hiveOnly = [423204].flatMap(id => {
     const source = metadataById.get(id)
     if (!source) return []
