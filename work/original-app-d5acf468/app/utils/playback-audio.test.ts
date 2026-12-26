@@ -25,3 +25,14 @@ it('prefers Russian audio over a remembered foreign track in dub mode', () => {
   expect(selectAudioTrack([az, ru], 0, 'last', az)).toEqual(az)
   expect(selectAudioTrack([az], 0, 'dub')).toEqual(az)
 })
+
+it('recognizes Russian voice-over labels with missing language metadata',()=>{
+ const foreign={index:0,label:'English',language:'en',dubbed:false,theaterAudio:false}
+ const rus={index:1,label:'Профессиональный многоголосый',language:'',dubbed:false,theaterAudio:false}
+ const dub={index:2,label:'Дубляж',language:'ru',dubbed:true,theaterAudio:false}
+ expect(isRussianAudio('RUS','')).toBe(true)
+ expect(isRussianAudio(rus.label,'')).toBe(true)
+ expect(isRussianAudio(rus.label,'az')).toBe(false)
+ expect(selectAudioTrack([foreign,rus],0,'dub')).toEqual(rus)
+ expect(selectAudioTrack([foreign,rus,dub],0,'dub')).toEqual(dub)
+})

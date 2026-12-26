@@ -1,6 +1,12 @@
 const dubbedAudio = /дубляж|дублирован|\b(?:dub(?:bed)?|dubbing)\b/iu
+// Russian voice-over labels are useful when the master omits LANGUAGE.
+const russianVoiceOver=/многоголос\p{L}*|двухголос\p{L}*|одноголос\p{L}*|закадров\p{L}*|\b(?:rus|ru)\b/iu
 const foreignAudio = /\b(?:aze|azj|azb|az|ukr|eng)\b|азербайджанск|азербайджан|українськ|украинск|английск|azerbaijani|azeri|azərbaycan|azәrbaycan|azerbaycan|ukrainian|english/iu
 const poorRelease = /\b(?:camrip|hdcam|cam|hdts|hdtc|telesync|telecine|ts|tc|cinema[ -]?audio|theatr(?:e|ical)[ -]?audio|mic[ -]?audio|line[ -]?audio)\b|звук\s+(?:с\s+(?:ts|экрана|зала)|(?:из|с)\s+кинотеатр\p{L}*)|кинотеатр\p{L}*\s+звук|записан\p{L}*\s+(?:в|из)\s+кинотеатр\p{L}*/iu
+export function normalizedAudioLanguage(value?:string){
+  const language=value?.trim()??''
+  return /^(?:und|mul|zxx|unknown)$/i.test(language)?'':language
+}
 export function isTheaterAudio(label: string) { return poorRelease.test(label) }
 
 export function isRussianDub(label: string, language = '') {
@@ -18,7 +24,7 @@ export function isForeignAudio(label: string, language = '') {
 
 export function isRussianAudio(label: string, language = '') {
   return !isForeignAudio(label, language) &&
-    (/^(?:ru|rus|russian)(?:[-_]|$)/iu.test(language) || /русск|по-русски|\brussian\b|^рус$/iu.test(label) || isRussianDub(label, language))
+    (/^(?:ru|rus|russian)(?:[-_]|$)/iu.test(language) || /русск|по-русски|\brussian\b|^рус$/iu.test(label) || (!language && russianVoiceOver.test(label)) || isRussianDub(label, language))
 }
 
 type AudioTrack = { index: number; label: string; language: string; dubbed: boolean; theaterAudio: boolean }

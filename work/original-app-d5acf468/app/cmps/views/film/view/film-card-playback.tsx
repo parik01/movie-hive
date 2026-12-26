@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Film } from '@/vf/utils/films'
 import { episodeKey, episodeReachedCredits, movieReachedCredits, seriesCompletion, resumablePlayback, useLibrary, type EpisodeProgress, type FilmPlaybackPreference } from '@/store/library'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
-import { isRussianDub, isTheaterAudio, isForeignAudio, isRussianAudio, selectAudioTrack } from '@/utils/playback-audio'
+import { isRussianDub, isTheaterAudio, isForeignAudio, isRussianAudio, selectAudioTrack, normalizedAudioLanguage } from '@/utils/playback-audio'
 import { getPersistentSettings, updatePersistentSetting } from '@/utils/settings'
 import { catalogEpisodeSnapshot, invalidateCatalogEpisodes, loadCatalogEpisodes } from './local-catalog'
 import { mergeEpisodeLists, type CatalogEpisode } from './episode-provider'
@@ -16,7 +16,7 @@ import type Hls from 'hls.js'
 import { streamFormat, playbackBufferConfig, createRecoveryBudget, createPlaybackDiagnostics } from './playback-performance'
 
 import { matchesVerifiedMovie, needsMovieIdentity, type MovieIdentity } from './movie-identity'
-import { recentMovieReplies, createSourceHealth, createNextPreparation, playbackQuery, playbackErrorMessage, playbackQualityLabel, playbackQualityTier, type PlaybackReply, type PlaybackSource } from './series-playback'
+import { recentMovieReplies, createSourceHealth, createNextPreparation, playbackQuery, playbackErrorMessage, playbackQualityLabel, playbackQualityTier, automaticStartupLevel, automaticStartupTarget, type PlaybackConnection, type PlaybackReply, type PlaybackSource } from './series-playback'
 
 type Source = PlaybackSource
 type AudioOption = { index: number; label: string; language: string; dubbed: boolean; theaterAudio: boolean }
@@ -288,14 +288,19 @@ export function FilmCardPlayback({ film, progress, onSaveProgress, autoResume = 
           if (video!.canPlayType('application/vnd.apple.mpegurl')) { video!.src = source!.url; return }
           throw new Error('HLS недоступен в этом браузере')
         }
-        instance = new HlsPlayer(playbackBufferConfig(window.matchMedia('(max-width: 660px), (pointer: coarse)').matches))
+        const compact=window.matchMedia('(max-width: 660px), (pointer: coarse)').matches
+        const connection=(navigator as Navigator & {connection?:PlaybackConnection}).connection
+        // Wait for the manifest before starting segment loading, so audio and
+        // quality policy are applied to the first fragment, not afterward.
+        instance = new HlsPlayer({...playbackBufferConfig(compact),autoStartLoad:false})
         hlsRef.current = instance
         const hls = instance
         const updateAudio = () => {
           const options = hls.audioTracks.flatMap((track, index) => {
             const name = track.name?.trim()
-            const dubbed = isRussianDub(name ?? '', track.lang)
-            return [{ index, label: name || track.lang || `Дорожка ${index + 1}`, language: track.lang ?? '', dubbed, theaterAudio: isTheaterAudio(name ?? '') }]
+            const language=normalizedAudioLanguage(track.lang)
+            const dubbed = isRussianDub(name ?? '', language)
+            return [{ index, label: name || language || `Дорожка ${index + 1}`, language, dubbed, theaterAudio: isTheaterAudio(name ?? '') }]
           })
           setAudioOptions(options)
 
@@ -313,10 +318,15 @@ export function FilmCardPlayback({ film, progress, onSaveProgress, autoResume = 
           const levels = instance.levels.map((level, index) => ({ index, label: playbackQualityLabel(level.width, level.height, level.bitrate) }))
           setHlsLevels(levels)
           const quality = rememberedQuality() ?? settings.playbackQuality ?? 'auto'
-          const preferred = quality === 'auto' ? -1 : closestQuality(instance.levels.map(level => playbackQualityTier(level.width,level.height)), Number(quality))
-          instance.startLevel = preferred
-          setHlsLevel(preferred)
-          if (preferred >= 0) instance.loadLevel = preferred
+          const heights=instance.levels.map(level=>playbackQualityTier(level.width,level.height))
+          const manual=quality==='auto'?-1:closestQuality(heights,Number(quality))
+          const startup=manual>=0?manual:automaticStartupLevel(heights,automaticStartupTarget(compact,connection))
+          instance.startLevel=startup
+          setHlsLevel(manual)
+          // Auto only chooses the initial fragment; ABR stays enabled afterward.
+          if(manual>=0)instance.loadLevel=manual
+          if(instance.audioTracks.length)updateAudio()
+          instance.startLoad(-1)
         })
         instance.on(HlsPlayer.Events.ERROR, (_event, data) => {
           if (!data.fatal || controller.signal.aborted) return
@@ -456,7 +466,9 @@ export function FilmCardPlayback({ film, progress, onSaveProgress, autoResume = 
       const automatic = sources.findIndex(item => /^(авто|auto)$/i.test(item.label))
       const heights = sources.map(item => Number(item.label.match(/^(\d{3,4})p$/i)?.[1]))
       const preferred = quality === 'auto' ? automatic : closestQuality(heights, Number(quality))
-      const qualityFallback = quality === 'auto' ? closestQuality(heights, 720) : automatic
+      const targetQuality=automaticStartupTarget(window.matchMedia('(max-width: 660px), (pointer: coarse)').matches,(navigator as Navigator & {connection?:PlaybackConnection}).connection)
+      const startup=automaticStartupLevel(heights,targetQuality||480)
+      const qualityFallback = quality === 'auto' ? (startup>=0?startup:closestQuality(heights,targetQuality||480)) : automatic
       setQuality(Math.max(0, preferred >= 0 ? preferred : qualityFallback))
       if (data.provider) attemptedProviders.current.add(data.provider)
       setActiveProvider(data.provider ?? requestedProvider)
@@ -525,6 +537,8 @@ export function FilmCardPlayback({ film, progress, onSaveProgress, autoResume = 
   if (episodic) playerSettings.push({ label: 'Автопереход', value: settings.autoplayNextEpisode ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('autoplayNextEpisode', value === 'on')) } })
   if (episodic) playerSettings.push({ label: 'Вы ещё смотрите?', value: settings.playbackCheckIn ? 'on' : 'off', options: [{value:'on',label:'Вкл.'},{value:'off',label:'Выкл.'}], change: value => { setSettings(updatePersistentSetting('playbackCheckIn', value === 'on')) } })
   const actualQuality = actualResolution ? playbackQualityLabel(actualResolution.width, actualResolution.height) : undefined
+  const actualTier=actualResolution?playbackQualityTier(actualResolution.width,actualResolution.height):0
+  const hasHigherQuality=[...hlsLevels.map(level=>level.label),...sources.map(item=>item.label)].some(label=>Number(label.match(/^(\d{3,4})p/i)?.[1])>actualTier)
   const sourceQualityLabel = (item: Source, index: number) => index === quality && actualQuality && !/^(авто|auto)$/i.test(item.label) ? actualQuality : item.label
   if (sources.length > 1) playerSettings.push({
     label: 'Качество видео', value: String(quality), options: sources.map((item, index) => ({ value: String(index), label: sourceQualityLabel(item,index) })), note: actualQuality,
@@ -646,7 +660,8 @@ export function FilmCardPlayback({ film, progress, onSaveProgress, autoResume = 
         else setError(sources.length > 1 ? 'Видео не удалось загрузить. Попробуйте другое качество.' : 'Браузер не смог воспроизвести поток.')
       }} />}
     </PlayerChrome>
-    {source&&audioOptions.length===0&&<p role='status' className='film-card-hint'>Наличие русской дорожки пока не подтверждено.</p>}
+    {source&&actualResolution&&playbackQualityTier(actualResolution.width,actualResolution.height)<=360&&<p role='status' className='film-card-hint'>Текущее качество: {actualQuality}. {hasHigherQuality?'В настройках есть более высокое качество; в режиме «Авто» оно зависит от соединения.':'Более высокого качества текущий поток плееру не сообщил.'}</p>}
+    {source&&audioOptions.length===0&&<p role='status' className='film-card-hint'>Наличие отдельной русской дорожки не подтверждено. В текущем потоке плеер не получил список озвучек.</p>}
     {audioPreference === 'dub' && audioOptions.length > 0 && audioOptions.some(option => isForeignAudio(option.label, option.language)) && !audioOptions.some(option => isRussianAudio(option.label, option.language)) && <p role='status' className='film-card-hint'>Источник не сообщил о русской дорожке. Проверьте озвучку или выберите другой источник.</p>}
     {episodic && <div className='film-playing-episode' aria-live='polite' aria-atomic='true'>
       <span>{source && playbackTarget ? 'Сейчас смотрите' : loading ? 'Подключаем серию' : 'Выбрана серия'}</span>

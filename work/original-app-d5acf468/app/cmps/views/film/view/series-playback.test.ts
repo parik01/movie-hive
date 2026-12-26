@@ -89,3 +89,16 @@ it('shows only an explicit same-origin image for a known seek interval',()=>{
  expect(seekThumbnailAt(frames,30,base)).toBeUndefined()
  expect(seekThumbnailAt(undefined,5,base)).toBeUndefined()
 })
+
+import { automaticStartupLevel, automaticStartupTarget } from './series-playback'
+it('starts auto video in HD when practical without pinning adaptive quality',()=>{
+ const levels=[240,360,720,1080,2160]
+ expect(automaticStartupLevel(levels,automaticStartupTarget(false))).toBe(3)
+ expect(automaticStartupLevel(levels,automaticStartupTarget(true))).toBe(2)
+ expect(automaticStartupLevel(levels,automaticStartupTarget(false,{saveData:true}))).toBe(-1)
+ expect(automaticStartupLevel(levels,automaticStartupTarget(false,{effectiveType:'3g'}))).toBe(-1)
+ expect(automaticStartupTarget(false,{downlink:2.5})).toBe(480)
+ expect(automaticStartupTarget(false,{downlink:4})).toBe(720)
+ expect(automaticStartupLevel([2160],1080)).toBe(-1)
+ expect(automaticStartupLevel([240,360],1080)).toBe(1)
+})

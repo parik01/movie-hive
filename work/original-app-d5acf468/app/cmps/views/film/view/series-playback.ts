@@ -113,6 +113,22 @@ export function playbackQualityTier(width: number, height: number) {
   }
   return height
 }
+// Aim for a useful first frame, then let adaptive streaming react to bandwidth.
+// A data-saving or slow connection keeps the HLS library's conservative start.
+export type PlaybackConnection = {saveData?:boolean;effectiveType?:string;downlink?:number}
+export function automaticStartupTarget(compact:boolean,connection?:PlaybackConnection){
+  const slow=!!connection?.saveData||/^(?:slow-2g|2g|3g)$/.test(connection?.effectiveType??'')||(typeof connection?.downlink==='number'&&connection.downlink>0&&connection.downlink<1.5)
+  if(slow)return 0
+  const bandwidth=connection?.downlink
+  if(typeof bandwidth==='number'&&bandwidth>0&&bandwidth<3)return 480
+  return compact||(typeof bandwidth==='number'&&bandwidth>0&&bandwidth<5)?720:1080
+}
+export function automaticStartupLevel(heights:readonly number[],target:number){
+  if(target<=0)return -1
+  let best=-1
+  for(const [index,height] of heights.entries())if(Number.isFinite(height)&&height>0&&height<=target&&(best<0||height>heights[best]))best=index
+  return best
+}
 export function playbackQualityLabel(width: number, height: number, bitrate = 0) {
   const tier = playbackQualityTier(width, height)
   if (!tier) return bitrate > 0 ? Math.round(bitrate / 1000) + ' кбит/с' : 'Неизвестное разрешение'
