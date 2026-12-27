@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const fixtures = {
   movie: { id: 101, title: 'Проверочный фильм', kind: 'movie', genres: 'Drama', vote_average: 8, release_year: 2020 },
@@ -23,6 +23,12 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/catalog')
   await expect(page.getByRole('heading', { name: fixtures.movie.title, exact: true })).toBeVisible()
 })
+
+// Phones keep every catalogue filter behind one button.
+async function openFilters(page: Page) {
+  const button = page.locator('.workspace-phone-filters')
+  if (await button.isVisible() && await button.getAttribute('aria-expanded') === 'false') await button.click()
+}
 
 test('switches categories and restores cached movies', async ({ page }) => {
   await expect(page).toHaveTitle('Что смотреть будем?')
@@ -167,6 +173,7 @@ test('recovers missing horror franchise from older server and displays release o
 })
 
 test('catalog filter popovers dismiss on outside click', async ({ page }) => {
+  await openFilters(page)
   const genres = page.locator('.workspace-genre-picker')
   await genres.locator('summary').click()
   await expect(genres).toHaveAttribute('open', '')
@@ -190,6 +197,7 @@ test('library action displays a non-blocking confirmation', async ({page}) => {
 
 
 test('catalog search and dropdown use the same cinema control colors',async({page})=>{
+  await openFilters(page)
   const search=page.locator('.workspace-search').first(),sort=page.getByRole('combobox',{name:'Сортировка',exact:true})
   const bg=await search.evaluate(el=>getComputedStyle(el).backgroundColor)
   await expect(sort).toHaveCSS('background-color',bg)
@@ -201,6 +209,7 @@ test('catalog search and dropdown use the same cinema control colors',async({pag
 
 
 test('catalog hides quick filter shortcuts and desktop poster status overlays at rest', async ({page}) => {
+  await openFilters(page)
   const panel = page.locator('.catalog-control-panel')
   await expect(panel.getByRole('button',{name:'Новинки',exact:true})).toHaveCount(0)
   await expect(panel.getByRole('button',{name:'Не смотрел',exact:true})).toHaveCount(0)
@@ -230,6 +239,7 @@ test('catalog hides quick filter shortcuts and desktop poster status overlays at
 
 
 test('personal catalog shortcuts toggle saved works and preserve category',async({page})=>{
+  await openFilters(page)
   const panel=page.locator('.catalog-control-panel')
   const watchlist=panel.getByRole('button',{name:'Хочу посмотреть',exact:true})
   const favorite=panel.getByRole('button',{name:'Любимое',exact:true})
@@ -253,6 +263,7 @@ test('personal catalog shortcuts toggle saved works and preserve category',async
 
 
 test('animation-only genres, childhood and studio filters stay in the cartoon category',async({page})=>{
+  await openFilters(page)
   await page.getByRole('button',{name:'Мультфильмы',exact:true}).click()
   await expect(page.getByRole('heading',{name:fixtures.cartoon.title})).toBeVisible()
   const panel=page.locator('.catalog-control-panel')
@@ -277,6 +288,7 @@ test('small phone layouts keep filters and pages inside the viewport', async ({p
     await page.getByRole('button',{name:'Мультфильмы',exact:true}).click()
     await expect(page.getByRole('heading',{name:fixtures.cartoon.title})).toBeVisible()
     const panel=page.locator('.catalog-control-panel')
+    await openFilters(page)
     for(const selector of ['.workspace-kind-tabs','.workspace-search','.workspace-quick-filters']){
       const rect=await panel.locator(selector).boundingBox()
       expect(rect).not.toBeNull()

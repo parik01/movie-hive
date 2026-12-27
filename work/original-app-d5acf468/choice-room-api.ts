@@ -8,9 +8,10 @@ import { chainSteps, choiceGames, defaultRoomSettings, genres, groupGames, moods
 import { blindPlots, gamePlots } from './choice-plots'
 import { createVoteDraw } from './vote-recommendations'
 import type { Taste } from './vote-room'
+import type { RoomStorage } from './server/room-storage'
 
 type Candidate = CatalogFilm
-interface Room {
+export interface Room {
   code: string
   practice: boolean
   local: boolean
@@ -139,13 +140,13 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   return value as Record<string, unknown>
 }
 
-export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (request: IncomingMessage) => Promise<string | undefined>, resolveCandidates?: (ids:number[])=>Promise<CatalogFilm[]>) {
+export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (request: IncomingMessage) => Promise<string | undefined>, resolveCandidates?: (ids:number[])=>Promise<CatalogFilm[]>, storage?: RoomStorage<Room>) {
   const films = catalog.filter(film => !/^(true|1)$/i.test(String(film.adult ?? '')) && !hasGenre(film, 'Adult'))
   const byId = new Map(films.map(film => [film.id, film]))
   const plots = new Map(films.map(film => [film.id, shortPlot(film)]))
   const withPlotAndPoster = films.filter(film => plots.get(film.id) && (film.poster_path || film.poster_url))
   const withPlot = films.filter(film => plots.get(film.id))
-  const rooms = new Map<string, Room>()
+  const rooms = new Map<string, Room>((storage?.load() ?? []).filter(([, room]) => Date.now() - room.touched <= expiresAfter))
   const drawVote = createVoteDraw(films.map(publicFilm), Math.random, catalog)
   function eligible(room: Room, film: Candidate) {
     const { kind, watched, duration } = room.settings
@@ -577,6 +578,7 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
               room.accounts.delete(player)
               if (!room.players.length) rooms.delete(code)
             }
+            storage?.save(rooms)
             return send(200, view(room, player))
           }
           const actor = currentActor(room, player)
@@ -590,6 +592,7 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
         }
       }
       room.touched = Date.now()
+      storage?.save(rooms)
       return send(200, view(room, player))
     } catch (error) {
       return send(409, { error: error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Действие недоступно.' })

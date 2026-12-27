@@ -7,6 +7,8 @@
     "dev": "vite --config vite.local.config.ts",
     "build": "tsc -p tsconfig.local.app.json && tsc -p tsconfig.node.json && vite build --config vite.local.config.ts",
     "analyze": "VITE_ANALYZE_BUNDLE=1 vite build",
+    "build:server": "node scripts/build-server.mjs",
+    "start": "node dist-server/server.mjs",
     "preview": "vite preview --config vite.local.config.ts --host 127.0.0.1 --port 4178 --strictPort",
     "lint": "biome lint .",
     "format": "biome format .",

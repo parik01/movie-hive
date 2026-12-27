@@ -7,6 +7,7 @@ import { createChoiceRoomApi } from './choice-room-api'
 import { createFriendsApi } from './friends-api'
 import { createLampacPlaybackApi } from './lampac-pilot-api'
 import { loadCatalogData } from './catalog-data'
+import { localizeFilms } from './server/localize-films'
 
 const { localCatalog, collectionByFilm, hiveOnly, russianLabels, localizedDetails, catalogById } = loadCatalogData(new URL('../', import.meta.url))
 const catalogApi = createCatalogApi(localCatalog, collectionByFilm, hiveOnly)
@@ -36,20 +37,9 @@ const assetProxy: Record<string, ProxyOptions> = {
         incoming.once('error', () => sendAsset(502, 'Asset response failed'))
         incoming.on('end', () => {
           try {
-            const films = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-            if (!Array.isArray(films) || incoming.statusCode !== 200) throw new Error('Invalid film batch')
-            for (const film of films) {
-              const label = russianLabels[String(film.id)]
-              if (label) { film.original_title = film.title; film.title = label.title }
-              if (localizedDetails[Number(film.id)]) Object.assign(film, localizedDetails[Number(film.id)])
-              if (Number(film.id) === 635910) film.overview = 'Во время плавания из Карпат в Лондон экипаж торгового судна сталкивается с опасным существом.'
-              const local = catalogById.get(Number(film.id))
-              if (local) {
-                if (/[А-Яа-яЁё]/.test(local.title)) film.title = local.title
-                if (/[А-Яа-яЁё]/.test(String(local.overview || ''))) film.overview = local.overview
-              }
-            }
-            sendAsset(200, JSON.stringify(films), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' })
+            if (incoming.statusCode !== 200) throw new Error('Invalid film batch')
+            const films = localizeFilms(Buffer.concat(chunks).toString('utf8'), { russianLabels, localizedDetails, catalogById })
+            sendAsset(200, films, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' })
           } catch {
             sendAsset(502, 'Invalid film metadata')
           }

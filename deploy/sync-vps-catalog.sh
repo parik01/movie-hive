@@ -58,6 +58,7 @@ tar --extract --file "$archive" --directory "$candidate" --no-same-owner --no-sa
  saved=$(mktemp -d "$candidate/old-dist.XXXXXXXX")
  if [[ -d dist ]]; then mv dist "$saved/dist"; fi
  npm run build
+ npm run build:server
  if [[ -d "$saved/dist" ]]; then rsync -a --ignore-existing "$saved/dist/" dist/; fi
  rm -rf -- "$saved"
 )

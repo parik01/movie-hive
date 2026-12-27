@@ -278,6 +278,7 @@ export function Workspace() {
   const { query, kind, genre, actor, director, pageNumber, sort, decade, minRating, hideWatched, includeAdult, beforeYear, maxRuntime } = catalogFilters
   const { cartoonChannel, cartoonStudio }=catalogFilters
   const extraFilters = [decade, minRating, hideWatched, includeAdult].filter(Boolean).length
+  const [phoneFilters, setPhoneFilters] = useState(false)
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('diary')
   const [collectionName, setCollectionName] = useState('')
   const [collectionAccess,setCollectionAccess]=useState<CollectionAccess>(privateAccess)
@@ -297,6 +298,7 @@ export function Workspace() {
   const catalogKey = catalogCacheKey(catalogFilters, excludedKey, personalKey)
   const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey, personalKey)
   const selectedGenres = useMemo(() => [...new Set([genre, ...(catalogFilters.genres ?? [])].filter(Boolean))], [genre, catalogFilters.genres])
+  const phoneFilterCount = extraFilters + selectedGenres.length + [sort && sort !== 'default', personal, cartoonChannel, cartoonStudio].filter(Boolean).length
   const catalogPosition = useRef<{ key: string; top: number }>(undefined)
   useEffect(() => {
     if (!showCatalog) return
@@ -722,8 +724,8 @@ export function Workspace() {
               }}>{profileQuery || profileKind !== 'all' ? 'Случайный из результатов' : 'Случайный из моего списка'}</button>}
             </div>}
           </> : <>
-            <div className='workspace-title-row'><div><span className='workspace-eyebrow catalog-eyebrow'>КИНОТЕКА</span><h1>Каталог</h1></div>{activeCatalog && <span className='workspace-catalog-count'>{activeCatalog.total.toLocaleString('ru')} {pluralWorks(activeCatalog.total)}</span>}</div>
-            <div className='catalog-control-panel'><div className='workspace-catalog-tools'>{!unifiedSearch && <SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={!query.trim() && kind === id}
+            <div className='workspace-title-row'><div><span className='workspace-eyebrow catalog-eyebrow'>КИНОТЕКА</span><h1>Каталог</h1></div></div>
+            <div className='catalog-control-panel' data-phone-filters={phoneFilters || undefined}><div className='workspace-catalog-tools'>{!unifiedSearch && <SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={!query.trim() && kind === id}
                 onPointerEnter={event => { if (event.pointerType === 'mouse' && kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onFocus={() => { if (kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>}
@@ -737,6 +739,9 @@ export function Workspace() {
                     onClick={() => { rememberSearch(query); useWorkspace.getState().openFilm(new Film(item)) }}>{item.title}{item.release_year ? ` · ${item.release_year}` : ''}</button></li>)}
                 </ul>}
               </div>
+              <button type='button' className='workspace-genre-trigger workspace-phone-filters' aria-expanded={phoneFilters} onClick={() => setPhoneFilters(open => !open)}>
+                <SlidersHorizontal size={15} aria-hidden='true' />Фильтры{phoneFilterCount > 0 && <span className='workspace-filter-count' aria-label={`Активных фильтров: ${phoneFilterCount}`}>{phoneFilterCount}</span>}
+              </button>
               <details name='catalog-filter-disclosure' className='workspace-genre-picker' onPointerLeave={event => { if (event.pointerType === 'mouse') event.currentTarget.open = false }} onKeyDown={event => {
                 if (event.key !== 'Escape' || !event.currentTarget.open) return
                 event.currentTarget.open = false
@@ -769,7 +774,7 @@ export function Workspace() {
                 event.currentTarget.open = false
                 event.currentTarget.querySelector('summary')?.focus()
               }}>
-                <summary className='workspace-genre-trigger'><SlidersHorizontal size={15} aria-hidden='true' />Фильтры
+                <summary className='workspace-genre-trigger'><SlidersHorizontal size={15} aria-hidden='true' /><span className='workspace-filter-wide'>Фильтры</span><span className='workspace-filter-narrow'>Годы и оценка</span>
                   {extraFilters > 0 && <span className='workspace-filter-count' aria-label={`Активных фильтров: ${extraFilters}`}>{extraFilters}</span>}
                 </summary>
                 <div className='workspace-catalog-filter-panel'>

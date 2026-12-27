@@ -4,7 +4,7 @@
   display:flex;align-items:center;gap:12px;padding:7px 8px 7px 12px;
   border:1px dashed var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-surface);
 }
-.friends-code-ticket span{display:block;color:var(--cinema-muted);font-size:11px}
+.friends-code-ticket span{display:block;color:var(--cinema-muted);font-size:12px}
 .friends-code-ticket strong{display:block;color:var(--cinema-accent);font-family:ui-monospace,monospace;letter-spacing:.12em;user-select:all}
 .friends-code-ticket button{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--cinema-radius-small);color:var(--cinema-accent);cursor:pointer}
 .friends-code-ticket button:hover{background:var(--cinema-raised)}
