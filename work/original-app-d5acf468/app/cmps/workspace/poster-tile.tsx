@@ -3,7 +3,7 @@ import { Bookmark, CheckCheck, Film as FilmIcon, Heart, Star, X } from 'lucide-r
 import { useLibrary } from '@/store/library'
 import { showToast } from '@/store/toast'
 import { useWorkspace } from '@/store/workspace'
-import { kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
+import { genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { usePosterRecovery } from '@/utils/poster-recovery'
 import { Film } from '@/vf/utils/films'
 import { CATALOG_PAGE_SIZE, loadCatalogDetails, type CatalogSummary } from '../views/film/view/local-catalog'
@@ -26,7 +26,12 @@ function revealPoster(image: HTMLImageElement) {
   if (typeof image.decode === 'function') void image.decode().then(reveal, reveal)
   else reveal()
 }
-export const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; onRemove?: () => void }) {
+// Inside one category the kind repeats on every tile, so the genre says more.
+const mainGenre = (genres?: string[]) => {
+  const genre = genres?.find(item => genreNames[item] && !['Animation', 'Anime', 'TV Movie'].includes(item))
+  return genre && genreNames[genre]
+}
+export const PosterTile = memo(function PosterTile({ data, showReview = false, catalogIndex, showKind = false, onRemove }: { data: CatalogSummary; showReview?: boolean; catalogIndex?: number; showKind?: boolean; onRemove?: () => void }) {
   const openFilm = useWorkspace(state => state.openFilm)
   const entry = useLibrary(state => state.films[data.id])
   const isCatalog = catalogIndex !== undefined
@@ -71,7 +76,7 @@ export const PosterTile = memo(function PosterTile({ data, showReview = false, c
         </span>}
       </div>
       <h3>{film.title}</h3>
-      <p className='workspace-tile-meta'><time>{film.year || '—'}</time><span>·</span> {kindNames[film.kind]}{!isCatalog && !entry?.rating && Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
+      <p className='workspace-tile-meta'><time>{film.year || '—'}</time><span>·</span> {isCatalog && !showKind && mainGenre(film.genres) || kindNames[film.kind]}{!isCatalog && !entry?.rating && Number.isFinite(film.rating) && <><span>·</span><Star size={10} />{(film.rating / 10).toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</>}</p>
     </button>
     {isCatalog && <div className='workspace-tile-actions' role='group' aria-label={`Отметки: ${film.title}`}>
       {([{ key: 'watchlist', label: 'Хочу посмотреть', Icon: Bookmark }, { key: 'watched', label: 'Просмотрено', Icon: CheckCheck }] as const)

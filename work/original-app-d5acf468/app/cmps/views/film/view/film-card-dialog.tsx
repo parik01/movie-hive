@@ -1,3 +1,5 @@
+import { usePersonName } from '@/utils/person-name'
+import { ExpandableText } from './expandable-text'
 import { withSiteName } from '@/utils/page-meta'
 import {sitePosterUrl} from '@/utils/poster-delivery'
 import { ShelfFilmMarks, franchiseWatched } from '../../../workspace/shelf-film-marks'
@@ -5,7 +7,7 @@ import { SectionNavigation } from '@/cmps/workspace/section-navigation'
 import { CatalogBrand } from '../../../workspace/catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from '../../../workspace/collection-access'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Check, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, X } from 'lucide-react'
+import { Bookmark, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, UserPlus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { selectIsSelectMode, useShallowState } from '@/store'
 import { findFranchiseAward, useLibrary } from '@/store/library'
@@ -93,6 +95,14 @@ export function FilmCardDialog() {
   const playerHeadingRef = useRef<HTMLHeadingElement>(null)
   const [requestedResume, setRequestedResume] = useState<number>()
   const [trailerOpen,setTrailerOpen]=useState(false)
+  const personName = usePersonName()
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 901px)').matches)
+  useEffect(() => {
+    const media = matchMedia('(min-width: 901px)')
+    const update = () => setWide(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const library = useLibrary()
   const userId = useAccount(state => state.userId)
   const summary = isCatalogPage ? selectedFilm : selection ?? activeFilm
@@ -276,6 +286,24 @@ export function FilmCardDialog() {
     browseCatalog(filter)
   }
 
+  const premiereDate = /^\d{4}-\d\d-\d\d/.exec(String(currentDetails?.film?.release_date ?? ''))?.[0]
+  const premiere = premiereDate && !premiereDate.endsWith('-01-01') ? new Date(premiereDate + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+  const directorsBlock = film && !!directors.length && <section className='film-card-cast' aria-label={directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}>
+              <h3>{directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}</h3>
+              <div className='film-card-actors'>{directors.map(director => <button key={director} onClick={() => openFilteredCatalog({ director })}>
+                <span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(personName(director))}{film.peoplePhotos[director] && <img src={personPhoto(film.peoplePhotos[director])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
+                <span className='film-card-actor-name'>{personName(director)}</span>
+              </button>)}</div>
+            </section>
+  const sourceLinks = film && <div className='film-card-source-links'>
+              {film.wikipediaSource && <a href={film.wikipediaSource} target='_blank' rel='noreferrer'>Википедия</a>}
+              {film.imdbId && /^tt\d+$/.test(film.imdbId) && <a href={`https://www.imdb.com/title/${film.imdbId}/`} target='_blank' rel='noreferrer'>IMDb</a>}
+              {/^https:\/\/www\.tvmaze\.com\/shows\/\d+$/.test(String(currentDetails?.film?.source_tvmaze ?? '')) && <><a href={String(currentDetails?.film?.source_tvmaze)} target='_blank' rel='noreferrer'>Данные: TVmaze</a><a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noreferrer'>CC BY-SA</a></>}
+              {!!film.providerTmdbId && film.providerTmdbId > 0 && <a href={`https://www.themoviedb.org/${film.mediaType}/${film.providerTmdbId}`} target='_blank' rel='noreferrer'>TMDB</a>}
+              <a href={verifiedTrailer || `https://www.youtube.com/results?search_query=${encodeURIComponent([film.originalTitle || film.title, film.year || '', 'official trailer'].join(' '))}`}
+                target='_blank' rel='noreferrer'>{verifiedTrailer ? 'Трейлер' : 'Найти трейлер'}</a>
+            </div>
+
   return <Dialog.Root open={open} onOpenChange={value => { if (!value) close() }}>
     {open && <FilmFrame page={isCatalogPage} hasBack={filmHasBack} close={close} onCatalog={() => { if (hiveOpen) closeHive() }}>
         <div className='film-card-scroll' ref={scrollRef}>
@@ -298,6 +326,7 @@ export function FilmCardDialog() {
               } catch { setLinkStatus('Не удалось скопировать ссылку') }
             }}><Link2 size={17} aria-hidden='true' />Скопировать ссылку</button>
             {linkStatus && <p role='status' className='film-card-hint'>{linkStatus}</p>}
+            {wide && <div className='film-card-facts'>{directorsBlock}{premiere && <section><h3>Премьера</h3><p>{premiere}</p></section>}<section><h3>Ссылки</h3>{sourceLinks}</section></div>}
             {!isCatalogPage && relatedMessage && <p role='status' className='film-card-hint'>{relatedMessage}</p>}
           </aside>
           <div className='film-card-details'>
@@ -315,6 +344,7 @@ export function FilmCardDialog() {
             </div>
             </div>
             <div className='film-card-body'>
+            <div className='film-card-intro'>
             {legacyEntry?<div className='hive-film-cta'><p className='film-card-muted'>{legacyEntry==='collection'?'Это прежняя карточка сборника. Выберите отдельный фильм в связанных произведениях ниже.':legacyEntry==='season'?'Этот сезон входит в основную карточку сериала, откройте её ниже.':'Этот разговорный подкаст сохранён только в истории каталога.'}</p>{legacyEntry!=='nonfilm'&&<button type='button' className='film-card-jump' onClick={()=>document.getElementById('film-card-connected-title')?.scrollIntoView({block:'start'})}>К связанным произведениям</button>}</div>:<div className='hive-film-cta'><button type='button' className='film-card-jump' onClick={() => {
               const heading = playerHeadingRef.current
               setRequestedResume(film.tmdbId)
@@ -325,13 +355,15 @@ export function FilmCardDialog() {
             }}><Play size={17} aria-hidden='true' />{savedPlayback ? (savedPlayback.target?'Продолжить · С'+savedPlayback.target.season+' Э'+savedPlayback.target.episode:'Продолжить') : 'Смотреть'}</button><button type='button' className='hive-trailer-button' aria-expanded={trailerOpen} onClick={()=>setTrailerOpen(v=>!v)}><Play size={16} aria-hidden='true'/>Трейлер</button></div>}
             {!legacyEntry&&trailerOpen&&<section className='hive-trailer-panel' aria-label='Трейлер'><header><strong>Трейлер</strong><button type='button' aria-label='Закрыть трейлер' onClick={()=>setTrailerOpen(false)}><X size={18}/></button></header>{trailerId?<iframe title={'Трейлер: '+film.title} src={'https://www.youtube-nocookie.com/embed/'+trailerId+'?autoplay=1&rel=0'} allow='autoplay; encrypted-media; picture-in-picture; fullscreen' allowFullScreen referrerPolicy='strict-origin-when-cross-origin'/>:<p>{loading?'Ищем ссылку на трейлер…':verifiedTrailer?'Трейлер доступен на площадке источника.':'В каталоге пока нет подтверждённой ссылки на трейлер.'}</p>}<a href={verifiedTrailer||trailerSearch} target='_blank' rel='noopener noreferrer'>{verifiedTrailer?'Открыть трейлер в новой вкладке':'Найти официальный трейлер'}</a></section>}
             <div className='film-card-actions' aria-label='Мои отметки'>
-              <button aria-pressed={!!entry.watchlist} onClick={() => updateEntry(film.tmdbId, { watchlist: !entry.watchlist })}>
-                {entry.watchlist ? <Check size={17} /> : <Plus size={17} />}Хочу посмотреть
+              <button className='film-card-want' aria-pressed={!!entry.watchlist} onClick={() => updateEntry(film.tmdbId, { watchlist: !entry.watchlist })}>
+                <Bookmark size={18} aria-hidden='true' fill={entry.watchlist ? 'currentColor' : 'none'} />Хочу посмотреть
               </button>
-              <button aria-pressed={!!entry.watched} onClick={() => updateEntry(film.tmdbId, { watched: !entry.watched })}><CheckCheck size={17} />Просмотрено</button>
-              <button aria-pressed={!!entry.favorite} onClick={() => updateEntry(film.tmdbId, { favorite: !entry.favorite })}><Heart size={17} fill={entry.favorite ? 'currentColor' : 'none'} />Любимое</button>
-              <button aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(value => !value)}><FolderPlus size={17} />В коллекцию{membershipCount > 0 && <span className='film-card-count'>{membershipCount}</span>}</button>
-              <button type='button' onClick={() => { if (!isCatalogPage) close(); useWorkspace.getState().openInvite(film) }}>Позвать друга</button>
+              <div className='film-card-marks'>
+                <button aria-pressed={!!entry.watched} onClick={() => updateEntry(film.tmdbId, { watched: !entry.watched })}><CheckCheck size={19} aria-hidden='true' /><span>Просмотрено</span></button>
+                <button aria-pressed={!!entry.favorite} onClick={() => updateEntry(film.tmdbId, { favorite: !entry.favorite })}><Heart size={19} aria-hidden='true' fill={entry.favorite ? 'currentColor' : 'none'} /><span>Любимое</span></button>
+                <button aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(value => !value)}><FolderPlus size={19} aria-hidden='true' /><span>В коллекцию</span>{membershipCount > 0 && <span className='film-card-count'>{membershipCount}</span>}</button>
+                <button type='button' onClick={() => { if (!isCatalogPage) close(); useWorkspace.getState().openInvite(film) }}><UserPlus size={19} aria-hidden='true' /><span>Позвать друга</span></button>
+              </div>
             </div>
             {collectionsOpen && <section className='film-card-collections' aria-label='Коллекции'>
               <h3>Мои коллекции</h3>
@@ -349,19 +381,12 @@ export function FilmCardDialog() {
             </section>}
             <div id='film-card-description' className='film-card-description'>
               {/[а-яё]/i.test(film.tagline ?? '') && <p className='film-card-tagline'>{film.tagline}</p>}
-              {film.overview || 'Описание этого фильма пока недоступно.'}
-              {film.wikipediaSource && <> <a href={film.wikipediaSource} target='_blank' rel='noreferrer'>Википедия</a></>}
+              <ExpandableText key={film.tmdbId}>{film.overview || 'Описание этого фильма пока недоступно.'}</ExpandableText>
             </div>
-            {<div className='film-card-source-links'>
-              {film.imdbId && /^tt\d+$/.test(film.imdbId) && <a href={`https://www.imdb.com/title/${film.imdbId}/`} target='_blank' rel='noreferrer'>IMDb</a>}
-              {/^https:\/\/www\.tvmaze\.com\/shows\/\d+$/.test(String(currentDetails?.film?.source_tvmaze ?? '')) && <><a href={String(currentDetails?.film?.source_tvmaze)} target='_blank' rel='noreferrer'>Данные: TVmaze</a><a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noreferrer'>CC BY-SA</a></>}
-              {!!film.providerTmdbId && film.providerTmdbId > 0 && <a href={`https://www.themoviedb.org/${film.mediaType}/${film.providerTmdbId}`} target='_blank' rel='noreferrer'>TMDB</a>}
-              <a href={verifiedTrailer || `https://www.youtube.com/results?search_query=${encodeURIComponent([film.originalTitle || film.title, film.year || '', 'official trailer'].join(' '))}`}
-                target='_blank' rel='noreferrer'>{verifiedTrailer ? 'Трейлер' : 'Найти трейлер'}</a>
-            </div>}
+            {!wide && sourceLinks}
             <section className='film-card-personal'>
-              <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
               <div className='film-card-rating-row'>
+                <h3>Моя оценка</h3>
                 <div className='film-card-stars' role='group' aria-label='Поставить оценку' onMouseLeave={() => setHoverRating(0)}>
                   {Array.from({ length: 10 }, (_, index) => {
                     const value = (index + 1) / 2
@@ -371,9 +396,10 @@ export function FilmCardDialog() {
                       onClick={() => updateEntry(film.tmdbId, { rating: value, watched: true })}><Star size={30} /></button>
                   })}
                 </div>
-                {!!entry.rating && <button className='film-card-reset' onClick={() => updateEntry(film.tmdbId, { rating: 0 })}>Сбросить</button>}
+                {!!entry.rating && <><span className='film-card-rating-value'>{ratingLabel(entry.rating)} из 5</span><button className='film-card-reset' onClick={() => updateEntry(film.tmdbId, { rating: 0 })}>Сбросить</button></>}
+                {!editingReview && !entry.review && <button type='button' className='film-card-note-button' onClick={() => setEditingReview(true)}><Plus size={16} aria-hidden='true' />Написать мнение</button>}
               </div>
-              <h3>Моё мнение</h3>
+              {(editingReview || entry.review) && <h3>Моё мнение</h3>}
               {editingReview && <>
               <label className='sr-only' htmlFor='film-card-review'>Текст мнения</label>
               <textarea ref={reviewInput} id='film-card-review' placeholder='Что зацепило? Что осталось после просмотра?' maxLength={5000} value={draft}
@@ -385,7 +411,6 @@ export function FilmCardDialog() {
                 <button type='button' onClick={saveReview} disabled={!draft.trim() || draft.trim() === entry.review}>Сохранить</button>
               </div>
               </>}
-              {!editingReview && !entry.review && <button type='button' className='film-card-note-button' onClick={() => setEditingReview(true)}><Plus size={16} aria-hidden='true' />Написать мнение</button>}
               {!editingReview && reviewSaved && <p role='status' className='film-card-muted'>Мнение сохранено</p>}
               {!editingReview && entry.review && <article className='film-card-saved-review' aria-label='Сохранённое мнение'>
                 <p>{entry.review}</p>
@@ -405,18 +430,13 @@ export function FilmCardDialog() {
                 </div>
               </article>}
             </section>
-            {!!directors.length && <section className='film-card-cast' aria-label={directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}>
-              <h3>{directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}</h3>
-              <div className='film-card-actors'>{directors.map(director => <button key={director} onClick={() => openFilteredCatalog({ director })}>
-                <span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(director)}{film.peoplePhotos[director] && <img src={personPhoto(film.peoplePhotos[director])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span>
-                <span className='film-card-actor-name'>{director}</span>
-              </button>)}</div>
-            </section>}
+            {!wide && directorsBlock}
             {(cast.length > 0 || (film.kind !== 'anime' && film.kind !== 'cartoon')) && <section className='film-card-cast' aria-label='Главные актёры'>
               <h3>{film.kind === 'anime' || film.kind === 'cartoon' ? 'Актёрский состав / озвучка' : 'В главных ролях'}</h3>
-              {cast.length ? <div className='film-card-actors'>{cast.map(actor => <button key={actor} onClick={() => openFilteredCatalog({ actor })}><span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(actor)}{film.peoplePhotos[actor] && <img src={personPhoto(film.peoplePhotos[actor])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span><span className='film-card-actor-name'>{actor}</span></button>)}</div>
+              {cast.length ? <div className='film-card-actors'>{cast.map(actor => <button key={actor} onClick={() => openFilteredCatalog({ actor })}><span className='film-card-actor-avatar' aria-hidden='true'>{actorInitials(personName(actor))}{film.peoplePhotos[actor] && <img src={personPhoto(film.peoplePhotos[actor])} alt='' loading='lazy' onError={event => { event.currentTarget.style.display = 'none' }} />}</span><span className='film-card-actor-name'>{personName(actor)}</span></button>)}</div>
                 : <p className='film-card-muted'>{loading ? 'Загружаем актёров…' : 'Данные об актёрах пока недоступны.'}</p>}
             </section>}
+            </div>
             {!legacyEntry&&<section className='film-card-page-player' aria-labelledby='film-card-player-title'>
               <h3 id='film-card-player-title' tabIndex={-1} ref={playerHeadingRef}>Плеер</h3>
               <FilmCardPlayback key={`${film.tmdbId}:${library.ownerId}`} film={film} progress={entry.progress} onSaveProgress={progress=>updateEntry(film.tmdbId,{progress})} previousPart={previousPart ? { title: String(previousPart.title), open: () => goPart(previousPart) } : undefined} nextPart={nextPart ? { title: String(nextPart.title), open: () => goPart(nextPart) } : undefined} autoResume={shouldResume} />

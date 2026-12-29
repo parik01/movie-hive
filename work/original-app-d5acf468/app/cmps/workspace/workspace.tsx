@@ -7,6 +7,7 @@ import { useLibrary } from '@/store/library'
 import { destinations, useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
 import { CATALOG_PAGE_SIZE, loadCatalogPage, type CatalogFilters, type CatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
+import { usePersonName } from '@/utils/person-name'
 import { genreNames, posterUrl } from '@/utils/film-presentation'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { reduceMotionEnabled } from '@/utils/settings'
@@ -22,6 +23,7 @@ const DrapeBackground = lazy(() => import('./drape-background'))
 const Friends = lazy(() => loadFriends().then(module => ({ default: module.Friends })))
 const Together = lazy(() => loadTogether().then(module => ({ default: module.Together })))
 const ProfilePage = lazy(() => loadProfile().then(module => ({ default: module.ProfilePage })))
+const CatalogShowcase = lazy(() => import('./catalog-showcase').then(module => ({ default: module.CatalogShowcase })))
 const TonightPicker = lazy(() => import('./tonight-picker').then(module => ({ default: module.TonightPicker })))
 const AccountSignIn = lazy(() => loadAccountProfile().then(module => ({ default: module.AccountSignIn })))
 const HiveSearch = lazy(() => import('./hive-search').then(module => ({ default: module.HiveSearch })))
@@ -82,6 +84,7 @@ export function Workspace() {
   const { query, kind, genre, actor, director, pageNumber, sort, decade, minRating, hideWatched, includeAdult, beforeYear, maxRuntime } = catalogFilters
   const { cartoonChannel, cartoonStudio }=catalogFilters
   const extraFilters = [decade, minRating, hideWatched, includeAdult].filter(Boolean).length
+  const personName = usePersonName()
   const [tonight, setTonight] = useState(false)
   const [phoneFilters, setPhoneFilters] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -293,6 +296,7 @@ export function Workspace() {
   const busy = !activeCatalog && (loading || !error)
   const failed = !activeCatalog && error
   const currentPage = activeCatalog?.page ?? pageNumber
+  const showcaseVisible = showCatalog && pageNumber === 1 && !unifiedSearch && !personal && !phoneFilterCount && !beforeYear && !maxRuntime
   const prefetchNext = () => {
     if (!activeCatalog || currentPage * CATALOG_PAGE_SIZE >= activeCatalog.total) return
     const filters = { ...catalogFilters, pageNumber: currentPage + 1 }
@@ -450,12 +454,13 @@ export function Workspace() {
             {(beforeYear || maxRuntime) && <button type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ beforeYear: '', maxRuntime: '' })}>
               {beforeYear ? `До ${beforeYear} года` : `До ${maxRuntime} мин`}<X size={14} aria-hidden='true' />
             </button>}
-            {actor && <button className='workspace-actor-filter' onClick={() => setCatalogFilters({ actor: '' })} aria-label={`Сбросить фильтр по актёру ${actor}`}>
-              <span>Актёр: {actor}</span><X size={14} />
+            {actor && <button className='workspace-actor-filter' onClick={() => setCatalogFilters({ actor: '' })} aria-label={`Сбросить фильтр по актёру ${personName(actor)}`}>
+              <span>Актёр: {personName(actor)}</span><X size={14} />
             </button>}
-            {director && <button className='workspace-actor-filter' onClick={() => setCatalogFilters({ director: '' })} aria-label={`Сбросить фильтр по режиссёру ${director}`}>
-              <span>Режиссёр: {director}</span><X size={14} />
+            {director && <button className='workspace-actor-filter' onClick={() => setCatalogFilters({ director: '' })} aria-label={`Сбросить фильтр по режиссёру ${personName(director)}`}>
+              <span>Режиссёр: {personName(director)}</span><X size={14} />
             </button>}
+          {showcaseVisible && <Suspense fallback={<div className='catalog-hero' aria-hidden='true' />}><CatalogShowcase kind={kind} /></Suspense>}
           <div className='workspace-results'>
           <div className='workspace-results-label' role='status'>{busy ? catalog ? 'Обновляем…' : 'Загрузка…' : !failed && `${total.toLocaleString('ru')} ${pluralWorks(total)}`}</div>
           {busy && !results.length && <div className='workspace-film-grid' aria-hidden='true'>
@@ -469,10 +474,10 @@ export function Workspace() {
           {!failed && <>
             {results.length > 0 && (showCatalog && compactCatalog && results.length > CATALOG_PAGE_SIZE * 2
               ? <WindowedCatalog key={filterKey} items={results} pinnedId={filmPageId ?? previousFilmPage.current}
-                  renderTile={(item, index) => <PosterTile key={item.id} data={item} catalogIndex={index} />} />
+                  renderTile={(item, index) => <PosterTile key={item.id} data={item} catalogIndex={index} showKind={unifiedSearch} />} />
               : <div className='workspace-film-grid'>
                   {results.map((item, index) => <PosterTile key={item.id} data={item}
-                    catalogIndex={index} />)}
+                    catalogIndex={index} showKind={unifiedSearch} />)}
                 </div>)}
             {showCatalog && compactCatalog ? <div className='workspace-catalog-mobile-pages'>
               {currentPage * CATALOG_PAGE_SIZE < total && <button type='button' disabled={busy} onClick={appendPage}>

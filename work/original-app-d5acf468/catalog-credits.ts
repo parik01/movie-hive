@@ -6,7 +6,9 @@ const unique=(values:string[])=>[...new Map(values.map(n=>[n.normalize('NFKC').t
 export function mergeCatalogCredits(film:CatalogFilm,credits:Credits):Partial<CatalogFilm>{
   const cast=(credits.cast??[]).filter(p=>p.name||p.original_name)
   const directors=(credits.crew??[]).filter(p=>p.job==='Director'||p.jobs?.some(j=>j.job==='Director'))
-  const label=(p:Person)=>p.original_name||p.name||''
+  // Names in other scripts (渡辺謙) come with a Latin spelling in `name`.
+  const readable=(value?:string)=>!!value&&/[A-Za-zА-Яа-яЁё]/.test(value)
+  const label=(p:Person)=>readable(p.original_name)?p.original_name!:p.name||p.original_name||''
   const photos:Record<string,string>={}
   try{Object.assign(photos,JSON.parse(String(film.people_photos||'{}')))}catch{}
   for(const p of [...cast,...directors])if(label(p)&&/^\/[\w.-]+$/.test(p.profile_path||''))photos[label(p)]=p.profile_path!

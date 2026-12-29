@@ -1,22 +1,16 @@
-import { useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react'
+import { useLayoutEffect, useRef, type ComponentPropsWithoutRef } from 'react'
 
-function selectionControl(target: EventTarget | null, group: HTMLDivElement) {
-  const control = target instanceof Element ? target.closest<HTMLElement>('a, button:not(:disabled)') : null
-  return control?.parentElement === group ? control : null
-}
-
+/** The filled marker always stays on the open section; hovering only tints an item. */
 export function SlidingSelection({ children, className, ...props }: ComponentPropsWithoutRef<'div'>) {
   const group = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLSpanElement>(null)
-  const [preview, setPreview] = useState<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
     const root = group.current
     const indicator = marker.current
     if (!root || !indicator) return
 
-    const target = selectionControl(preview, root)
-      ?? root.querySelector<HTMLElement>(':scope > [aria-pressed="true"], :scope > [aria-current="page"]')
+    const target = root.querySelector<HTMLElement>(':scope > [aria-pressed="true"], :scope > [aria-current="page"]')
     const highlighted = root.querySelector(':scope > [data-selection-highlighted]')
     if (highlighted !== target) highlighted?.removeAttribute('data-selection-highlighted')
     if (!target) {
@@ -40,20 +34,7 @@ export function SlidingSelection({ children, className, ...props }: ComponentPro
     return () => observer.disconnect()
   })
 
-  return <div {...props} className={`workspace-sliding-selection ${className ?? ''}`} ref={group}
-    onPointerOver={event => {
-      if (event.pointerType === 'touch') return
-      const control = selectionControl(event.target, event.currentTarget)
-      if (control) setPreview(control)
-    }}
-    onPointerLeave={() => setPreview(null)}
-    onFocus={event => {
-      const control = selectionControl(event.target, event.currentTarget)
-      if (control?.matches(':focus-visible')) setPreview(control)
-    }}
-    onBlur={event => {
-      if (!selectionControl(event.relatedTarget, event.currentTarget)) setPreview(null)
-    }}>
+  return <div {...props} className={`workspace-sliding-selection ${className ?? ''}`} ref={group}>
     <span className='workspace-tab-marker' ref={marker} aria-hidden='true' />
     {children}
   </div>

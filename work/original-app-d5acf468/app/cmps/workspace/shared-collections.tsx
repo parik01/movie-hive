@@ -133,8 +133,8 @@ export function SharedCollections({ userId, showDetail, onOpen, shelfOnly=false,
         <span className='workspace-vhs-index' aria-hidden='true'>{pending ? '✉' : participants}</span>
       </button></li>
     })}
-      {!shelfOnly&&<li><button className='workspace-vhs workspace-vhs-new' type='button' aria-expanded={creating}
-        onClick={() => setCreating(value => !value)}><Plus aria-hidden='true' />Новая коллекция</button></li>}
+      {!shelfOnly&&<li><button className='workspace-vhs workspace-vhs-new' type='button' aria-label='Новая общая коллекция' aria-expanded={creating}
+        onClick={() => setCreating(value => !value)}><Plus aria-hidden='true' />Новая</button></li>}
     </ul>
     {shelfOnly&&rows?.length===0&&<p>Пока нет общих коллекций.</p>}
     </div>

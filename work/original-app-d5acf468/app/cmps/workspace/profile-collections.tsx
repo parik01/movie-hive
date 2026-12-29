@@ -54,8 +54,8 @@ export function ProfileCollections({ userId, saved, initialId, initialSharedId, 
                   </button>
                 </li>
               })}
-                <li><button className='workspace-vhs workspace-vhs-new' type='button' aria-expanded={creatingTape}
-                  onClick={() => setCreatingTape(value => !value)}><Plus aria-hidden='true' />Новая коллекция</button></li>
+                <li><button className='workspace-vhs workspace-vhs-new' type='button' aria-label='Новая коллекция' aria-expanded={creatingTape}
+                  onClick={() => setCreatingTape(value => !value)}><Plus aria-hidden='true' />Новая</button></li>
               </ul>
               {creatingTape && <form className='workspace-collection-create' onSubmit={async event => {
                 event.preventDefault()

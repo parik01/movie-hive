@@ -1,3 +1,4 @@
+import { usePersonName } from '@/utils/person-name'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Lock, Ticket, X } from 'lucide-react'
 import { useId, useRef, useState, type CSSProperties } from 'react'
@@ -164,9 +165,10 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
   const near = ticketIds.filter(id => !earned.includes(id) && !ready(id) && progress[id] > 0)
     .sort((a, b) => progress[b] / achievementTickets[b].target - progress[a] / achievementTickets[a].target).slice(0, 3)
   const filtered = ticketIds.filter(id => filter === 'all' || (filter === 'ready' ? ready(id) : filter === 'owned' ? earned.includes(id) : !earned.includes(id) && !ready(id)))
+  const personName = usePersonName()
   const leader = (ticket: AchievementTicketId) => {
     const metric = achievementTickets[ticket].metric
-    return metric === 'director' ? leaders.director : metric === 'actor' ? leaders.actor : metric === 'genres' ? leaders.genres.join(' · ') : undefined
+    return metric === 'director' ? leaders.director && personName(leaders.director) : metric === 'actor' ? leaders.actor && personName(leaders.actor) : metric === 'genres' ? leaders.genres.join(' · ') : undefined
   }
 
   function startPrinting(ticket: AchievementTicketId, demo: boolean) {

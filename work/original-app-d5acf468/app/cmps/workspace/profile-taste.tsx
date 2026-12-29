@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { usePersonName } from '@/utils/person-name'
 import { viewingInsights } from '@/store/viewing-insights'
 import { useLibrary } from '@/store/library'
 import { Film } from '@/vf/utils/films'
@@ -16,6 +17,7 @@ function TasteBars({ title, items, empty }: { title: string; items: [string, num
 }
 
 export function ProfileTaste() {
+  const personName = usePersonName()
   const films = useLibrary(state => state.films)
   const [year, setYear] = useState(new Date().getFullYear())
   const insights = useMemo(() => viewingInsights(films, year), [films, year])
@@ -59,7 +61,7 @@ export function ProfileTaste() {
           <small>{count || ''}</small><i style={{ height: `${Math.max(2, count / ratingPeak * 100)}%` }} data-empty={!count || undefined} /><span>{((index + 1) / 2).toLocaleString('ru')}</span></li>)}</ol>
         : <p>Оценки появятся здесь после первой отметки.</p>}</section>
       <TasteBars title='Жанры' items={stats.genres} empty='Пока нет данных о жанрах.' />
-      <TasteBars title='Режиссёры' items={stats.directors} empty='Появятся после просмотренных фильмов.' />
+      <TasteBars title='Режиссёры' items={stats.directors.map(([name, count]) => [personName(name), count])} empty='Появятся после просмотренных фильмов.' />
       <TasteBars title='Десятилетия' items={stats.decades} empty='Появятся после просмотренных фильмов.' />
     </div>
     <section className='profile-year-review'><div className='profile-franchise-filters'><h3>Мой киногод · {year}</h3><button type='button' onClick={() => setYear(value => value - 1)}>←</button><button type='button' disabled={year >= new Date().getFullYear()} onClick={() => setYear(value => value + 1)}>→</button></div>

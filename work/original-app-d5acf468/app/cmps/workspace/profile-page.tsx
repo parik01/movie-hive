@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BellRing, Film as FilmIcon, Play, Search, Star, Ticket, X } from 'lucide-react'
+import { BellRing, Film as FilmIcon, Search, Star, Ticket } from 'lucide-react'
 import { achievementTickets, readyAchievementTickets } from '@/store/achievement-tickets'
 import { selectShowcaseTicket, useLibrary, type FilmEntry } from '@/store/library'
 import { useEpisodeNews } from '@/store/new-episodes'
@@ -9,9 +9,9 @@ import { sitePosterUrl } from '@/utils/poster-delivery'
 import { savedFilms } from '@/utils/workspace-films'
 import { Film } from '@/vf/utils/films'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
-import { resumePresentation } from '../views/film/view/episode-resume'
-import { CATALOG_PAGE_SIZE, catalogEpisodeSnapshot, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
+import { CATALOG_PAGE_SIZE, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
 import { AccountProfile } from './account-profile'
+import { ContinueShelf } from './continue-shelf'
 import { CatalogPagination, DiaryPoster, pluralWorks, PosterTile } from './poster-tile'
 import { ProfileCollections } from './profile-collections'
 import { SlidingSelection } from './sliding-selection'
@@ -101,33 +101,6 @@ function Diary({ items, films }: { items: CatalogSummary[]; films: Films }) {
     <h3>{month}</h3>
     {records.map(item => <DiaryRecord key={item.id} item={item} entry={films[item.id]} />)}
   </section>)}</>
-}
-
-function ContinueShelf({ saved, films }: { saved: CatalogSummary[]; films: Films }) {
-  const items = useMemo(() => saved.flatMap(item => {
-    const film = new Film(item)
-    const episodic = film.mediaType === 'tv'
-    const resume = resumePresentation(films[item.id], episodic, episodic ? catalogEpisodeSnapshot(film.tmdbId, film.imdbId, { seasonCounts: film.seasonCounts, tvmazeId: film.providerTvmazeId }) : [])
-    if (!resume) return []
-    const { target, pendingFrom, seconds, percent, updatedAt } = resume
-    const time = seconds ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : ''
-    const label = [target && `Сезон ${target.season} · Серия ${target.episode}`, pendingFrom && `Последняя отметка: С${pendingFrom.season} Э${pendingFrom.episode}`, time].filter(Boolean).join(' · ')
-    return [{ item, label, percent, updatedAt }]
-  }).sort((a, b) => b.updatedAt - a.updatedAt), [saved, films])
-  if (!items.length) return null
-  return <section className='profile-continue' aria-labelledby='profile-continue-title'>
-    <h2 id='profile-continue-title'>Продолжить просмотр</h2>
-    <ul>{items.map(({ item, label, percent }) => <li key={item.id}>
-      <button type='button' aria-label={`Продолжить просмотр: ${item.title}`} onClick={() => openFilm(item, true)}>
-        <DiaryPoster film={new Film(item)} />
-        <span className='profile-continue-copy'><strong>{item.title}</strong><small>{label}</small>
-          {percent !== undefined && <progress aria-label='Просмотрено' value={percent} max={100} />}</span>
-        <Play size={15} aria-hidden='true' />
-      </button>
-      <button type='button' className='profile-continue-remove' aria-label={`Убрать «${item.title}» из продолжения просмотра`}
-        title='Убрать из продолжения просмотра' onClick={() => useLibrary.getState().updateFilm(item.id, { resumeHidden: true })}><X size={13} aria-hidden='true' /></button>
-    </li>)}</ul>
-  </section>
 }
 
 function EpisodeNewsShelf() {

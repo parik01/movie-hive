@@ -31,7 +31,7 @@ function GameCard({ title, description, icons: [Left, Right], mode, onClick, fea
 }) {
   return <button type='button' className={`together-card${featured?' together-card-featured':''}`} onClick={onClick}>
     <span className='together-card-art' data-game={mode} aria-hidden='true'>
-      <span className='together-art-orbit' /><span className='together-art-stamp'>{formats[mode]}</span>
+      <span className='together-art-orbit' />
       <span className='together-card-plate together-card-left'><Left /></span>
       <span className='together-card-plate together-card-right'><Right /></span>
     </span>
