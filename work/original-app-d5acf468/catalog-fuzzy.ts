@@ -115,7 +115,8 @@ export function createFuzzySearch(catalog: CatalogFilm[]) {
         const last = soundSimilarity(sounds.at(-1)!, candidate.sounds.at(-1)!)
         if (last < .68) continue
         const first = soundSimilarity(sounds[0], candidate.sounds[0])
-        if (first < .55) continue
+        // Two or three letters resemble too many names to be forgiven a mistake.
+        if (first < (parts[0].length < 4 ? .85 : .55)) continue
         similarity = (last * 1.3 + first) / 2.3
       }
       if (similarity < (sounds.length === 1 ? .84 : .74)) continue

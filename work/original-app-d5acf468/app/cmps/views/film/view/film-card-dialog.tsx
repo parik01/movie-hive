@@ -1,5 +1,6 @@
 import {sitePosterUrl} from '@/utils/poster-delivery'
 import { ShelfFilmMarks, franchiseWatched } from '../../../workspace/shelf-film-marks'
+import { SectionNavigation } from '@/cmps/workspace/section-navigation'
 import { CatalogBrand } from '../../../workspace/catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from '../../../workspace/collection-access'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -43,7 +44,7 @@ function FilmHeaderArtwork({ backdrop, poster }: { backdrop: string; poster: str
 
 function FilmFrame({ page, hasBack, close, onCatalog, children }: { page: boolean; hasBack: boolean; close: () => void; onCatalog: () => void; children: ReactNode }) {
   if (page) return <main className='film-card-dialog film-card-page' aria-label='Страница фильма'>
-    <header className='film-card-site-header'><CatalogBrand onNavigate={onCatalog}/><button type='button' className='film-card-page-back' onClick={close}>{hasBack ? '← Назад' : '← В каталог'}</button></header>
+    <header className='film-card-site-header'><CatalogBrand onNavigate={onCatalog}/><SectionNavigation /><button type='button' className='film-card-page-back' onClick={close}>{hasBack ? '← Назад' : '← В каталог'}</button></header>
     {children}
   </main>
   return <Dialog.Portal>
@@ -322,6 +323,41 @@ export function FilmCardDialog() {
               })
             }}><Play size={17} aria-hidden='true' />{savedPlayback ? (savedPlayback.target?'Продолжить · С'+savedPlayback.target.season+' Э'+savedPlayback.target.episode:'Продолжить') : 'Смотреть'}</button><button type='button' className='hive-trailer-button' aria-expanded={trailerOpen} onClick={()=>setTrailerOpen(v=>!v)}><Play size={16} aria-hidden='true'/>Трейлер</button></div>}
             {!legacyEntry&&trailerOpen&&<section className='hive-trailer-panel' aria-label='Трейлер'><header><strong>Трейлер</strong><button type='button' aria-label='Закрыть трейлер' onClick={()=>setTrailerOpen(false)}><X size={18}/></button></header>{trailerId?<iframe title={'Трейлер: '+film.title} src={'https://www.youtube-nocookie.com/embed/'+trailerId+'?autoplay=1&rel=0'} allow='autoplay; encrypted-media; picture-in-picture; fullscreen' allowFullScreen referrerPolicy='strict-origin-when-cross-origin'/>:<p>{loading?'Ищем ссылку на трейлер…':verifiedTrailer?'Трейлер доступен на площадке источника.':'В каталоге пока нет подтверждённой ссылки на трейлер.'}</p>}<a href={verifiedTrailer||trailerSearch} target='_blank' rel='noopener noreferrer'>{verifiedTrailer?'Открыть трейлер в новой вкладке':'Найти официальный трейлер'}</a></section>}
+            <div className='film-card-actions' aria-label='Мои отметки'>
+              <button aria-pressed={!!entry.watchlist} onClick={() => updateEntry(film.tmdbId, { watchlist: !entry.watchlist })}>
+                {entry.watchlist ? <Check size={17} /> : <Plus size={17} />}Хочу посмотреть
+              </button>
+              <button aria-pressed={!!entry.watched} onClick={() => updateEntry(film.tmdbId, { watched: !entry.watched })}><CheckCheck size={17} />Просмотрено</button>
+              <button aria-pressed={!!entry.favorite} onClick={() => updateEntry(film.tmdbId, { favorite: !entry.favorite })}><Heart size={17} fill={entry.favorite ? 'currentColor' : 'none'} />Любимое</button>
+              <button aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(value => !value)}><FolderPlus size={17} />В коллекцию{membershipCount > 0 && <span className='film-card-count'>{membershipCount}</span>}</button>
+              <button type='button' onClick={() => { if (!isCatalogPage) close(); useWorkspace.getState().openInvite(film) }}>Позвать друга</button>
+            </div>
+            {collectionsOpen && <section className='film-card-collections' aria-label='Коллекции'>
+              <h3>Мои коллекции</h3>
+              {library.collections.length ? <div className='film-card-collection-list'>{library.collections.map(collection => <label key={collection.id}>
+                <input type='checkbox' checked={collection.films.includes(film.tmdbId)} onChange={() => { updateEntry(film.tmdbId, {}); library.toggleCollection(collection.id, film.tmdbId) }} />
+                <span>{collection.name}</span><small>{collection.films.length}</small>
+              </label>)}</div> : <p className='film-card-muted'>Первая коллекция начинается с этого фильма.</p>}
+              <form onSubmit={async event => { event.preventDefault(); if(collectionAccessBusy)return;const existing=library.collections.find(c=>c.name.toLocaleLowerCase()===collectionName.trim().toLocaleLowerCase());updateEntry(film.tmdbId, {}); const id=library.createCollection(collectionName, film.tmdbId);if(!id)return;setCollectionAccessBusy(true);setCollectionAccessNotice('');try{if(!existing&&library.ownerId&&collectionAccess.mode!=='private')await saveCollectionAccess(library.ownerId,id,collectionAccess)}catch{setCollectionAccessNotice('Коллекция создана приватной: настройки доступа не сохранены.')}finally{setCollectionName('');setCollectionAccess(privateAccess);setCollectionAccessBusy(false)} }}>
+                <input aria-label='Название новой коллекции' placeholder='Название новой коллекции' maxLength={60} value={collectionName} onChange={event => setCollectionName(event.target.value)} />
+                {library.ownerId&&<CollectionAccessFields owner={library.ownerId} value={collectionAccess} onChange={setCollectionAccess} disabled={collectionAccessBusy}/>}
+                <button type='submit' disabled={!collectionName.trim()||collectionAccessBusy||(collectionAccess.mode==='selected'&&!collectionAccess.allowed_accounts.length)}>Создать и добавить</button>
+                {collectionAccessNotice&&<p role='status'>{collectionAccessNotice}</p>}
+              </form>
+              {userId && <FilmSharedCollections key={`${userId}:${film.tmdbId}`} userId={userId} filmId={film.tmdbId} />}
+            </section>}
+            <div id='film-card-description' className='film-card-description'>
+              {/[а-яё]/i.test(film.tagline ?? '') && <p className='film-card-tagline'>{film.tagline}</p>}
+              {film.overview || 'Описание этого фильма пока недоступно.'}
+              {film.wikipediaSource && <> <a href={film.wikipediaSource} target='_blank' rel='noreferrer'>Википедия</a></>}
+            </div>
+            {<div className='film-card-source-links'>
+              {film.imdbId && /^tt\d+$/.test(film.imdbId) && <a href={`https://www.imdb.com/title/${film.imdbId}/`} target='_blank' rel='noreferrer'>IMDb</a>}
+              {/^https:\/\/www\.tvmaze\.com\/shows\/\d+$/.test(String(currentDetails?.film?.source_tvmaze ?? '')) && <><a href={String(currentDetails?.film?.source_tvmaze)} target='_blank' rel='noreferrer'>Данные: TVmaze</a><a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noreferrer'>CC BY-SA</a></>}
+              {!!film.providerTmdbId && film.providerTmdbId > 0 && <a href={`https://www.themoviedb.org/${film.mediaType}/${film.providerTmdbId}`} target='_blank' rel='noreferrer'>TMDB</a>}
+              <a href={verifiedTrailer || `https://www.youtube.com/results?search_query=${encodeURIComponent([film.originalTitle || film.title, film.year || '', 'official trailer'].join(' '))}`}
+                target='_blank' rel='noreferrer'>{verifiedTrailer ? 'Трейлер' : 'Найти трейлер'}</a>
+            </div>}
             <section className='film-card-personal'>
               <div className='film-card-rating-heading'><h3>Моя оценка</h3><span>{entry.rating ? `${ratingLabel(entry.rating)} / 5` : 'Ещё не оценён'}</span></div>
               <div className='film-card-rating-row'>
@@ -368,41 +404,6 @@ export function FilmCardDialog() {
                 </div>
               </article>}
             </section>
-            <div className='film-card-actions' aria-label='Мои отметки'>
-              <button aria-pressed={!!entry.watchlist} onClick={() => updateEntry(film.tmdbId, { watchlist: !entry.watchlist })}>
-                {entry.watchlist ? <Check size={17} /> : <Plus size={17} />}Хочу посмотреть
-              </button>
-              <button aria-pressed={!!entry.watched} onClick={() => updateEntry(film.tmdbId, { watched: !entry.watched })}><CheckCheck size={17} />Просмотрено</button>
-              <button aria-pressed={!!entry.favorite} onClick={() => updateEntry(film.tmdbId, { favorite: !entry.favorite })}><Heart size={17} fill={entry.favorite ? 'currentColor' : 'none'} />Любимое</button>
-              <button aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(value => !value)}><FolderPlus size={17} />В коллекцию{membershipCount > 0 && <span className='film-card-count'>{membershipCount}</span>}</button>
-              <button type='button' onClick={() => { if (!isCatalogPage) close(); useWorkspace.getState().openInvite(film) }}>Позвать друга</button>
-            </div>
-            {collectionsOpen && <section className='film-card-collections' aria-label='Коллекции'>
-              <h3>Мои коллекции</h3>
-              {library.collections.length ? <div className='film-card-collection-list'>{library.collections.map(collection => <label key={collection.id}>
-                <input type='checkbox' checked={collection.films.includes(film.tmdbId)} onChange={() => { updateEntry(film.tmdbId, {}); library.toggleCollection(collection.id, film.tmdbId) }} />
-                <span>{collection.name}</span><small>{collection.films.length}</small>
-              </label>)}</div> : <p className='film-card-muted'>Первая коллекция начинается с этого фильма.</p>}
-              <form onSubmit={async event => { event.preventDefault(); if(collectionAccessBusy)return;const existing=library.collections.find(c=>c.name.toLocaleLowerCase()===collectionName.trim().toLocaleLowerCase());updateEntry(film.tmdbId, {}); const id=library.createCollection(collectionName, film.tmdbId);if(!id)return;setCollectionAccessBusy(true);setCollectionAccessNotice('');try{if(!existing&&library.ownerId&&collectionAccess.mode!=='private')await saveCollectionAccess(library.ownerId,id,collectionAccess)}catch{setCollectionAccessNotice('Коллекция создана приватной: настройки доступа не сохранены.')}finally{setCollectionName('');setCollectionAccess(privateAccess);setCollectionAccessBusy(false)} }}>
-                <input aria-label='Название новой коллекции' placeholder='Название новой коллекции' maxLength={60} value={collectionName} onChange={event => setCollectionName(event.target.value)} />
-                {library.ownerId&&<CollectionAccessFields owner={library.ownerId} value={collectionAccess} onChange={setCollectionAccess} disabled={collectionAccessBusy}/>}
-                <button type='submit' disabled={!collectionName.trim()||collectionAccessBusy||(collectionAccess.mode==='selected'&&!collectionAccess.allowed_accounts.length)}>Создать и добавить</button>
-                {collectionAccessNotice&&<p role='status'>{collectionAccessNotice}</p>}
-              </form>
-              {userId && <FilmSharedCollections key={`${userId}:${film.tmdbId}`} userId={userId} filmId={film.tmdbId} />}
-            </section>}
-            <div id='film-card-description' className='film-card-description'>
-              {film.tagline && <p className='film-card-tagline'>{film.tagline}</p>}
-              {film.overview || 'Описание этого фильма пока недоступно.'}
-              {film.wikipediaSource && <> <a href={film.wikipediaSource} target='_blank' rel='noreferrer'>Википедия</a></>}
-            </div>
-            {<div className='film-card-source-links'>
-              {film.imdbId && /^tt\d+$/.test(film.imdbId) && <a href={`https://www.imdb.com/title/${film.imdbId}/`} target='_blank' rel='noreferrer'>IMDb</a>}
-              {/^https:\/\/www\.tvmaze\.com\/shows\/\d+$/.test(String(currentDetails?.film?.source_tvmaze ?? '')) && <><a href={String(currentDetails?.film?.source_tvmaze)} target='_blank' rel='noreferrer'>Данные: TVmaze</a><a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noreferrer'>CC BY-SA</a></>}
-              {!!film.providerTmdbId && film.providerTmdbId > 0 && <a href={`https://www.themoviedb.org/${film.mediaType}/${film.providerTmdbId}`} target='_blank' rel='noreferrer'>TMDB</a>}
-              <a href={verifiedTrailer || `https://www.youtube.com/results?search_query=${encodeURIComponent([film.originalTitle || film.title, film.year || '', 'official trailer'].join(' '))}`}
-                target='_blank' rel='noreferrer'>{verifiedTrailer ? 'Трейлер' : 'Найти трейлер'}</a>
-            </div>}
             {!!directors.length && <section className='film-card-cast' aria-label={directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}>
               <h3>{directors.length === 1 ? 'Режиссёр' : 'Режиссёры'}</h3>
               <div className='film-card-actors'>{directors.map(director => <button key={director} onClick={() => openFilteredCatalog({ director })}>

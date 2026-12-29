@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Circle, X, Scissors, Film, Moon, Sparkles, ShieldX, Check, EyeOff, TextQuote, Link2, ListFilter, Clapperboard, Disc3, Trophy, Bookmark, type LucideIcon } from 'lucide-react'
 import { ChoiceGame, inviteSettings } from './choice-game'
-import { choiceGames, groupGames, type ChoiceMode } from '../../../choice-games'
+import { choiceGames, groupGames, sharedScreenGames, type ChoiceMode } from '../../../choice-games'
 import './together.css'
 
 const gameIcons = {
@@ -45,7 +45,19 @@ function GameCard({ title, description, icons: [Left, Right], mode, onClick, fea
   </button>
 }
 
+type Audience = 'solo' | 'screen' | 'pair' | 'group'
+const everyGame = Object.keys(choiceGames) as ChoiceMode[]
+const audiences: { id: Audience; label: string; when: string; best: ChoiceMode[]; fits: readonly ChoiceMode[] }[] = [
+  { id: 'solo', label: 'Я один', when: 'одному', best: ['vote', 'blind', 'elimination'], fits: everyGame.filter(mode => mode !== 'shelves') },
+  { id: 'screen', label: 'Двое у экрана', when: 'двоим у одного экрана', best: ['vote', 'elimination', 'veto'], fits: sharedScreenGames },
+  { id: 'pair', label: 'Двое онлайн', when: 'двоим онлайн', best: ['vote', 'shelves', 'evening'], fits: everyGame },
+  { id: 'group', label: 'Компания онлайн', when: 'компании до шести человек', best: ['vote', 'tournament', 'envelopes'], fits: groupGames },
+]
+
 export function Together() {
+  const [audience, setAudience] = useState<Audience>()
+  const picked = audiences.find(item => item.id === audience)
+  const others = picked ? picked.fits.filter(mode => !picked.best.includes(mode)) : []
   const [choice, setChoice] = useState<ChoiceMode>()
   const [inviteCode, setInviteCode] = useState('')
   const [lastRoom, setLastRoom] = useState<{ mode: ChoiceMode; code: string }>()
@@ -100,14 +112,16 @@ export function Together() {
 
   return <section className='together-gallery' aria-labelledby='together-title'>
     <div className='together-intro'>
-      <span className='workspace-eyebrow'>ИГРЫ ДЛЯ ВЫБОРА ФИЛЬМА</span>
-      <h1 id='together-title'>Вместе</h1>
-      <p>Выберите, как провести киносеанс: играйте, обсуждайте и находите фильм вместе.</p>
-      <span className='together-intro-count'>{Object.keys(choiceGames).length} способов выбрать кино</span>
+      <div><h1 id='together-title'>Вместе</h1>
+        <p>Игры, которые помогают выбрать фильм без долгих споров.</p></div>
+      <div className='together-audience' role='group' aria-label='Кто будет выбирать'>
+        <span>Кто выбирает?</span>
+        <div>{audiences.map(item => <button type='button' key={item.id} aria-pressed={audience === item.id} onClick={() => setAudience(current => current === item.id ? undefined : item.id)}>{item.label}</button>)}</div>
+      </div>
     </div>
     {lastRoom && <div className='together-active-room'><span>Активная комната</span><button type='button' className='workspace-primary' onClick={() => { history.replaceState(history.state, '', `/together?${new URLSearchParams({ game: lastRoom.mode, room: lastRoom.code })}`); setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></div>}
-    <div className='together-start-grid'>
-      <GameCard {...choiceGames.vote} icons={gameIcons.vote} mode='vote' featured onClick={()=>setChoice('vote')}/>
+    <div className='together-start-grid' data-picked={picked ? true : undefined}>
+      {!picked && <GameCard {...choiceGames.vote} icons={gameIcons.vote} mode='vote' featured onClick={()=>setChoice('vote')}/>}
       <form className='together-join-card' aria-label='Войти по коду комнаты' onSubmit={event=>{event.preventDefault();void findRoom()}}>
         <span className='workspace-eyebrow'>ПРИГЛАШЕНИЕ</span><h2>Войти в игру</h2><p>Друг уже создал комнату? Введите код из приглашения.</p>
         <label>Код комнаты<input aria-label='Код комнаты' value={code} disabled={joining} onChange={event=>{setCode(event.target.value.toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,8));setJoinError('')}} placeholder='8 символов' autoComplete='off' inputMode='text' maxLength={8}/></label>
@@ -115,7 +129,10 @@ export function Together() {
         {joinError&&<p role='alert'>{joinError}</p>}
       </form>
     </div>
-    {([
+    {(picked ? [
+      [`Подойдут ${picked.when}`,'Начните с одной из этих трёх.',picked.best] as const,
+      ...(others.length ? [['Тоже можно','Эти игры поддерживают такой состав.',others] as const] : []),
+    ] : [
       ['Быстрый выбор','Помогут определиться без долгих обсуждений.',['elimination','blind','veto']],
       ['Киноигры с друзьями','Предложите фильмы, вычёркивайте и голосуйте.',['tournament','envelopes','chain']],
       ['Подберём по вкусу','Найдите фильм по общим интересам и личным спискам.',['evening','shelves']],

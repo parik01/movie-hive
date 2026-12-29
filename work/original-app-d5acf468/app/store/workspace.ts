@@ -14,7 +14,7 @@ export type WorkspacePage = 'hive' | 'catalog' | 'together' | 'friends' | 'profi
 export const destinations: { id: WorkspacePage; label: string; soon?: boolean }[] = [
   { id: 'hive', label: 'Улей' }, { id: 'catalog', label: 'Каталог' },
   { id: 'together', label: 'Вместе' },
-  { id: 'friends', label: 'Друзья' }, { id: 'profile', label: 'Мой профиль' },
+  { id: 'friends', label: 'Друзья' }, { id: 'profile', label: 'Профиль' },
 ]
 export function filmIdFromHash(hash: string) {
   const match = /^#film\/(-?\d+)$/.exec(hash)

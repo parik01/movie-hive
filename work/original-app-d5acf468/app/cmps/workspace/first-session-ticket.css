@@ -9,10 +9,11 @@
 .first-session-rarity { display: grid; gap: 4px; font-size: 12px; }
 .ticket-album-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 210px));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  align-items: start;
+  gap: 24px 18px;
 }
-.first-session-display { min-width: 0; }
+.first-session-display { min-width: 0; max-width: 220px; }
 .ticket-rarity-section + .ticket-rarity-section { margin-top: 32px; }
 .first-session-display > h3 { margin: 10px 0 4px; }
 .first-session-display > p { margin: 0 0 12px; }
@@ -25,15 +26,25 @@
     radial-gradient(circle at 7px 100%, transparent 3.5px, #000 4px);
   mask-size: 14px 100%;
   mask-composite: intersect;
-  aspect-ratio: 259 / 612;
+  min-height: 168px;
+  padding: 18px 14px;
   display: grid;
   align-content: center;
   justify-items: center;
   gap: 12px;
-  background: radial-gradient(ellipse at 75% 22%, #645646, #303747 42%, #222632 78%);
-  color: #e6dbc9;
+  background:radial-gradient(ellipse at 75% 22%, #645646, var(--cinema-raised) 42%, var(--cinema-raised) 78%);
+  color: var(--cinema-muted);
   font-size: 12px;
 }
+.first-session-locked[data-ready] { background: linear-gradient(150deg, color-mix(in srgb, var(--cinema-accent) 30%, var(--cinema-raised)), var(--cinema-raised)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cinema-accent) 60%, var(--cinema-line)); color: var(--cinema-accent); }
+.first-session-album .first-session-locked button, .ticket-ready-heading button { border-color: var(--cinema-accent); background: var(--cinema-accent); color: var(--cinema-accent-ink); font-weight: 600; min-height: 38px; }
+.ticket-ready-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.ticket-ready-heading h3 { margin: 0; }
+.ticket-ready-heading button { padding: 7px 15px; border-radius: var(--cinema-radius-small); cursor: pointer; }
+.ticket-album-progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 8px; overflow: hidden; background: var(--cinema-raised); }
+.ticket-album-progress::-webkit-progress-bar { background: var(--cinema-raised); }
+.ticket-album-progress::-webkit-progress-value { background: var(--cinema-accent); border-radius: 8px; }
+.ticket-album-progress::-moz-progress-bar { background: var(--cinema-accent); }
 .ticket-edition { container-type: inline-size; }
 .ticket-edition-paper {
   display: grid;
@@ -46,7 +57,7 @@
   mask-size: 12cqw 100%;
   mask-composite: intersect;
   color: #243d60;
-  background: linear-gradient(135deg, #e8ded0, #dbe6ea 41%, #efe0e8 68%, #e6d8bd);
+  background:linear-gradient(135deg, #e8ded0, var(--cinema-muted) 41%, #efe0e8 68%, #e6d8bd);
   font: 700 7.4cqw/1.02 var(--cinema-ticket);
   text-align: center;
 }
@@ -121,7 +132,7 @@
   color: #f1d29e;
   cursor: pointer;
 }
-.first-session-preview button { color: var(--workspace-accent, #b58b53); }
+.first-session-preview button { color:var(--workspace-accent); }
 .first-session-overlay { position: fixed; inset: 0; z-index: 100; background: #000b; }
 .first-session-dialog {
   position: fixed;
@@ -135,7 +146,7 @@
   padding: 17px 18px 14px;
   border: 1px solid #4a4341;
   border-radius: 14px;
-  background: #20232b;
+  background:var(--cinema-raised);
   color: #efebe4;
 }
 .first-session-dialog h2 { margin: 0 32px 14px 0; font-size: 17px; font-weight: 700; }
@@ -147,7 +158,7 @@
   height: 9px;
   margin: 0 auto;
   border-radius: 5px;
-  background: #08090c;
+  background:var(--cinema-bg);
   box-shadow: 0 1px 1px #a4927b66;
 }
 .first-session-paper { width: min(230px, 100%); padding: 0 10px 8px; margin: -4px auto 0; overflow: hidden; }

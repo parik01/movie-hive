@@ -3,7 +3,7 @@ function randomInt(min:number,max?:number){const lower=max===undefined?0:min;con
 function randomRoomCode(){return Array.from(crypto.getRandomValues(new Uint8Array(4)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()}
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { CatalogFilm } from './app/cmps/views/film/view/local-catalog'
-import { chainSteps, choiceGames, defaultRoomSettings, genres, groupGames, moods, reactions, sharedScreenGames, vetoes,
+import { chainSteps, choiceGames, moodGenres, defaultRoomSettings, genres, groupGames, moods, reactions, sharedScreenGames, vetoes,
   type ChoiceMode, type ChoiceState, type GameResult, type Preferences, type RoomSettings } from './choice-games'
 import { blindPlots, gamePlots } from './choice-plots'
 import { createVoteDraw } from './vote-recommendations'
@@ -86,17 +86,6 @@ function sample<T>(items: T[], count: number) {
   return copy.slice(0, count)
 }
 
-const moodGenres: Record<string, string[]> = {
-  light: ['Comedy', 'Family', 'Animation', 'Adventure'],
-  tense: ['Thriller', 'Crime', 'Horror', 'Mystery', 'Action'],
-  moving: ['Drama', 'Romance', 'Music'],
-  funny: ['Comedy'],
-  romantic: ['Romance'],
-  mysterious: ['Mystery', 'Crime'],
-  scary: ['Horror'],
-  energetic: ['Action', 'Adventure'],
-  dreamy: ['Fantasy', 'Animation'],
-}
 const hasGenre = (film: Candidate, genre: string) => String(film.genres ?? '').split(/,\s*/).includes(genre)
 const moodFits = (film: Candidate, mood: string) => !mood || moodGenres[mood]?.some(genre => hasGenre(film, genre))
 const decline = (message: string): never => { throw new Error(message) }

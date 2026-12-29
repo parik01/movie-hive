@@ -2,6 +2,7 @@ import { createCatalogCreditsLookup } from './catalog-credits'
 import { createCatalogTvIdentityLookup } from './catalog-tv-identity'
 import { choosePlot, cleanPlot, isRussianPlot } from './catalog-plot'
 import { rankRelatedTitles } from './app/cmps/views/film/view/catalog-similarity'
+import { moodGenres } from './choice-games'
 import { createFuzzySearch, searchWords } from './catalog-fuzzy'
 import { createPersonCreditsLookup, personCreditKeys } from './catalog-person-credits'
 import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
@@ -81,6 +82,40 @@ function filmPreview(film: CatalogFilm | undefined) {
   const image = /^https:\/\//i.test(poster) ? poster : /^\/(?!\/)[a-z0-9_./-]+$/i.test(poster) ? `https://image.tmdb.org/t/p/w500${poster}` : `${base}/og.jpg`
   const tags = { 'og:type': 'website', 'og:title': title, 'og:description': description, 'og:url': href, 'og:image': image, 'og:locale': 'ru_RU' }
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${escapeMeta(title)}</title><link rel="canonical" href="${href}">${Object.entries(tags).map(([key, value]) => `<meta property="${key}" content="${escapeMeta(value)}">`).join('')}<meta name="twitter:card" content="summary_large_image"></head><body><a href="${href}">${escapeMeta(title)}</a></body></html>`
+}
+
+interface TonightChoice { kind: string; minutes: number; mood: string; seed: number; only?: Set<number>; excluded: Set<number> }
+async function readTonight(request: IncomingMessage): Promise<TonightChoice> {
+  let body = ''
+  request.setEncoding('utf8')
+  for await (const chunk of request) {
+    body += chunk
+    if (body.length > 256_000) throw new Error('Request too large')
+  }
+  const data = JSON.parse(body) as Record<string, unknown> | null
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid request')
+  const ids = (value: unknown) => new Set(Array.isArray(value) ? value.filter((id): id is number => Number.isSafeInteger(id)).slice(0, 20_000) : [])
+  return {
+    kind: ['movie', 'tv', 'cartoon', 'anime'].includes(String(data.kind)) ? String(data.kind) : 'movie',
+    minutes: [45, 95, 130].includes(Number(data.minutes)) ? Number(data.minutes) : 0,
+    mood: Object.hasOwn(moodGenres, String(data.mood)) ? String(data.mood) : '',
+    seed: Number(data.seed) >>> 0, excluded: ids(data.excluded), ...(Array.isArray(data.only) && { only: ids(data.only) }),
+  }
+}
+/** Three well-rated titles for one evening. A personal list is used as it is, without the rating threshold. */
+export function pickTonight(catalog: CatalogFilm[], { kind, minutes, mood, seed, only, excluded }: TonightChoice, count = 3) {
+  const wanted = moodGenres[mood]
+  const today = new Date().toISOString().slice(0, 10)
+  const suitable = catalog.filter(film => {
+    if (excluded.has(film.id) || adultTitle(film) || only && !only.has(film.id) || !only && film.kind !== kind) return false
+    if (!only && (Number(film.vote_average) < 6.6 || Number(film.vote_count) < 150)) return false
+    if (String(film.release_date || '') > today) return false
+    const runtime = Number(film.runtime)
+    if (minutes && !(runtime > 0 && runtime <= minutes)) return false
+    return !wanted || wanted.some(genre => String(film.genres || '').split(', ').includes(genre))
+  })
+  const pool = only ? suitable : suitable.sort(compareByPopularity).slice(0, 400)
+  return pool.sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed) || a.id - b.id).slice(0, count)
 }
 
 async function excludedCatalogIds(request: IncomingMessage) {
@@ -423,11 +458,16 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       })
       response.end(JSON.stringify(value))
     }
-    if (request.method !== 'GET' && !(request.method === 'POST' && (route === '/api/catalog' || route === '/api/catalog/import-match'))) return send({ error: 'Method not allowed' }, 405)
+    if (request.method !== 'GET' && !(request.method === 'POST' && (route === '/api/catalog' || route === '/api/catalog/import-match' || route === '/api/catalog/tonight'))) return send({ error: 'Method not allowed' }, 405)
     const param = (key: string, limit = 120) => (url.searchParams.get(key) ?? '').slice(0, limit)
     const id = Number(param('id'))
 
     switch (route) {
+      case '/api/catalog/tonight': {
+        if (request.method !== 'POST') return send({ error: 'Method not allowed' }, 405)
+        return void readTonight(request).then(choice => { if (!response.destroyed) send(pickTonight(publicCatalog, choice).map(film => ({ ...summarize(film), runtime: film.runtime, overview: String(film.overview || '').slice(0, 260) }))) })
+          .catch(() => { if (!response.destroyed) send({ error: 'Invalid request' }, 400) })
+      }
       case '/api/catalog/library-aliases': return send({version:1,aliases})
       case '/api/catalog/import-match': {
         if (request.method !== 'POST') return send({ error: 'Method not allowed' }, 405)

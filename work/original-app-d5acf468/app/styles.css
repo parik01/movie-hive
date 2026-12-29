@@ -35,8 +35,15 @@
   --cinema-ticket: 'PT Sans Narrow', 'Arial Narrow', sans-serif;
   --cinema-title-size: clamp(27px, 3.4vw, 42px);
   --cinema-section-size: clamp(18px, 2vw, 24px);
-  --background: hsl(0 0% 3.9%);
-  --foreground: hsl(0 0% 98%);
+  /* Older rules use the workspace names; both always point at one palette. */
+  --workspace-panel: var(--cinema-surface);
+  --workspace-line: var(--cinema-line);
+  --workspace-muted: var(--cinema-muted);
+  --workspace-ink: var(--cinema-ink);
+  --workspace-accent: var(--cinema-accent);
+  --workspace-hover: var(--cinema-raised);
+  --background: #141210;
+  --foreground: #f3ede2;
   --card: hsl(0 0% 3.9%);
   --card-foreground: hsl(0 0% 98%);
   --popover: hsl(0 0% 3.9%);

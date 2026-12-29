@@ -1,0 +1,138 @@
+/* Profile layout. Shared controls and shelves stay in workspace.css. */
+.workspace-page .workspace-profile-layout{gap:20px}
+.profile-section{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
+.profile-section>*{margin-block:0}
+.profile-text-link{color:var(--cinema-accent);font-size:13px;font-weight:600;cursor:pointer;min-height:32px}
+.profile-text-link:hover{text-decoration:underline;text-underline-offset:4px}
+
+/* Header: the person first, then their numbers. */
+.workspace-page[data-page=profile] .profile-diary-header{grid-template-columns:minmax(0,5fr) auto minmax(0,5fr);align-items:center;gap:clamp(18px,3vw,40px);padding:clamp(18px,2.6vw,34px)}
+.workspace-page[data-page=profile] .profile-diary-header .profile-header-backdrop{inset:0;width:100%;opacity:.5;mask-image:none}
+.workspace-page[data-page=profile] .profile-diary-header::after{background:linear-gradient(90deg,var(--cinema-surface) 12%,color-mix(in srgb,var(--cinema-surface) 82%,transparent) 55%,color-mix(in srgb,var(--cinema-surface) 62%,transparent)),linear-gradient(0deg,var(--cinema-surface),transparent 60%)}
+.workspace-page[data-page=profile] .profile-diary-header h1{margin:0;font:600 13px/1.3 var(--cinema-heading);letter-spacing:.01em;color:var(--cinema-muted)}
+.profile-diary-identity{gap:14px}
+.profile-diary-identity .account-profile-identity{flex-wrap:nowrap;gap:14px}
+.profile-diary-identity .account-profile-identity>strong{min-width:0;font:600 clamp(24px,2.7vw,36px)/1.12 var(--cinema-heading);letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}
+.workspace-profile-avatar{border-color:color-mix(in srgb,var(--cinema-accent) 45%,var(--cinema-line));background:radial-gradient(circle at 30% 20%,color-mix(in srgb,var(--cinema-accent) 26%,var(--cinema-raised)),var(--cinema-raised) 75%);color:var(--cinema-accent);font-family:var(--cinema-heading)}
+.profile-diary-identity .profile-club-stats{grid-template-columns:1.2fr repeat(3,minmax(0,1fr));align-items:stretch;gap:0;margin:4px 0 0;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:color-mix(in srgb,var(--cinema-surface) 86%,transparent);overflow:hidden}
+.profile-club-stats>button{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;min-width:0;padding:11px 12px;text-align:left;cursor:pointer;transition:background-color .16s ease}
+.profile-club-stats>button+button{border-inline-start:1px solid var(--cinema-line)}
+.profile-club-stats>button:hover{background:var(--cinema-raised)}
+.workspace-page .profile-club-stats>button:focus-visible{outline-offset:-2px}
+.profile-club-stats>button strong{font:600 clamp(20px,2vw,27px)/1.15 var(--cinema-heading);color:var(--cinema-ink);font-variant-numeric:tabular-nums lining-nums}
+.profile-club-stats>button span{font-size:12px;line-height:1.25;color:var(--cinema-muted)}
+.profile-recent h2{font:600 var(--cinema-section-size)/1.2 var(--cinema-heading)}
+.profile-recent ul{border:0;padding:0;gap:8px}
+.profile-recent li button{transition:translate .18s ease}
+.profile-recent li button:hover{translate:0 -3px}
+
+/* Sections */
+.profile-tabs-anchor{min-width:0;scroll-margin-top:86px}
+.workspace-page .profile-primary-tabs{display:flex;flex-wrap:nowrap;gap:4px;margin:0;padding:4px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-surface);overflow-x:auto;scrollbar-width:none}
+.workspace-page .profile-primary-tabs::-webkit-scrollbar{display:none}
+.workspace-page .profile-primary-tabs button{flex:1 0 auto;padding:8px 16px;border:0;font-size:14px;color:var(--cinema-muted);white-space:nowrap}
+.workspace-page .profile-primary-tabs button[data-selection-highlighted]{color:var(--cinema-accent-ink)}
+.workspace-page .profile-library-tabs{margin:0}
+.workspace-page .profile-library-tools{margin:0}
+.profile-section>.workspace-results-label{margin:-6px 0 -8px}
+:is(.profile-continue,.profile-favorite-shelf,.profile-news)>h2,.profile-favorite-heading h2,.profile-diary-main .profile-favorite-heading h2{font:600 var(--cinema-section-size)/1.2 var(--cinema-heading);margin:0}
+:is(.profile-continue,.profile-news)>h2{margin-bottom:12px}
+.workspace-page[data-page=profile] :is(.profile-continue,.profile-favorite-shelf,.profile-news){margin:0;padding:clamp(12px,1.6vw,20px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.profile-continue li{background:var(--cinema-raised)}
+
+/* New episodes */
+.profile-news>h2{display:flex;align-items:center;gap:9px}
+.profile-news>h2 svg{color:var(--cinema-accent)}
+.profile-news ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}
+.profile-news li{border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-raised)}
+.profile-news li[data-fresh]{border-color:color-mix(in srgb,var(--cinema-accent) 55%,var(--cinema-line))}
+.profile-news li button{display:flex;align-items:center;gap:11px;width:100%;padding:8px;text-align:left;cursor:pointer}
+.profile-news .profile-diary-poster{width:42px;flex:none}
+.profile-news li button>span:last-child{display:grid;gap:2px;min-width:0}
+.profile-news strong{font-size:14px;line-height:1.3}
+.profile-news small{font-size:12px;color:var(--cinema-muted)}
+.profile-news li[data-fresh] small:first-of-type{color:var(--cinema-accent)}
+
+/* Diary: one line per film, more room only where there is a review. */
+.workspace-page .profile-diary-body{grid-template-columns:minmax(0,1fr) minmax(250px,31%);gap:clamp(18px,2.4vw,32px);align-items:start}
+.profile-diary-main{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.profile-diary-main .profile-favorite-heading{margin:0 0 2px}
+.profile-diary-month{display:grid;gap:0;margin-bottom:12px}
+.profile-diary-month>h3{padding:8px 0;font-size:13px;font-weight:600;color:var(--cinema-muted);border-bottom:1px solid var(--cinema-line)}
+.workspace-page[data-page=profile] .profile-diary-record{grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;margin:0;padding:10px 6px;border:0;border-bottom:1px solid var(--cinema-line);border-radius:0;background:transparent}
+.workspace-page[data-page=profile] .profile-diary-record:hover{background:color-mix(in srgb,var(--cinema-raised) 60%,transparent)}
+.workspace-page[data-page=profile] .profile-diary-record[data-review]{grid-template-columns:76px minmax(0,1fr) auto;align-items:start;padding-block:16px}
+.profile-diary-text{min-width:0}
+.profile-diary-record h3{font:600 16px/1.3 var(--cinema-heading);overflow-wrap:anywhere}
+.profile-diary-record[data-review] h3{font-size:19px}
+.profile-diary-record h3 button:hover{color:var(--cinema-accent)}
+.profile-diary-meta{margin-top:2px;gap:2px 10px;color:var(--cinema-muted)}
+.profile-diary-record p{max-width:62ch;margin-top:10px;padding:0;border:0;font:400 15px/1.6 var(--cinema-heading);color:var(--cinema-ink)}
+.profile-diary-rating{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.workspace-page .profile-diary-shelf{padding:0;border:0;gap:16px}
+.profile-calendar-panel{padding:16px}
+.profile-calendar-detail{height:auto;min-height:44px;max-height:150px}
+.profile-diary-section-link{font:600 17px/1.2 var(--cinema-heading)}
+.workspace-page .profile-diary-shelf .profile-diary-collections{padding:16px}
+.workspace-vhs::after{opacity:.38}
+.profile-collection-shelf .workspace-vhs>img{opacity:.6}
+
+@media(max-width:900px){
+  .workspace-page[data-page=profile] .profile-diary-header{grid-template-columns:minmax(0,1fr) auto}
+  .workspace-page .profile-diary-body{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .workspace-page .workspace-profile-layout,.profile-section{gap:14px}
+  .workspace-page[data-page=profile] .profile-diary-header{grid-template-columns:minmax(0,1fr);padding:16px;gap:18px}
+  .profile-header-ticket{display:none}
+  .workspace-profile-avatar{width:60px;height:60px}
+  .profile-diary-identity .account-profile-identity>strong{flex:1;font-size:23px}
+  .profile-club-stats>button{padding:10px 7px}
+  .profile-club-stats>button strong{font-size:20px}
+  .workspace-page .profile-primary-tabs button{padding:8px 13px}
+  .workspace-page .profile-library-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-12px;padding-inline:12px}
+  .workspace-page .profile-library-tabs button{flex:0 0 auto;padding-inline:13px;font-size:13px}
+  .profile-library-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .profile-library-tools :is(.workspace-search,.workspace-primary){grid-column:1/-1}
+  .profile-library-tools .workspace-genre-trigger{width:100%;min-width:0}
+  .workspace-page[data-page=profile] .profile-diary-record{gap:12px;padding-inline:0}
+  .workspace-page[data-page=profile] .profile-diary-record[data-review]{grid-template-columns:58px minmax(0,1fr) auto}
+}
+@media(prefers-reduced-motion:reduce){.profile-recent li button,.profile-club-stats>button{transition:none}}
+
+.workspace-page .profile-favorite-shelf ul{grid-template-columns:repeat(8,minmax(0,1fr))}
+.workspace-page .profile-favorite-shelf li:nth-child(n+9){display:none}
+@media(max-width:900px){.workspace-page .profile-favorite-shelf ul{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.workspace-page .profile-favorite-heading .profile-text-link{width:auto;min-height:0;font-size:13px}
+.workspace-page .profile-diary-collections .profile-collection-shelf h3{font:600 13px/1.4 'Onest',system-ui,sans-serif;color:var(--cinema-muted)}
+.workspace-page[data-page=profile] .profile-diary-main .profile-diary-record:not(:hover){background:transparent}
+@media(max-width:600px){.workspace-page .profile-favorite-shelf ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
+
+/* Taste statistics */
+.workspace-page .profile-taste{display:grid;gap:16px;margin:0;padding:0;border:0}
+.workspace-page .profile-taste>.profile-year-review{margin:0;padding:clamp(14px,1.8vw,22px)}
+.profile-taste h2{font:600 var(--cinema-section-size)/1.2 var(--cinema-heading)}
+.workspace-page .profile-taste h3{margin:0;font:600 17px/1.25 var(--cinema-heading)}
+.profile-taste-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);overflow:hidden}
+.profile-taste-facts>div{padding:16px 18px}
+.profile-taste-facts>div+div{border-inline-start:1px solid var(--cinema-line)}
+.profile-taste-facts dt{font-size:13px;color:var(--cinema-muted)}
+.profile-taste-facts dd{margin-top:4px;font:600 clamp(20px,2vw,27px)/1.2 var(--cinema-heading);font-variant-numeric:lining-nums}
+.profile-taste-facts p{margin-top:5px;font-size:12px;line-height:1.4;color:var(--cinema-muted)}
+.profile-taste-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.profile-taste-panels>section{display:grid;align-content:start;gap:14px;min-width:0;padding:clamp(14px,1.8vw,22px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.profile-taste-panels>section>p{font-size:13px;color:var(--cinema-muted)}
+.profile-taste-ratings{grid-column:1/-1}
+.profile-rating-columns{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(4px,1vw,14px);height:170px}
+.profile-rating-columns li{display:grid;grid-template-rows:18px minmax(0,1fr) 20px;justify-items:center;min-width:0;font-size:12px;color:var(--cinema-muted);font-variant-numeric:tabular-nums}
+.profile-rating-columns i{align-self:end;width:100%;max-width:64px;border-radius:4px 4px 0 0;background:var(--cinema-accent)}
+.profile-rating-columns i[data-empty]{background:var(--cinema-line)}
+.profile-rating-columns span{align-self:end}
+.workspace-page .profile-taste-chart{gap:12px}
+.workspace-page .profile-taste-chart li{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;font-size:14px}
+.profile-taste-chart li>span:first-child{overflow-wrap:anywhere}
+.profile-taste-chart-track{grid-column:1/-1;background:var(--cinema-raised)}
+.profile-taste-chart-track span{background:var(--cinema-accent)}
+@media(max-width:900px){.profile-taste-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-taste-facts>div:nth-child(3){border-inline-start:0}.profile-taste-facts>div:nth-child(n+3){border-top:1px solid var(--cinema-line)}.profile-taste-panels{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.profile-taste-facts>div{padding:13px}.hive-year-chart small{font-size:11px}.hive-year-chart{gap:2px}}
+.ticket-ready-section{margin-top:22px}

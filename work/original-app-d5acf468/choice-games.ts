@@ -42,6 +42,17 @@ export const moods = [
   ['romantic', 'Романтичное'], ['mysterious', 'Загадочное'], ['scary', 'Жуткое'],
   ['energetic', 'Драйвовое'], ['dreamy', 'Сказочное'],
 ] as const
+export const moodGenres: Record<string, string[]> = {
+  light: ['Comedy', 'Family', 'Animation', 'Adventure'],
+  tense: ['Thriller', 'Crime', 'Horror', 'Mystery', 'Action'],
+  moving: ['Drama', 'Romance', 'Music'],
+  funny: ['Comedy'],
+  romantic: ['Romance'],
+  mysterious: ['Mystery', 'Crime'],
+  scary: ['Horror'],
+  energetic: ['Action', 'Adventure'],
+  dreamy: ['Fantasy', 'Animation'],
+}
 export const chainSteps = [
   ['Жанр', genres], ['Настроение', moods],
   ['Формат', [['live', 'Игровое кино'], ['animated', 'Анимация']]],

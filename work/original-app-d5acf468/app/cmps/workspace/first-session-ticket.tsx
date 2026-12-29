@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Lock, X } from 'lucide-react'
+import { Lock, Ticket, X } from 'lucide-react'
 import { useId, useRef, useState, type CSSProperties } from 'react'
 import { useLibrary } from '@/store/library'
 import { achievementTickets, ticketIds, ticketRarities, type AchievementTicketId, type achievementLeaders } from '@/store/achievement-tickets'
@@ -176,12 +176,37 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
     setDialog(true)
   }
 
+  const readyShown = filtered.filter(ready)
+  const renderTicket = (ticket: AchievementTicketId) => {
+    const { title, condition, target } = achievementTickets[ticket]
+    const opened = earned.includes(ticket)
+    const date = dates?.[ticket]
+    return <article className='first-session-display' key={ticket} tabIndex={-1}
+      ref={element => { focusTargets.current[ticket] = element }}>
+      {opened ? <TicketArt ticket={ticket} date={date} decorative /> : <div className='first-session-locked' data-ready={ready(ticket) || undefined}>
+        {ready(ticket) ? <Ticket size={26} aria-hidden='true' /> : <Lock size={20} aria-hidden='true' />}
+        {progress[ticket] >= target ? <button type='button' onClick={() => {
+          if (claimTicket(ticket)) startPrinting(ticket, false)
+        }}>Получить билет</button> : <ProgressPill label={title} count={progress[ticket]} total={target} />}
+      </div>}
+      <h3>{title}</h3>
+      <p>{condition}</p>
+      {!opened && leader(ticket) && <small>{leader(ticket)} · {Math.min(progress[ticket], target)} из {target}</small>}
+      {opened && <div className='first-session-preview'>
+        <span>{date ? `Выдан ${new Date(date).toLocaleDateString('ru-RU')}` : 'В альбоме'}</span>
+        <button type='button' aria-pressed={featured === ticket} onClick={() => setFeaturedTicket(featured === ticket ? null : ticket)}>
+          {featured === ticket ? 'Открепить' : 'На витрину'}
+        </button>
+        <button type='button' onClick={() => startPrinting(ticket, false)}>Открыть билет</button>
+      </div>}
+    </article>
+  }
   const earnedCount=ticketIds.filter(id=>earned.includes(id)).length
   const readyCount=ticketIds.filter(ready).length
   return <div className='first-session-album'>
     <section className='ticket-album-summary' aria-label='Общий прогресс билетов'>
       <div><h3>Мой киноальбом</h3><strong>{earnedCount} из {ticketIds.length}</strong><p>Билетов получено</p></div>
-      <ProgressPill label='Получено билетов' count={earnedCount} total={ticketIds.length}/>
+      <progress className='ticket-album-progress' aria-label='Получено билетов' value={earnedCount} max={ticketIds.length} />
       <div className='ticket-album-summary-actions'>
         <button type='button' aria-pressed={filter==='owned'} onClick={()=>setFilter('owned')}>Получено · {earnedCount}</button>
         <button type='button' aria-pressed={filter==='ready'} onClick={()=>setFilter('ready')}>Готово к печати · {readyCount}</button>
@@ -189,6 +214,25 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
         <button type='button' aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>Все билеты</button>
       </div>
     </section>
+    {!!near.length && <section className='profile-near-tickets'>
+      <h3>Почти готово</h3>
+      <ul>{near.map(id => <li key={id}><strong>{achievementTickets[id].title}</strong>
+        <ProgressPill label={achievementTickets[id].title} count={progress[id]} total={achievementTickets[id].target} />
+        {leader(id) && <small>{leader(id)}</small>}</li>)}</ul>
+    </section>}
+    {!filtered.length && <p>В этом разделе пока нет билетов</p>}
+    {!!readyShown.length && <section className='ticket-rarity-section ticket-ready-section'>
+      <div className='ticket-ready-heading'><h3>Готовы к печати</h3>
+        {readyShown.length > 1 && <button type='button' onClick={() => readyShown.forEach(id => claimTicket(id))}>Получить все ({readyShown.length})</button>}</div>
+      <div className='ticket-album-grid'>{readyShown.map(renderTicket)}</div>
+    </section>}
+    {ticketRarities.map((rarity, index) => {
+      const items = filtered.filter(id => achievementTickets[id].rarity === index && !ready(id))
+      return items.length > 0 && <section className='ticket-rarity-section' key={rarity}>
+        <h3>{rarity}</h3>
+        <div className='ticket-album-grid'>{items.map(renderTicket)}</div>
+      </section>
+    })}
     <div className='first-session-preview'>
       <div className='first-session-rarity'>
         <span id={previewLabel}>Билет для пробы</span>
@@ -206,49 +250,6 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
       </div>
       <button type='button' ref={previewButton} onClick={() => startPrinting(sample, true)}>Пробная печать</button>
     </div>
-    {!!near.length && <section className='profile-near-tickets'>
-      <h3>Почти готово</h3>
-      <ul>{near.map(id => <li key={id}><strong>{achievementTickets[id].title}</strong>
-        <ProgressPill label={achievementTickets[id].title} count={progress[id]} total={achievementTickets[id].target} />
-        {leader(id) && <small>{leader(id)}</small>}</li>)}</ul>
-    </section>}
-    <Select value={filter} onValueChange={setFilter}>
-      <SelectTrigger className='workspace-genre-trigger' aria-label='Фильтр билетов'><SelectValue /></SelectTrigger>
-      <SelectContent className='workspace-genre-menu'>
-        <SelectItem value='all'>Все билеты</SelectItem><SelectItem value='ready'>Готовы к печати</SelectItem>
-        <SelectItem value='owned'>Полученные</SelectItem><SelectItem value='locked'>В процессе</SelectItem>
-      </SelectContent>
-    </Select>
-    {!filtered.length && <p>В этом разделе пока нет билетов</p>}
-    {ticketRarities.map((rarity, index) => filtered.some(id => achievementTickets[id].rarity === index) && <section className='ticket-rarity-section' key={rarity}>
-      <h3>{rarity}</h3>
-      <div className='ticket-album-grid'>
-      {filtered.filter(id => achievementTickets[id].rarity === index).map(ticket => {
-        const { title, condition, target } = achievementTickets[ticket]
-        const opened = earned.includes(ticket)
-        const date = dates?.[ticket]
-        return <article className='first-session-display' key={ticket} tabIndex={-1}
-          ref={element => { focusTargets.current[ticket] = element }}>
-          {opened ? <TicketArt ticket={ticket} date={date} decorative /> : <div className='first-session-locked'>
-            <Lock size={24} aria-hidden='true' />
-            {progress[ticket] >= target ? <button type='button' onClick={() => {
-              if (claimTicket(ticket)) startPrinting(ticket, false)
-            }}>Получить билет</button> : <ProgressPill label={title} count={progress[ticket]} total={target} />}
-          </div>}
-          <h3>{title}</h3>
-          <p>{condition}</p>
-          {!opened && leader(ticket) && <small>{leader(ticket)} · {Math.min(progress[ticket], target)} из {target}</small>}
-          {opened && <div className='first-session-preview'>
-            <span>{date ? `Выдан ${new Date(date).toLocaleDateString('ru-RU')}` : 'В альбоме'}</span>
-            <button type='button' aria-pressed={featured === ticket} onClick={() => setFeaturedTicket(featured === ticket ? null : ticket)}>
-              {featured === ticket ? 'Открепить' : 'На витрину'}
-            </button>
-            <button type='button' onClick={() => startPrinting(ticket, false)}>Открыть билет</button>
-          </div>}
-        </article>
-      })}
-      </div>
-    </section>)}
     <Dialog.Root open={dialog} onOpenChange={setDialog}>
       <Dialog.Portal>
         <Dialog.Overlay className='first-session-overlay' />

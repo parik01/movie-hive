@@ -39,6 +39,26 @@ function FilmOpening() {
   </main>
 }
 
+/** Same frame as the real page, so nothing jumps when it arrives. */
+function PageSkeleton() {
+  return <main className='workspace-page workspace-shell' aria-busy='true'>
+    <header className='workspace-header'><CatalogBrand native /></header>
+    <div className='workspace-content'>
+      <p className='sr-only' role='status'>Открываем раздел…</p>
+      <div className='workspace-shell-title' /><div className='workspace-shell-panel' />
+      <div className='workspace-film-grid' aria-hidden='true'>{Array.from({ length: 14 }, (_, index) => <div key={index} className='workspace-poster-skeleton'><span /><i /></div>)}</div>
+    </div>
+  </main>
+}
+
+function NotFound() {
+  return <main className='workspace-page workspace-shell'>
+    <header className='workspace-header'><CatalogBrand native /></header>
+    <div className='workspace-empty workspace-not-found'><h1>Такой страницы нет</h1><p>Возможно, ссылка устарела или в адресе опечатка.</p><a className='workspace-primary' href='/catalog'>Открыть каталог</a></div>
+  </main>
+}
+const knownPath = /^\/(?:|hive|catalog|together|friends|profile|index\.html|film\/-?\d+)\/?$/
+
 function MovieHive() {
   const page = useWorkspace(state => state.page)
   const filmPageId = useWorkspace(state => state.filmPageId)
@@ -135,10 +155,10 @@ function MovieHive() {
     <WorkspaceToast />
     {accountVisited.current && <Suspense fallback={null}><AccountSession /></Suspense>}
     {showHive && graphicsLost && <section className='workspace-hive-recovery' role='alert'>
-      <h2>Графический движок остановлен</h2>
-      <p>Не удалось запустить или загрузить графику Улья. Каталог по-прежнему доступен.</p>
-      <button type='button' onClick={() => window.location.reload()}>Перезапустить улей</button>
-      <button type='button' onClick={() => useWorkspace.getState().navigate('catalog')}>Открыть каталог</button>
+      <h1>Улей сейчас не открылся</h1>
+      <p>Для него нужна поддержка 3D-графики в браузере. Те же фильмы и сериалы есть в каталоге.</p>
+      <div><button type='button' className='workspace-primary' onClick={() => useWorkspace.getState().navigate('catalog')}>Открыть каталог</button>
+      <button type='button' onClick={() => window.location.reload()}>Попробовать ещё раз</button></div>
     </section>}
     {showHive && !graphicsLost && <Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем Улей…</p>}>
       <Navbar />
@@ -146,7 +166,7 @@ function MovieHive() {
       <Intro />
       <Voroforce onFailure={onGraphicsFailure} />
     </Suspense>}
-    {workspaceVisited.current && <Suspense fallback={filmPageId === undefined ? <p className='workspace-route-notice' role='status'>Открываем раздел…</p> : null}><Workspace /></Suspense>}
+    {workspaceVisited.current && <Suspense fallback={filmPageId === undefined && !showHive ? <PageSkeleton /> : null}><Workspace /></Suspense>}
     {showFilm && !(showHive && graphicsLost) && (accountVisited.current && !ready ? <FilmOpening />
       : <Suspense fallback={<FilmOpening />}><FilmCardDialog /></Suspense>)}
   </ThemeProvider>
@@ -155,11 +175,11 @@ function MovieHive() {
 const App = () => {
   if(isRecoveryLocation(location)) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем восстановление пароля…</p>}><PasswordRecovery/></Suspense></ThemeProvider>
   const franchise = /^\/franchise\/(-?\d+)\/(series|world|story)\/?$/.exec(location.pathname)
-  if (franchise && Number.isSafeInteger(Number(franchise[1]))) return <ThemeProvider><Suspense fallback={<p className='workspace-route-notice' role='status'>Открываем франшизу…</p>}><FranchisePage id={Number(franchise[1])} scope={franchise[2] as 'series'|'world'|'story'} /></Suspense><WorkspaceToast/>{accountConfigured && <Suspense fallback={null}><AccountSession /></Suspense>}</ThemeProvider>
+  if (franchise && Number.isSafeInteger(Number(franchise[1]))) return <ThemeProvider><Suspense fallback={<PageSkeleton />}><FranchisePage id={Number(franchise[1])} scope={franchise[2] as 'series'|'world'|'story'} /></Suspense><WorkspaceToast/>{accountConfigured && <Suspense fallback={null}><AccountSession /></Suspense>}</ThemeProvider>
   const showcaseToken = /^\/showcase\/([a-f0-9-]{36})$/iu.exec(location.pathname)?.[1]
   return showcaseToken
     ? <ThemeProvider><Suspense fallback={null}><PublicShowcase token={showcaseToken} /></Suspense></ThemeProvider>
-    : <MovieHive />
+    : knownPath.test(location.pathname) ? <MovieHive /> : <ThemeProvider><NotFound /></ThemeProvider>
 }
 
 export default App

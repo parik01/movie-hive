@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 
 // Read-only catalog metadata snapshot for all deployments. Playback, accounts and rooms remain on the existing VPS.
 const upstream = 'https://lampac.48-102-181-54.sslip.io/movie-hive-api'
-const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview','game-pool','poster','library-aliases'])
+const allowed = new Set(['','item','lookup','episodes','series','similar','import-match','random','random/genres','preview','game-pool','tonight','poster','library-aliases'])
 let catalog: ReturnType<CreateCatalogApi> | undefined
 type FirstPages = { createdAt:number; pages:Record<string,unknown> }
 let firstPages:FirstPages|undefined

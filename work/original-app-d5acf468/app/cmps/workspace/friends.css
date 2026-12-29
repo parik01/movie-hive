@@ -26,7 +26,7 @@
 .friends-poster img { width:100%; height:100%; object-fit:cover; }
 .friends-film-link { align-self:start; width:100%; cursor:pointer; }
 .friends-film-title { display:block; font-weight:750; font-size:17px; text-align:left; cursor:pointer; }
-.friends-film-title:hover,.friends-search button:hover { color:var(--workspace-accent,#e6c58e); }
+.friends-film-title:hover,.friends-search button:hover { color:var(--workspace-accent); }
 .friends-byline,.friends-post-meta,.friends-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .friends-byline,.friends-post-meta { color:var(--cinema-muted); font-size:12px; }
 .friends-post-meta span { display:inline-flex; align-items:center; gap:4px; }

@@ -22,7 +22,7 @@
 .together-card-art[data-game='vote']{--card-left:#688465;--card-right:#ad6353}
 .together-card-art[data-game='tournament']{--card-left:#b18b57;--card-right:#8a7298}
 .together-card-art[data-game='shelves']{--card-left:#63828d;--card-right:#9c707c}
-.together-card-format{display:block;margin:10px 0 0;color:var(--workspace-muted,#aeb5c5);font-size:12px;text-align:center}
+.together-card-format{display:block;margin:10px 0 0;color:var(--workspace-muted);font-size:12px;text-align:center}
 .together-card-format + .together-card-caption{padding-top:4px}
 .together-card-plate{
   position:absolute;top:50%;left:50%;display:grid;place-items:center;width:25%;aspect-ratio:4/5;
@@ -35,11 +35,11 @@
 .together-card:is(:hover,:focus-visible) .together-card-left{transform:translate(-96%,-55%) rotate(-16deg)}
 .together-card:is(:hover,:focus-visible) .together-card-right{transform:translate(-5%,-48%) rotate(16deg)}
 .together-card-caption{display:block;padding:11px 3px;text-align:center;font-size:15px;font-weight:600}
-.together-card-description{display:block;color:var(--workspace-muted,#c2c6d2);text-align:center;padding:0 8px 10px;font-size:13px}
-.together-back{display:inline-flex;align-items:center;gap:7px;margin-bottom:12px;color:var(--workspace-muted,#c2c6d2);font-size:12px;cursor:pointer}
+.together-card-description{display:block;color:var(--workspace-muted);text-align:center;padding:0 8px 10px;font-size:13px}
+.together-back{display:inline-flex;align-items:center;gap:7px;margin-bottom:12px;color:var(--workspace-muted);font-size:12px;cursor:pointer}
 .together-back:hover{color:inherit}
 .vote-mode-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-.vote-practice-label{font-size:12px;color:var(--workspace-muted,#aab4c7)}
+.vote-practice-label{font-size:12px;color:var(--workspace-muted)}
 @media(prefers-reduced-motion:reduce){.together-card-plate{transition:none}}
 
 
@@ -47,7 +47,7 @@
 .together-card{height:100%;padding:10px;border:1px solid var(--cinema-line);background:var(--cinema-surface);transition:border-color .18s,background .18s}
 .together-card:hover{border-color:color-mix(in srgb,var(--cinema-accent) 45%,var(--cinema-line));background:var(--cinema-raised)}
 .together-card-art::before{content:'';position:absolute;inset:0;z-index:-1;opacity:.26;background:repeating-linear-gradient(90deg,transparent 0 13px,#f4dfbd22 13px 18px,transparent 18px 29px);mask-image:linear-gradient(#000,transparent 18%,transparent 82%,#000)}
-.together-card-art[data-game=evening]::before{background:radial-gradient(circle at 70% 20%,#e8d0a4,transparent 20%),radial-gradient(circle at 20% 75%,#cad3ed,transparent 25%);mask-image:none}
+.together-card-art[data-game=evening]::before{background:radial-gradient(circle at 70% 20%,#e8d0a4,transparent 20%),radial-gradient(circle at 20% 75%,var(--cinema-muted),transparent 25%);mask-image:none}
 .together-card-art[data-game=tournament]::before{background:repeating-linear-gradient(45deg,transparent 0 24px,#e9c58155 25px 26px);mask-image:none}
 .together-card-art[data-game=blind]::before{background:radial-gradient(ellipse,#a98cb25c,transparent 65%);mask-image:none}
 .together-card-art[data-game=shelves]::before{background:repeating-linear-gradient(0deg,transparent 0 20px,#ead3b02d 21px 25px);mask-image:none}
@@ -125,3 +125,19 @@
 @media(max-width:380px){.together-card-featured{grid-template-columns:minmax(0,36%) minmax(0,1fr)}.together-group .together-card-format{margin-inline:4px}.together-card-caption{padding-inline:4px}.together-card-featured .together-card-caption{padding-inline:12px}.together-card-featured .together-card-format{margin-inline:12px}}
 .together-join-card button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:600px){.together-intro{padding:14px}.together-intro p{font-size:13px;line-height:1.45}.together-intro-count{margin-top:7px}.together-card-featured .together-card-copy{padding-block:8px}}
+
+/* Compact introduction: the first question is who takes part. */
+.workspace-page .together-intro{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px;padding:0;margin-bottom:22px;border:0;border-radius:0;background:none;overflow:visible}
+.workspace-page .together-intro::after{content:none}
+.workspace-page .together-intro h1{font-size:clamp(30px,4vw,46px)!important;margin:0 0 6px}
+.together-audience{display:grid;gap:8px;font-size:13px;color:var(--cinema-muted)}
+.together-audience>div{display:flex;flex-wrap:wrap;gap:6px}
+.together-audience button{min-height:42px;padding:0 15px;border:1px solid var(--cinema-line);border-radius:999px;background:var(--cinema-surface);color:var(--cinema-ink);font-size:14px;cursor:pointer}
+.together-audience button:hover{border-color:var(--cinema-accent)}
+.together-audience button[aria-pressed=true]{background:var(--cinema-accent);border-color:var(--cinema-accent);color:var(--cinema-accent-ink);font-weight:600}
+.together-start-grid[data-picked]{grid-template-columns:minmax(0,1fr)}
+.together-start-grid[data-picked] .together-join-card{order:2}
+.together-gallery:has([data-picked]){display:flex;flex-direction:column}
+.together-gallery:has([data-picked])>.together-start-grid{order:9;margin-block:28px 0}
+@media(max-width:600px){.together-audience>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.together-audience{width:100%}.together-audience button{padding-inline:8px}}
+.together-start-grid[data-picked] .together-join-card{width:100%;max-width:440px}
