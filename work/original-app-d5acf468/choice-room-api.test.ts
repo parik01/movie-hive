@@ -32,3 +32,19 @@ describe('online room result and replay',()=>{
     expect(originalId).toBeTruthy()
   })
 })
+
+it('limits how many rooms one visitor can open in a row',async()=>{
+  const engine=createChoiceRoomApi(fixtures)
+  const create=async(headers:Record<string,string>)=>{
+    let status=0
+    const req={url:'/api/choice-room?action=create',method:'POST',headers:{'x-room-player':players[0],...headers},setEncoding:()=>{},async *[Symbol.asyncIterator](){yield JSON.stringify({mode:'vote',settings:defaultRoomSettings})}}
+    const res={writeHead(value:number){status=value},end(){}}
+    await engine(req as unknown as Parameters<typeof engine>[0],res as unknown as Parameters<typeof engine>[1],()=>{})
+    return status
+  }
+  for(let i=0;i<12;i++)expect(await create({'x-vercel-forwarded-for':'10.0.0.1'})).toBe(200)
+  expect(await create({'x-vercel-forwarded-for':'10.0.0.1'})).toBe(429)
+  expect(await create({'x-vercel-forwarded-for':'10.0.0.2'})).toBe(200)
+  // Behind a proxy that does not name visitors, a shared address must not lock everyone out.
+  for(let i=0;i<20;i++)expect(await create({'x-forwarded-for':'10.0.0.9'})).toBe(200)
+})

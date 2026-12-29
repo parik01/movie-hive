@@ -4,7 +4,8 @@ import type { CatalogFilm, CatalogSummary } from './app/cmps/views/film/view/loc
 type Person = { code: string; name: string }
 type Activity = { id: string; author: Person; film: CatalogSummary; watched: boolean; rating?: number; review?: string; createdAt: number }
 type Invite = { id: string; sender: Person; recipient: Person; film: CatalogSummary; status: 'pending' | 'accepted' | 'declined' }
-export interface FriendsState { profile: Person | null; friends: Person[]; feed: Activity[]; invitations: Invite[] }
+export interface FriendRequest { id: string; name: string; incoming: boolean }
+export interface FriendsState { profile: Person | null; friends: Person[]; requests: FriendRequest[]; feed: Activity[]; invitations: Invite[]; notice?: string }
 type FriendRecord = Person & { account_id: string }
 type ActivityRow = { author_id: string; film_id: number; film: CatalogSummary; watched: boolean; rating: number | null; review: string | null; created_at: string }
 type InviteRow = { id: string; sender_id: string; recipient_id: string; film: CatalogSummary; status: Invite['status'] }
@@ -40,6 +41,14 @@ export function createFriendsApi(catalog: CatalogFilm[], authUrl?: string, publi
       if (!result.ok) throw new Error('Friends database request failed')
       return result.json() as Promise<T>
     }
+    /** Functions from the newest migration; undefined while the database has not been updated yet. */
+    async function newerRpc<T>(procedure: string, args: object): Promise<T | undefined> {
+      const result = await database(`rpc/${procedure}`, { method: 'POST', body: args })
+      if (result.status === 404) return undefined
+      if (!result.ok) throw new Error('Friends database request failed')
+      return result.json() as Promise<T>
+    }
+    const updateNeeded = () => fail(503, 'Это действие появится после обновления базы.')
     let identity: string
     let directory: FriendRecord[]
     try {
@@ -54,12 +63,13 @@ export function createFriendsApi(catalog: CatalogFilm[], authUrl?: string, publi
     } catch { return fail(503, 'Не удалось загрузить список друзей.') }
 
     const profile = directory.find(person => person.account_id === identity)
-    async function sendState() {
-      if (!profile) return send(200, { profile: null, friends: [], feed: [], invitations: [] } satisfies FriendsState)
+    async function sendState(notice?: string) {
+      if (!profile) return send(200, { profile: null, friends: [], requests: [], feed: [], invitations: [] } satisfies FriendsState)
       try {
-        const [posts, invites] = await Promise.all([
+        const [posts, invites, requests] = await Promise.all([
           database('friend_activity?select=author_id,film_id,film,watched,rating,review,created_at&order=created_at.desc&limit=50'),
           database('friend_watch_invites?select=id,sender_id,recipient_id,film,status&order=created_at.desc&limit=25'),
+          newerRpc<FriendRequest[]>('get_friend_requests', {}).catch(() => undefined),
         ])
         if (!posts.ok || !invites.ok) return fail(503, 'Не удалось загрузить ленту и приглашения.')
         const [activity, invitations] = await Promise.all([posts.json() as Promise<ActivityRow[]>, invites.json() as Promise<InviteRow[]>])
@@ -67,6 +77,8 @@ export function createFriendsApi(catalog: CatalogFilm[], authUrl?: string, publi
         return send(200, {
           profile: publicPerson(profile),
           friends: directory.filter(person => person.account_id !== identity).map(publicPerson),
+          requests: (Array.isArray(requests) ? requests : []).map(({ id, name, incoming }) => ({ id, name, incoming })),
+          ...(notice && { notice }),
           feed: activity.flatMap(row => {
             const author = people.get(row.author_id)
             return author ? [{ id: `${author.code}:${row.film_id}`, author, film: row.film, watched: row.watched,
@@ -100,9 +112,34 @@ export function createFriendsApi(catalog: CatalogFilm[], authUrl?: string, publi
     if (data.action === 'add') {
       if (!/^[0-9A-F]{8}$/.test(code) || code === profile.code) return fail(404, 'Проверьте код друга.')
       try {
-        if (!await rpc<boolean>('add_friend_by_code', { friend_code: code })) return fail(404, 'Проверьте код друга.')
+        const outcome = await newerRpc<string>('request_friend_by_code', { friend_code: code })
+          ?? (await rpc<boolean>('add_friend_by_code', { friend_code: code }) ? 'friends' : 'not_found')
+        if (outcome === 'limit') return fail(429, 'Слишком много заявок без ответа. Отзовите старые и попробуйте снова.')
+        if (outcome !== 'requested' && outcome !== 'friends') return fail(404, 'Проверьте код друга.')
         directory = await rpc<FriendRecord[]>('get_friends_directory', {})
+        return sendState(outcome === 'friends' ? 'Вы теперь друзья.' : 'Заявка отправлена. Друг появится в списке, когда её примет.')
       } catch { return fail(503, 'Не удалось обновить список друзей. Попробуйте ещё раз.') }
+    } else if (data.action === 'answer-request') {
+      if (typeof data.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.id) || typeof data.accept !== 'boolean') return fail(400, 'Не удалось прочитать запрос.')
+      try {
+        const answered = await newerRpc<boolean>('answer_friend_request', { request_id: data.id, accept: data.accept })
+        if (answered === undefined) return updateNeeded()
+        if (!answered) return fail(404, 'Заявка уже обработана.')
+        directory = await rpc<FriendRecord[]>('get_friends_directory', {})
+      } catch { return fail(503, 'Не удалось ответить на заявку. Попробуйте ещё раз.') }
+    } else if (data.action === 'remove-friend') {
+      if (!target) return fail(404, 'Друг не найден.')
+      try {
+        if (await newerRpc<boolean>('remove_friend', { friend_code: target.code }) === undefined) return updateNeeded()
+        directory = await rpc<FriendRecord[]>('get_friends_directory', {})
+      } catch { return fail(503, 'Не удалось удалить друга. Попробуйте ещё раз.') }
+    } else if (data.action === 'unshare') {
+      if (typeof data.filmId !== 'number' || !Number.isSafeInteger(data.filmId)) return fail(400, 'Не удалось прочитать запрос.')
+      try {
+        const result = await database(`friend_activity?author_id=eq.${identity}&film_id=eq.${data.filmId}`, { method: 'DELETE' })
+        if (result.status === 401 || result.status === 403) return updateNeeded()
+        if (!result.ok) return fail(503, 'Не удалось убрать запись.')
+      } catch { return fail(503, 'Не удалось убрать запись.') }
     } else if (data.action === 'collection-invite') {
       if (!target) return fail(404, 'Друг не найден.')
       if (typeof data.collectionId !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.collectionId)) {

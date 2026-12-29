@@ -136,3 +136,16 @@
 @media(max-width:900px){.profile-taste-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-taste-facts>div:nth-child(3){border-inline-start:0}.profile-taste-facts>div:nth-child(n+3){border-top:1px solid var(--cinema-line)}.profile-taste-panels{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.profile-taste-facts>div{padding:13px}.hive-year-chart small{font-size:11px}.hive-year-chart{gap:2px}}
 .ticket-ready-section{margin-top:22px}
+
+/* Account settings */
+.profile-settings-menu>.profile-settings-delete{background:transparent;color:var(--cinema-muted)}
+.profile-settings-menu>.profile-settings-delete:hover{color:#ee9797}
+.account-profile-modal .profile-delete-confirm{min-height:44px;text-align:center;font-weight:600;border-color:#b4534d;background:#b4534d;color:#fff}
+.account-profile-modal .profile-delete-confirm:disabled{opacity:.45}
+.profile-invites{gap:14px}
+.profile-invites h3{font:600 15px/1.2 var(--cinema-heading)}
+.profile-invite-link{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+.profile-invite-link button{display:grid;place-items:center;cursor:pointer}
+.profile-invites ul{display:grid;gap:4px}
+.profile-invites li{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.profile-invites li button{min-height:36px;cursor:pointer}

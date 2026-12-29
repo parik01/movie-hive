@@ -95,3 +95,17 @@
   .friend-collection summary{min-height:44px;padding-block:12px}
   .friend-profile-pages button{min-height:44px}
 }
+
+.friends-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.friends-icon-button{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:var(--cinema-radius-small);color:var(--cinema-muted);cursor:pointer}
+.friends-icon-button:hover{background:var(--cinema-raised);color:var(--cinema-warm)}
+.friends-byline .friends-icon-button{margin-inline-start:auto}
+.friends-confirm{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--cinema-muted)}
+.friends-confirm button{min-height:34px;padding:0 11px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);color:var(--cinema-ink);cursor:pointer}
+.friends-confirm button:first-of-type{border-color:var(--cinema-warm);color:var(--cinema-warm)}
+.friends-requests{padding-top:12px;border-top:1px solid var(--cinema-line)}
+.friends-requests h3{margin-bottom:8px;font:600 15px/1.2 var(--cinema-heading)}
+.friends-requests li{display:grid;gap:8px;padding-block:8px}
+.friends-requests li>span:first-child{display:grid;gap:2px}
+.friends-requests small{color:var(--cinema-muted);font-size:12px}
+@media(pointer:coarse){.friends-icon-button{width:44px;height:44px}}

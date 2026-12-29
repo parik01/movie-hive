@@ -10,6 +10,13 @@ function takeOwnerSetupCode() {
   return code
 }
 
+/** Personal invitation links look like /profile#invite/<code>; the code never reaches the server log. */
+function takeInviteCode() {
+  const code = /^#invite\/([a-f0-9]{32})$/.exec(location.hash)?.[1]
+  if (code) history.replaceState(history.state, '', '/profile')
+  return code
+}
+
 export type WorkspacePage = 'hive' | 'catalog' | 'together' | 'friends' | 'profile'
 export const destinations: { id: WorkspacePage; label: string; soon?: boolean }[] = [
   { id: 'hive', label: 'Улей' }, { id: 'catalog', label: 'Каталог' },
@@ -99,6 +106,7 @@ interface WorkspaceState {
   resumeFilm?: boolean
   inviteFilm?: Film
   ownerSetupCode?: string
+  inviteCode?: string
   openOwnerSetup: () => boolean
   clearOwnerSetup: () => void
   catalogFilters: CatalogFilters
@@ -113,6 +121,7 @@ interface WorkspaceState {
 }
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   ownerSetupCode: takeOwnerSetupCode(),
+  inviteCode: takeInviteCode(),
   page: pageFromHash(workspaceLocation()), menuOpen: false, randomOpen: false, searchOpen: false,
   filmPageId: filmIdFromHash(workspaceLocation()),
   filmHasBack: internalFilmEntry(),
@@ -133,6 +142,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     })
   },
   openOwnerSetup() {
+    const invite = takeInviteCode()
+    if (invite) {
+      set({ inviteCode: invite })
+      get().navigate('profile')
+      return true
+    }
     const code = takeOwnerSetupCode()
     if (!code) return false
     set({ ownerSetupCode: code })

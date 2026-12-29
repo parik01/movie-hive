@@ -7,7 +7,7 @@ const cyrillic: Record<string, string> = {
 }
 const latinRules: [RegExp, string][] = [
   [/^wr/g, 'r'], [/^kn/g, 'n'], [/^x/g, 'z'], [/sch/g, 'x'], [/tch/g, 'c'], [/sh/g, 'x'], [/chr/g, 'kr'], [/ch/g, 'c'], [/ph/g, 'f'], [/th/g, 't'],
-  [/a([^aeiouy])e$/g, 'ei$1'], [/(?<=[^aeiou])e$/g, ''], [/ay|ai/g, 'ei'], [/igh/g, 'ai'], [/gh/g, 'g'], [/ck/g, 'k'], [/qu/g, 'kv'], [/x/g, 'ks'], [/c(?=[eiy])/g, 's'], [/(?<!^)c(?=[^h]|$)/g, 'k'], [/^c(?=[^h])/g, 'k'],
+  [/a([^aeiouy])e$/g, 'ei$1'], [/(?<=[^aeiou])e$/g, ''], [/ay|ai/g, 'ei'], [/igh/g, 'ai'], [/gh$/g, ''], [/gh/g, 'g'], [/ck/g, 'k'], [/qu/g, 'kv'], [/x/g, 'ks'], [/c(?=[eiy])/g, 's'], [/(?<!^)c(?=[^h]|$)/g, 'k'], [/^c(?=[^h])/g, 'k'],
   [/ee|ea|ie/g, 'i'], [/oo|ou/g, 'u'], [/w/g, 'v'], [/y/g, 'i'],
 ]
 export const searchWords = (text: unknown) => String(text ?? '').normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е')

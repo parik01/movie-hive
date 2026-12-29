@@ -129,6 +129,17 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   return value as Record<string, unknown>
 }
 
+/**
+ * Requests normally arrive through Vercel, which names the real visitor in its own header.
+ * Without that header many people can share one proxy address, so the allowance is much larger.
+ */
+function visitorOf(request: IncomingMessage) {
+  const named = String(request.headers['x-vercel-forwarded-for'] ?? '').split(',')[0].trim()
+  if (named) return { key: 'visitor:' + named.slice(0, 64), limit: 12 }
+  const forwarded = String(request.headers['x-forwarded-for'] ?? '').split(',').map(value => value.trim()).filter(Boolean)
+  return { key: 'address:' + (forwarded.at(-1) ?? request.socket?.remoteAddress ?? 'unknown').slice(0, 64), limit: 120 }
+}
+
 export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (request: IncomingMessage) => Promise<string | undefined>, resolveCandidates?: (ids:number[])=>Promise<CatalogFilm[]>, storage?: RoomStorage<Room>) {
   const films = catalog.filter(film => !/^(true|1)$/i.test(String(film.adult ?? '')) && !hasGenre(film, 'Adult'))
   const byId = new Map(films.map(film => [film.id, film]))
@@ -136,6 +147,7 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
   const withPlotAndPoster = films.filter(film => plots.get(film.id) && (film.poster_path || film.poster_url))
   const withPlot = films.filter(film => plots.get(film.id))
   const rooms = new Map<string, Room>((storage?.load() ?? []).filter(([, room]) => Date.now() - room.touched <= expiresAfter))
+  const created = new Map<string, number[]>()
   const drawVote = createVoteDraw(films.map(publicFilm), Math.random, catalog)
   function eligible(room: Room, film: Candidate) {
     const { kind, watched, duration } = room.settings
@@ -526,7 +538,15 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
         const privateLists = mode === 'shelves' || mode === 'tournament' && settings.tournamentSource === 'shelves'
         const account = privateLists ? await verifyAccount?.(request) : undefined
         if (privateLists && !account) return send(401, { error: 'Войдите в аккаунт, чтобы сравнить личные списки.' })
-        if (rooms.size >= 128) return send(409, { error: 'Все комнаты заняты. Попробуйте позже.' })
+        const visitor = visitorOf(request)
+        const now = Date.now()
+        const recent = (created.get(visitor.key) ?? []).filter(time => now - time < 600_000)
+        if (recent.length >= visitor.limit) return send(429, { error: 'Слишком много новых комнат подряд. Подождите несколько минут.' })
+        if (rooms.size >= 512) {
+          // Rooms nobody has touched for a while make place for people who play now.
+          for (const [id, entry] of [...rooms].sort(([, a], [, b]) => a.touched - b.touched).slice(0, 64)) if (now - entry.touched > 600_000) rooms.delete(id)
+        }
+        if (rooms.size >= 512) return send(409, { error: 'Все комнаты заняты. Попробуйте позже.' })
         let roomCode: string
         do { roomCode = randomRoomCode() } while (rooms.has(roomCode))
         room = { code: roomCode, mode, practice, local, settings, practiceVotes: 0, attempts: 0,
@@ -539,6 +559,8 @@ export function createChoiceRoomApi(catalog: CatalogFilm[], verifyAccount?: (req
         savePlayerData(room, player, body)
         if (practice || local) startRoom(room)
         rooms.set(roomCode, room)
+        if (created.size > 5000) created.clear()
+        created.set(visitor.key, [...recent, now])
       } else {
         if (!room) return send(404, { error: 'Комната не найдена.' })
         if (action === 'join') {

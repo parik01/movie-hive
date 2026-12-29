@@ -496,7 +496,6 @@ export default function DrapeBackground({
       }
       writeVertices(cloth, vertices);
       gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW);
-      // biome-ignore lint/suspicious/noBitwiseOperators: WebGL clear flags.
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
     };

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bookmark, Copy, Film as FilmIcon, Plus, Star } from 'lucide-react'
+import { Bookmark, Copy, Film as FilmIcon, Plus, Star, Trash2, UserMinus } from 'lucide-react'
 import type { FriendsState } from '../../../friends-api'
 import { accountClient } from '@/store/account'
 import { useLibrary } from '@/store/library'
@@ -119,12 +119,14 @@ export function Friends() {
     return () => { controller.abort(); clearTimeout(timer) }
   }, [query, chosen])
 
+  const [removing, setRemoving] = useState('')
   async function act(data: object, message?: string) {
     if (busy) return false
     setBusy(true); setError(''); setNotice('')
     try {
-      setState(await loadFriends(data))
-      setNotice(message ?? '')
+      const next = await loadFriends(data)
+      setState(next)
+      setNotice(next.notice ?? message ?? '')
       return true
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Действие не выполнено.')
@@ -164,6 +166,8 @@ export function Friends() {
             <div className='friends-byline'>
               {post.author.code === me.code ? <strong>Вы</strong> : <FriendProfileLink {...post.author} />}
               <time dateTime={new Date(post.createdAt).toISOString()}>{new Date(post.createdAt).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</time>
+              {post.author.code === me.code && <button type='button' className='friends-icon-button' aria-label={`Убрать из ленты: ${post.film.title}`} title='Убрать из ленты' disabled={busy}
+                onClick={() => void act({ action: 'unshare', filmId: post.film.id }, 'Запись убрана из ленты.')}><Trash2 size={15} aria-hidden='true' /></button>}
             </div>
             <button type='button' className='friends-film-title' onClick={() => openFilm(new Film(post.film))}>{post.film.title}</button>
             <div className='friends-post-meta'>
@@ -183,12 +187,23 @@ export function Friends() {
       </div>
       <aside className='friends-sidebar'>
         <form className='friends-panel' onSubmit={event => {
-          event.preventDefault(); void act({ action: 'add', code }, 'Друг добавлен.').then(ok => { if (ok) setCode('') })
+          event.preventDefault(); void act({ action: 'add', code }).then(ok => { if (ok) setCode('') })
         }}>
           <h2>Мои друзья</h2>
-          {state.friends.length > 0 && <ul>{state.friends.map(friend => <li key={friend.code}><FriendProfileLink {...friend} /></li>)}</ul>}
+          {state.friends.length > 0 && <ul className='friends-list'>{state.friends.map(friend => <li key={friend.code}>
+            <FriendProfileLink {...friend} />
+            {removing === friend.code ? <span className='friends-confirm'><span>Удалить?</span>
+              <button type='button' disabled={busy} onClick={() => void act({ action: 'remove-friend', code: friend.code }, `${friend.name}: больше не в друзьях.`).then(() => setRemoving(''))}>Да</button>
+              <button type='button' onClick={() => setRemoving('')}>Нет</button></span>
+              : <button type='button' className='friends-icon-button' aria-label={`Удалить из друзей: ${friend.name}`} title='Удалить из друзей' onClick={() => setRemoving(friend.code)}><UserMinus size={16} aria-hidden='true' /></button>}
+          </li>)}</ul>}
+          {!!state.requests?.length && <div className='friends-requests'><h3>Заявки</h3><ul>{state.requests.map(request => <li key={request.id}>
+            <span><strong>{request.name}</strong><small>{request.incoming ? 'Хочет добавить вас в друзья' : 'Ждёт ответа'}</small></span>
+            <span className='friends-actions'>{request.incoming && <button type='button' className='friends-button' disabled={busy} onClick={() => void act({ action: 'answer-request', id: request.id, accept: true }, `${request.name}: теперь в друзьях.`)}>Принять</button>}
+              <button type='button' className='friends-button' disabled={busy} onClick={() => void act({ action: 'answer-request', id: request.id, accept: false }, request.incoming ? 'Заявка отклонена.' : 'Заявка отозвана.')}>{request.incoming ? 'Отклонить' : 'Отозвать'}</button></span>
+          </li>)}</ul></div>}
           <label>Код друга <input value={code} maxLength={8} placeholder='8 символов' onChange={event => setCode(event.target.value.toUpperCase())} /></label>
-          <button type='submit' className='friends-button' disabled={busy || !/^[A-F0-9]{8}$/.test(code)}><Plus size={14} />Добавить друга</button>
+          <button type='submit' className='friends-button' disabled={busy || !/^[A-F0-9]{8}$/.test(code)}><Plus size={14} />Отправить заявку</button>
         </form>
         <form className='friends-panel' onSubmit={event => {
           event.preventDefault()

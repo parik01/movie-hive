@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Settings, X, ArrowLeft, ChevronRight, UserRound, Shield, Share2, HardDrive, LogOut } from 'lucide-react'
+import { Settings, X, ArrowLeft, ChevronRight, UserRound, Shield, Share2, HardDrive, LogOut, Trash2, Copy } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { accountClient } from '@/store/account'
 import { hasGuestLibrary, importGuestLibrary, useLibrarySync } from '@/store/library-sync'
@@ -11,7 +11,8 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 export function AccountSignIn() {
   const ownerSetupCode = useWorkspace(state => state.ownerSetupCode)
   const clearOwnerSetup = useWorkspace(state => state.clearOwnerSetup)
-  const [mode, setMode] = useState<'signin' | 'signup' | 'recover'>('signin')
+  const inviteCode = useWorkspace(state => state.inviteCode)
+  const [mode, setMode] = useState<'signin' | 'signup' | 'recover'>(inviteCode ? 'signup' : 'signin')
   const recovering = mode === 'recover' && !ownerSetupCode
   const [notice,setNotice]=useState('')
   const [busy, setBusy] = useState(false)
@@ -84,7 +85,7 @@ export function AccountSignIn() {
       {registering && <label>Имя<input name='displayName' autoComplete='nickname' maxLength={60} required /></label>}
       <label>Почта<input name='email' type='email' autoComplete='username' required /></label>
       {!recovering && <label>Пароль<input name='password' type='password' autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} required /></label>}
-      {registering && !ownerSetupCode && <label>Код приглашения<input name='invite' autoCapitalize='none' autoComplete='off' spellCheck={false} required /></label>}
+      {registering && !ownerSetupCode && <label>Код приглашения<input name='invite' defaultValue={inviteCode} autoCapitalize='none' autoComplete='off' spellCheck={false} required /><small>{inviteCode ? 'Подставлен из вашей ссылки.' : 'Код или ссылку присылает владелец сайта.'}</small></label>}
       <button className='friends-button' disabled={busy}>{registering ? 'Зарегистрироваться' : recovering ? 'Отправить ссылку' : 'Войти в Movie Hive'}</button>
       {error && <p role='alert'>{error}</p>}
       {notice && <p role='status'>{notice}</p>}
@@ -103,7 +104,7 @@ export function AccountProfile({ userId, actions, transfer }: { userId: string; 
   const [imported, setImported] = useState(false)
   const [profile, setProfile] = useState<Profile | null>()
   const [avatar, setAvatar] = useState('')
-  const [screen, setScreen] = useState<'menu'|'edit'|'privacy'|'showcase'|'transfer'|'invites'>('menu')
+  const [screen, setScreen] = useState<'menu'|'edit'|'privacy'|'showcase'|'transfer'|'invites'|'delete'>('menu')
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [canInvite,setCanInvite]=useState(false)
   useEffect(()=>{
@@ -212,7 +213,7 @@ export function AccountProfile({ userId, actions, transfer }: { userId: string; 
           <Dialog.Content className='account-profile account-profile-modal' aria-describedby={undefined}>
             <header className='account-profile-modal-heading'>
               {screen !== 'menu' && <button type='button' className='account-profile-modal-close' aria-label='Назад к настройкам' disabled={busy} onClick={()=>{setScreen('menu');setError('')}}><ArrowLeft size={20}/></button>}
-              <Dialog.Title>{({menu:'Настройки профиля',edit:'Редактирование профиля',privacy:'Приватность',showcase:'Публичная витрина',transfer:'Перенос библиотеки',invites:'Приглашения'})[screen]}</Dialog.Title>
+              <Dialog.Title>{({menu:'Настройки профиля',edit:'Редактирование профиля',privacy:'Приватность',showcase:'Публичная витрина',transfer:'Перенос библиотеки',invites:'Приглашения',delete:'Удаление аккаунта'})[screen]}</Dialog.Title>
               <Dialog.Close type='button' className='account-profile-modal-close' aria-label='Закрыть настройки профиля'><X size={20} aria-hidden='true'/></Dialog.Close>
             </header>
             <div className='account-profile-modal-body' key={screen}>
@@ -223,8 +224,9 @@ export function AccountProfile({ userId, actions, transfer }: { userId: string; 
                   <button type='button' onClick={()=>setScreen('privacy')}><Shield size={19}/><span><strong>Приватность</strong><small>Что видят ваши друзья</small></span><ChevronRight size={16}/></button>
                   {actions&&<button type='button' onClick={()=>setScreen('showcase')}><Share2 size={19}/><span><strong>Публичная витрина</strong><small>Профиль по ссылке</small></span><ChevronRight size={16}/></button>}
                   {transfer&&<button type='button' onClick={()=>setScreen('transfer')}><HardDrive size={19}/><span><strong>Перенос библиотеки</strong><small>Импорт и экспорт данных</small></span><ChevronRight size={16}/></button>}
-                  {canInvite&&<button type='button' onClick={()=>setScreen('invites')}><Share2 size={19}/><span><strong>Приглашения</strong><small>Создание кода доступа</small></span><ChevronRight size={16}/></button>}
+                  {canInvite&&<button type='button' onClick={()=>setScreen('invites')}><Share2 size={19}/><span><strong>Приглашения</strong><small>Ссылки для новых людей</small></span><ChevronRight size={16}/></button>}
                   <button type='button' className='profile-settings-signout' disabled={busy} onClick={()=>void signOut()}><LogOut size={19}/><span><strong>Выйти из аккаунта</strong></span></button>
+                  {!canInvite&&<button type='button' className='profile-settings-delete' disabled={busy} onClick={()=>setScreen('delete')}><Trash2 size={19}/><span><strong>Удалить аккаунт</strong><small>Вместе со всеми данными</small></span><ChevronRight size={16}/></button>}
                 </div>
                 {error&&profile===undefined&&<button type='button' className='friends-button' onClick={()=>setRetry(value=>value+1)}>Повторить</button>}
                 {syncStatus==='loading'&&<p role='status'>Загружаем библиотеку аккаунта…</p>}
@@ -242,6 +244,7 @@ export function AccountProfile({ userId, actions, transfer }: { userId: string; 
               {screen==='showcase'&&actions}
               {screen==='transfer'&&transfer}
               {screen==='invites'&&canInvite&&<OwnerInvites/>}
+              {screen==='delete'&&<DeleteAccount userId={userId} avatarPath={profile?.avatar_path??null}/>}
               {error&&<p role='alert'>{error}</p>}
             </div>
           </Dialog.Content>
@@ -316,56 +319,87 @@ function FriendProfilePrivacy({ userId }: { userId: string }) {
   </section>
 }
 
-function OwnerInvites() {
-  const [allowed, setAllowed] = useState(false)
+function DeleteAccount({ userId, avatarPath }: { userId: string; avatarPath: string | null }) {
+  const [word, setWord] = useState('')
   const [busy, setBusy] = useState(false)
-  const [invite, setInvite] = useState<{ code: string; expires_at: string }>()
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!accountClient) return
-    const controller = new AbortController()
-    const client = accountClient
-    void (async () => {
-      const { data } = await client.rpc('movie_hive_can_issue_invites').abortSignal(controller.signal)
-      if (!controller.signal.aborted) setAllowed(data === true)
-    })().catch(() => {})
-    return () => controller.abort()
-  }, [])
-
-  useEffect(() => {
-    if (!invite) return
-    const timer = window.setTimeout(() => setInvite(undefined), Math.max(0, Date.parse(invite.expires_at) - Date.now()))
-    return () => window.clearTimeout(timer)
-  }, [invite])
-
-  async function generate() {
-    if (!accountClient || busy) return
+  async function remove(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!accountClient || busy || word.trim().toLowerCase() !== 'удалить') return
     setBusy(true)
     setError('')
     try {
-      const { data, error } = await accountClient.rpc('movie_hive_generate_invite')
-      if (error || typeof data?.code !== 'string' || !Number.isFinite(Date.parse(data?.expires_at))) {
-        setError('Не удалось сгенерировать код.')
+      const { error } = await accountClient.rpc('delete_movie_hive_account')
+      if (error) {
+        setError(error.code === 'PGRST202' ? 'Удаление появится после обновления базы.' : 'Не удалось удалить аккаунт. Попробуйте ещё раз.')
         return
       }
-      setInvite(data)
-    } catch {
-      setError('Не удалось сгенерировать код.')
-    } finally {
-      setBusy(false)
-    }
+      // The account is gone, so its access token may already be rejected here.
+      if (avatarPath) await accountClient.storage.from('avatars').remove([avatarPath]).catch(() => {})
+      for (const key of Object.keys(localStorage)) if (key.includes(userId)) localStorage.removeItem(key)
+      await accountClient.auth.signOut({ scope: 'local' })
+    } catch { setError('Не удалось подключиться. Попробуйте ещё раз.') }
+    finally { setBusy(false) }
   }
-
-  if (!allowed) return null
-
-  return <section className='account-profile-form' aria-labelledby='account-invites-title'>
-    <h2 id='account-invites-title'>Приглашения</h2>
-    <button type='button' className='friends-button' disabled={busy} onClick={() => void generate()}>Сгенерировать код</button>
-    <small>Код действует 10 минут. Новый код отменяет предыдущий.</small>
-    {invite && <label>Код приглашения
-      <input value={invite.code} readOnly onFocus={event => event.currentTarget.select()} />
-    </label>}
+  return <form className='account-profile-form profile-settings-form' onSubmit={remove}>
+    <p>Удалятся профиль, библиотека, оценки, рецензии, коллекции, достижения и список друзей. Вернуть их будет нельзя. Копию библиотеки можно заранее сохранить в разделе «Перенос библиотеки».</p>
+    <label>Чтобы подтвердить, введите слово «удалить»<input value={word} autoComplete='off' autoCapitalize='none' onChange={event => setWord(event.target.value)} /></label>
+    <button className='friends-button profile-delete-confirm' disabled={busy || word.trim().toLowerCase() !== 'удалить'}>{busy ? 'Удаляем…' : 'Удалить аккаунт навсегда'}</button>
     {error && <p role='alert'>{error}</p>}
+  </form>
+}
+
+type PendingInvite = { id: string; created_at: string; expires_at: string }
+
+function OwnerInvites() {
+  const [busy, setBusy] = useState(false)
+  const [link, setLink] = useState('')
+  const [pending, setPending] = useState<PendingInvite[]>([])
+  const [status, setStatus] = useState('')
+  const day = (value: string) => new Date(value).toLocaleDateString('ru', { day: 'numeric', month: 'long' })
+
+  async function refresh() {
+    const { data } = await accountClient!.rpc('movie_hive_list_invites')
+    setPending(Array.isArray(data) ? data as PendingInvite[] : [])
+  }
+  useEffect(() => { void refresh().catch(() => {}) }, [])
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    setStatus('')
+    try { await action() } catch { setStatus('Не получилось. Попробуйте ещё раз.') } finally { setBusy(false) }
+  }
+  const create = () => run(async () => {
+    let { data, error } = await accountClient!.rpc('movie_hive_create_invite')
+    const older = error?.code === 'PGRST202'
+    // Until the database is updated only the previous ten-minute codes exist.
+    if (older) ({ data, error } = await accountClient!.rpc('movie_hive_generate_invite'))
+    if (error || typeof data?.code !== 'string') {
+      setStatus(error?.message?.includes('too many') ? 'Уже есть 20 неиспользованных приглашений. Отзовите лишние.' : 'Не удалось создать приглашение.')
+      return
+    }
+    setLink(`${location.origin}/profile#invite/${data.code}`)
+    if (older) setStatus('Ссылка действует 10 минут, новая отменяет предыдущую. Недельные приглашения появятся после обновления базы.')
+    else await refresh()
+  })
+  const revoke = (id: string) => run(async () => {
+    const { error } = await accountClient!.rpc('movie_hive_revoke_invite', { invite_id: id })
+    if (error) throw error
+    setLink('')
+    await refresh()
+  })
+
+  return <section className='account-profile-form profile-invites'>
+    <p>Одна ссылка подходит для одного человека и действует 7 дней. Можно создать несколько сразу.</p>
+    <button type='button' className='friends-button profile-settings-save' disabled={busy} onClick={() => void create()}>Создать ссылку</button>
+    {link && <label>Новая ссылка<span className='profile-invite-link'><input value={link} readOnly onFocus={event => event.currentTarget.select()} />
+      <button type='button' aria-label='Скопировать ссылку' title='Скопировать' onClick={async () => {
+        try { await navigator.clipboard.writeText(link); setStatus('Ссылка скопирована.') } catch { setStatus('Выделите ссылку и скопируйте её вручную.') }
+      }}><Copy size={17} aria-hidden='true' /></button></span><small>Сохраните её сейчас: повторно показать ссылку нельзя.</small></label>}
+    {status && <p role='status'>{status}</p>}
+    {pending.length > 0 && <><h3>Ещё не использованы</h3><ul>{pending.map(invite => <li key={invite.id}>
+      <span>От {day(invite.created_at)}, действует до {day(invite.expires_at)}</span>
+      <button type='button' disabled={busy} onClick={() => void revoke(invite.id)}>Отозвать</button></li>)}</ul></>}
   </section>
 }
