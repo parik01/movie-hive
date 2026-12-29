@@ -1,3 +1,4 @@
+import { useFriendNews } from '@/store/friend-news'
 import { useEpisodeNews } from '@/store/new-episodes'
 import { destinations, useWorkspace, type WorkspacePage } from '@/store/workspace'
 import { SlidingSelection } from './sliding-selection'
@@ -20,6 +21,7 @@ function preloadSection(page: WorkspacePage) {
 
 export function SectionNavigation({ compact = false, native = false }: { compact?: boolean; native?: boolean }) {
   const unseen = useEpisodeNews(state => state.unseen)
+  const waiting = useFriendNews(state => state.waiting)
   const page = useWorkspace(state => state.page)
   const navigate = useWorkspace(state => state.navigate)
   return <nav aria-label='Разделы сайта' className='workspace-tab-scroll'>
@@ -34,6 +36,7 @@ export function SectionNavigation({ compact = false, native = false }: { compact
           navigate(item.id)
         }}>
         {item.label}{item.soon && !compact && <small>Скоро</small>}
+        {item.id === 'friends' && waiting > 0 && <span className='workspace-tab-badge' aria-label={`Ждут ответа: ${waiting}`}>{waiting}</span>}
         {item.id === 'profile' && unseen > 0 && <span className='workspace-tab-badge' aria-label={`Новые серии: ${unseen}`}>{unseen}</span>}
       </a>)}
     </SlidingSelection>

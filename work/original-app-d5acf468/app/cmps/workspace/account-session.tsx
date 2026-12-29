@@ -3,6 +3,7 @@ import { observeAccount } from '@/store/account'
 import { useAccount } from '@/store/account-state'
 import { useLibrary } from '@/store/library'
 import { startLibrarySync, useLibrarySync } from '@/store/library-sync'
+import { useFriendNews } from '@/store/friend-news'
 import { useEpisodeNews } from '@/store/new-episodes'
 
 export default function AccountSession() {
@@ -21,5 +22,11 @@ export default function AccountSession() {
     }, 2500)
     return () => { clearTimeout(timer); request.abort(); useEpisodeNews.setState({ items: [], unseen: 0 }) }
   }, [userId, status])
+  useEffect(() => {
+    if (!userId) return
+    const request = new AbortController()
+    const timer = window.setTimeout(() => { void useFriendNews.getState().refresh(request.signal) }, 3500)
+    return () => { clearTimeout(timer); request.abort(); useFriendNews.setState({ waiting: 0 }) }
+  }, [userId])
   return null
 }

@@ -1,4 +1,5 @@
 import { cartoonChannelLabels, cartoonStudioLabels } from '@/cmps/views/film/view/cartoon-filters'
+import { isTheme } from '@/cmps/views/film/view/catalog-themes'
 import { create } from 'zustand'
 import type { Film } from '@/vf/utils/films'
 import type { CatalogFilters } from '@/cmps/views/film/view/local-catalog'
@@ -65,6 +66,7 @@ function filtersFromLocation(route: string): CatalogFilters {
     cartoonStudio: kind==='cartoon'&&Object.hasOwn(cartoonStudioLabels,params.get('cartoonStudio')??'') ? params.get('cartoonStudio')! : undefined,
     cartoonChildhood: false,
     personal: params.get('personal') === 'watchlist' ? 'watchlist' : params.get('personal') === 'favorite' ? 'favorite' : undefined,
+    theme: isTheme(params.get('theme') ?? '') ? params.get('theme')! : undefined,
     genres: [...new Set([...params.getAll('genres'),...(kind==='cartoon'&&params.get('cartoonChildhood')==='1'?['cg-childhood']:[])])].filter(value => value.length > 0 && value.length <= 120).slice(0, 3),
     includeAdult: params.get('adult') === '1',
     beforeYear: params.get('beforeYear') === '1990' ? '1990' : '',
@@ -79,7 +81,7 @@ function catalogPath(filters: CatalogFilters) {
     q: filters.query, kind: filters.kind === initialFilters.kind ? '' : filters.kind, genre: filters.genre,
     actor: filters.actor, director: filters.director, sort: filters.sort === 'default' ? '' : filters.sort,
     decade: filters.decade, minRating: filters.minRating,
-    hideWatched: filters.hideWatched ? '1' : '', personal: filters.personal, page: filters.pageNumber > 1 ? String(filters.pageNumber) : '',
+    hideWatched: filters.hideWatched ? '1' : '', personal: filters.personal, theme: filters.theme, page: filters.pageNumber > 1 ? String(filters.pageNumber) : '',
     cartoonChannel: filters.kind==='cartoon'?filters.cartoonChannel:'', cartoonStudio: filters.kind==='cartoon'?filters.cartoonStudio:'', cartoonChildhood: filters.kind==='cartoon'&&filters.cartoonChildhood?'1':'',
     adult: filters.includeAdult ? '1' : '', beforeYear: filters.beforeYear, maxRuntime: filters.maxRuntime,
     seed: filters.sort === 'shuffle' ? filters.seed : '',
@@ -161,7 +163,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   setCatalogFilters(patch) {
     const state = get()
     const switchesCartoon = patch.kind && patch.kind!==state.catalogFilters.kind && (patch.kind==='cartoon'||state.catalogFilters.kind==='cartoon')
-    const catalogFilters = { ...state.catalogFilters, ...(switchesCartoon && {genre:'',genres:[],cartoonChannel:undefined,cartoonStudio:undefined,cartoonChildhood:false}), pageNumber: 1, ...patch }
+    const catalogFilters = { ...state.catalogFilters, ...(switchesCartoon && {genre:'',genres:[],cartoonChannel:undefined,cartoonStudio:undefined,cartoonChildhood:false}), pageNumber: 1,
+      // Any other way of choosing titles leaves the themed shelf.
+      ...((patch.kind || patch.query || patch.actor || patch.director || patch.personal) && { theme: undefined }), ...patch }
     if (catalogFilters.actor.trim() || catalogFilters.director.trim()) {
       catalogFilters.kind = 'all'
       catalogFilters.cartoonChannel = undefined; catalogFilters.cartoonStudio = undefined; catalogFilters.cartoonChildhood = false

@@ -1,3 +1,5 @@
+import { usePosterTint } from '@/utils/poster-tint'
+import { posterPreview } from '@/utils/poster-transition'
 import { usePersonName } from '@/utils/person-name'
 import { ExpandableText } from './expandable-text'
 import { withSiteName } from '@/utils/page-meta'
@@ -7,8 +9,8 @@ import { SectionNavigation } from '@/cmps/workspace/section-navigation'
 import { CatalogBrand } from '../../../workspace/catalog-brand'
 import { CollectionAccessFields, privateAccess, saveCollectionAccess, type CollectionAccess } from '../../../workspace/collection-access'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Bookmark, CheckCheck, FolderPlus, Heart, Link2, Play, Plus, Shuffle, Star, UserPlus, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Bookmark, CheckCheck, FolderPlus, Heart, Play, Plus, Share2, Shuffle, Star, UserPlus, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { selectIsSelectMode, useShallowState } from '@/store'
 import { findFranchiseAward, useLibrary } from '@/store/library'
 import { resumePresentation } from './episode-resume'
@@ -27,6 +29,7 @@ import { catalogEpisodeSnapshot, getCachedCatalogDetails, loadCatalogBasic, load
 import { knownFilmSeriesFor, orderedFilmParts } from './franchise-order'
 import './film-card.css'
 
+const ShareCard = lazy(() => import('./share-card'))
 const ratingLabel = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
 const personPhoto = (path: string) => sitePosterUrl(path.startsWith('https://') ? path : `/poster-image/w185${path}`)
 
@@ -95,6 +98,7 @@ export function FilmCardDialog() {
   const playerHeadingRef = useRef<HTMLHeadingElement>(null)
   const [requestedResume, setRequestedResume] = useState<number>()
   const [trailerOpen,setTrailerOpen]=useState(false)
+  const [sharing, setSharing] = useState(false)
   const personName = usePersonName()
   const [wide, setWide] = useState(() => matchMedia('(min-width: 901px)').matches)
   useEffect(() => {
@@ -192,7 +196,7 @@ export function FilmCardDialog() {
     setEditingReview(false)
     setRequestedResume(undefined)
     setTrailerOpen(false)
-    setLinkStatus('')
+    setLinkStatus(''); setSharing(false)
     setReviewSaved(false); setRelatedMessage(''); setCollectionsOpen(false)
     setHoverRating(0); setCollectionName('')
   }, [filmId, library.ownerId])
@@ -226,6 +230,7 @@ export function FilmCardDialog() {
   const backdrop = backdropPath.startsWith('/') && !backdropPath.startsWith('//')
     ? config.backdropBaseUrl + backdropPath : backdropPath.startsWith('https://') ? sitePosterUrl(backdropPath) : ''
   const { poster, broken: posterError, recover: recoverPoster, remember: rememberPoster } = usePosterRecovery(film, film ? posterUrl(film) : '', true)
+  const tint = usePosterTint(posterError ? '' : poster)
   const updateEntry = (id: number, patch: Parameters<typeof library.updateFilm>[1]) => {
     library.updateFilm(id, { ...patch, ...(film ? { details: snapshotFilm(film) } : {}) })
     if (useLibrary.getState().error) return
@@ -306,12 +311,12 @@ export function FilmCardDialog() {
 
   return <Dialog.Root open={open} onOpenChange={value => { if (!value) close() }}>
     {open && <FilmFrame page={isCatalogPage} hasBack={filmHasBack} close={close} onCatalog={() => { if (hiveOpen) closeHive() }}>
-        <div className='film-card-scroll' ref={scrollRef}>
+        <div className='film-card-scroll' ref={scrollRef} style={tint ? { '--film-tint': tint } as CSSProperties : undefined} data-tinted={tint ? true : undefined}>
         <FilmHeaderArtwork key={JSON.stringify([filmId, backdrop, poster])}
           backdrop={backdrop} poster={poster} />
         {film ? <>
           <aside className='film-card-poster-column'>
-            <div className='film-card-poster'>
+            <div className='film-card-poster' style={posterPreview(film.tmdbId) ? { backgroundImage: `url("${posterPreview(film.tmdbId)}")` } : undefined}>
               {!posterError && poster
                 ? <img src={poster} alt={`Постер: ${film.title}`} onLoad={rememberPoster} onError={recoverPoster} />
                 : <span>Постер пока недоступен</span>}
@@ -319,12 +324,9 @@ export function FilmCardDialog() {
             {!isCatalogPage && <button className='film-card-similar' onClick={findSimilar} disabled={similarLoading || loading}>
               <Shuffle size={17} />{similarLoading ? 'Подбираем фильм…' : 'Похожие фильмы'}
             </button>}
-            <button type='button' className='film-card-similar' onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(new URL(`/film/${film.tmdbId}`, location.origin).href)
-                setLinkStatus('Ссылка скопирована'); showToast('Ссылка скопирована', 'accent')
-              } catch { setLinkStatus('Не удалось скопировать ссылку') }
-            }}><Link2 size={17} aria-hidden='true' />Скопировать ссылку</button>
+            <button type='button' className='film-card-similar' onClick={() => setSharing(true)}><Share2 size={17} aria-hidden='true' />Поделиться</button>
+            {sharing && <Suspense fallback={null}><ShareCard onClose={() => setSharing(false)} onStatus={text => { setLinkStatus(text); showToast(text, text.startsWith('Не') ? 'default' : 'accent') }}
+              film={{ id: film.tmdbId, title: film.title, year: film.year, kind: kindNames[film.kind], poster: posterError ? '' : poster, tint, rating: entry.rating, review: entry.review }} /></Suspense>}
             {linkStatus && <p role='status' className='film-card-hint'>{linkStatus}</p>}
             {wide && <div className='film-card-facts'>{directorsBlock}{premiere && <section><h3>Премьера</h3><p>{premiere}</p></section>}<section><h3>Ссылки</h3>{sourceLinks}</section></div>}
             {!isCatalogPage && relatedMessage && <p role='status' className='film-card-hint'>{relatedMessage}</p>}

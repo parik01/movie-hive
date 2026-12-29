@@ -24,23 +24,12 @@
 .together-card-art[data-game='shelves']{--card-left:#63828d;--card-right:#9c707c}
 .together-card-format{display:block;margin:10px 0 0;color:var(--workspace-muted);font-size:12px;text-align:center}
 .together-card-format + .together-card-caption{padding-top:4px}
-.together-card-plate{
-  position:absolute;top:50%;left:50%;display:grid;place-items:center;width:25%;aspect-ratio:4/5;
-  border:1px solid #efd3a34d;border-radius:var(--cinema-radius);color:#fff5e5;box-shadow:0 10px 26px #160d0878;
-  transition:transform .22s ease-out;
-}
-.together-card-left{background:linear-gradient(155deg,var(--card-left),var(--card-left-shadow));transform:translate(-88%,-52%) rotate(-13deg)}
-.together-card-right{background:linear-gradient(155deg,var(--card-right),var(--card-right-shadow));transform:translate(-13%,-47%) rotate(13deg)}
-.together-card-plate svg{width:44%;height:auto;stroke-width:2.5}
-.together-card:is(:hover,:focus-visible) .together-card-left{transform:translate(-96%,-55%) rotate(-16deg)}
-.together-card:is(:hover,:focus-visible) .together-card-right{transform:translate(-5%,-48%) rotate(16deg)}
 .together-card-caption{display:block;padding:11px 3px;text-align:center;font-size:15px;font-weight:600}
 .together-card-description{display:block;color:var(--workspace-muted);text-align:center;padding:0 8px 10px;font-size:13px}
 .together-back{display:inline-flex;align-items:center;gap:7px;margin-bottom:12px;color:var(--workspace-muted);font-size:12px;cursor:pointer}
 .together-back:hover{color:inherit}
 .vote-mode-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .vote-practice-label{font-size:12px;color:var(--workspace-muted)}
-@media(prefers-reduced-motion:reduce){.together-card-plate{transition:none}}
 
 
 /* Individual games retain their original rules and get distinct, lightweight art. */
@@ -59,7 +48,6 @@
 .together-card-cta{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px;margin:6px 4px 2px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);font-size:12px;color:var(--cinema-accent)}
 .together-card:hover .together-card-cta{border-color:var(--cinema-accent)}
 .together-active-room{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px;margin:0 0 20px;border:1px solid var(--cinema-line);background:var(--cinema-surface);border-radius:var(--cinema-radius-panel)}
-@media(prefers-reduced-motion:reduce){.together-card,.together-card-plate{transition:none}}
 
 /* Each existing mode is a designed game invitation rather than a generic tile. */
 .together-intro{position:relative;overflow:hidden;isolation:isolate;padding:clamp(22px,4vw,42px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:linear-gradient(105deg,var(--cinema-surface) 35%,color-mix(in srgb,var(--cinema-accent) 12%,var(--cinema-surface)))}
@@ -69,19 +57,10 @@
 .together-intro-count{display:inline-block;margin-top:15px;padding:5px 9px;border:1px solid var(--cinema-line);border-radius:999px;color:var(--cinema-accent);font-size:12px}
 .together-card{display:flex;flex-direction:column;overflow:hidden;padding:0;text-align:left}
 .together-card-art{width:100%;border:0;border-radius:0;aspect-ratio:16/10}
-.together-art-orbit{position:absolute;inset:10% 20%;border:1px solid #fff2;border-radius:50%;transform:rotate(-23deg)}
-.together-art-stamp{position:absolute;left:12px;bottom:12px;font-size:12px;letter-spacing:.08em;color:#f6e6d0;padding:5px 8px;border:1px solid #fff2;background:#20171099;border-radius:5px}
-.together-card-plate{width:28%}
 .together-card-format{margin:15px 15px 0;text-align:left;letter-spacing:.1em;text-transform:uppercase;font-size:12px}
 .together-card-caption{padding:7px 15px;font-size:21px;text-align:left}
 .together-card-description{text-align:left;padding:0 15px 12px;flex:1}
 .together-card-cta{justify-content:space-between;margin:auto 15px 15px;padding:10px 12px}
-.together-card-art[data-game=blind] .together-card-right{transform:translate(-7%,-49%) rotate(9deg);filter:saturate(.5)}
-.together-card-art[data-game=envelopes] .together-card-plate{aspect-ratio:5/4;width:32%}
-.together-card-art[data-game=tournament] .together-art-orbit{border-radius:0;transform:rotate(45deg)}
-.together-card-art[data-game=shelves] .together-card-plate{width:19%;aspect-ratio:2/5}
-.together-card-art[data-game=chain] .together-card-left{transform:translate(-100%,-63%) rotate(-5deg)}
-.together-card-art[data-game=chain] .together-card-right{transform:translate(0,-35%) rotate(5deg)}
 .together-active-room{border-left:3px solid var(--cinema-accent);padding:16px}
 @media(max-width:600px){.together-grid{gap:14px}.together-intro{padding:18px}}
 
@@ -141,3 +120,14 @@
 .together-gallery:has([data-picked])>.together-start-grid{order:9;margin-block:28px 0}
 @media(max-width:600px){.together-audience>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.together-audience{width:100%}.together-audience button{padding-inline:8px}}
 .together-start-grid[data-picked] .together-join-card{width:100%;max-width:440px}
+
+/* The whole card is the button, so its last line is a quiet hint rather than a second button. */
+.game-art{width:100%;height:100%;padding:10px;transition:transform .28s ease-out}
+.together-card:is(:hover,:focus-visible) .game-art{transform:scale(1.045)}
+.together-card-art{display:block}
+.together-card:not(.together-card-featured) .together-card-cta{justify-content:flex-start;gap:6px;margin-top:auto;padding:4px 0 2px;border:0;font-size:14px;font-weight:600}
+.together-card:not(.together-card-featured):hover .together-card-cta>span{transform:translateX(3px)}
+.together-card-cta>span{transition:transform .18s}
+@media(max-width:600px){.together-card-art{border-radius:var(--cinema-radius)}.game-art{padding:4px}}
+@media(prefers-reduced-motion:reduce){.game-art,.together-card-cta>span{transition:none}.together-card:is(:hover,:focus-visible) .game-art{transform:none}}
+@media(max-width:600px){.together-card:not(.together-card-featured) :is(.together-card-format,.together-card-caption,.together-card-description,.together-card-meta){margin-inline:0;padding-inline:4px}.together-card:not(.together-card-featured) .together-card-cta{padding-inline:4px}}

@@ -150,3 +150,23 @@
 .profile-invites ul{display:grid;gap:4px}
 .profile-invites li{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
 .profile-invites li button{min-height:36px;cursor:pointer}
+
+/* Outside the overview the header only says whose profile this is. */
+.workspace-page[data-page=profile] .profile-diary-header[data-compact]{grid-template-columns:minmax(0,1fr);padding:12px 18px}
+.profile-diary-header[data-compact] .profile-diary-identity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 24px}
+.workspace-page[data-page=profile] .profile-diary-header[data-compact] h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.profile-diary-header[data-compact] .workspace-profile-avatar{width:46px;height:46px;font-size:20px}
+.profile-diary-header[data-compact] .account-profile-identity>strong{flex:0 1 auto;font-size:21px}
+.profile-diary-header[data-compact] .profile-club-stats{display:flex;margin:0;border:0;background:none}
+.profile-diary-header[data-compact] .profile-club-stats>button{flex-direction:row;align-items:baseline;gap:6px;padding:8px 12px;border:0;border-radius:var(--cinema-radius-small)}
+.profile-diary-header[data-compact] .profile-club-stats>button strong{font-size:18px}
+/* Only the picture and the title are readable at this size. */
+.profile-header-ticket :is(.ticket-edition-header,.ticket-edition-fields,.ticket-edition-footer){display:none}
+.profile-header-ticket .ticket-edition-paper{grid-template-rows:minmax(0,1fr) auto}
+.profile-header-ticket .ticket-edition-paper>strong{padding-block:9px 14px;font-size:14px;line-height:1.15}
+@media(max-width:900px){.profile-diary-header[data-compact] .profile-diary-identity{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+  .workspace-page[data-page=profile] .profile-diary-header[data-compact]{padding:10px 12px}
+  .profile-diary-header[data-compact] .profile-club-stats{display:none}
+  .profile-diary-header[data-compact] .account-profile-settings-trigger{margin-inline-start:auto}
+}

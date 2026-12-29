@@ -1,0 +1,21 @@
+.workspace-page .workspace-profile-auth{position:relative;isolation:isolate;overflow:hidden}
+.sign-in-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);align-items:center;gap:clamp(28px,6vw,88px);width:min(100%,1000px)}
+.sign-in-posters{position:absolute;inset:-6% -4%;z-index:-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;align-content:start;overflow:hidden;opacity:.62;transform:rotate(-4deg) scale(1.08)}
+.sign-in-posters::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,var(--cinema-bg) 20%,color-mix(in srgb,var(--cinema-bg) 50%,transparent))}
+.sign-in-posters img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:var(--cinema-radius)}
+.sign-in-reasons h2{font:600 clamp(28px,3.6vw,44px)/1.12 var(--cinema-heading);letter-spacing:-.02em;text-wrap:balance}
+.sign-in-reasons ul{display:grid;gap:16px;margin:24px 0}
+.sign-in-reasons li{display:flex;gap:14px;font-size:15px;line-height:1.5;color:var(--cinema-ink)}
+.sign-in-reasons li strong{display:block}
+.sign-in-reasons svg{flex:none;margin-top:2px;color:var(--cinema-accent)}
+.sign-in-reasons>p{font-size:14px;color:var(--cinema-ink)}
+.sign-in-page .workspace-profile-auth-card{box-sizing:border-box;width:100%;padding:clamp(20px,3vw,32px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
+.sign-in-page .workspace-profile-auth-card h1{font:600 27px/1.2 var(--cinema-heading);letter-spacing:-.01em}
+.sign-in-page .account-profile-form button{background:var(--cinema-accent);color:var(--cinema-accent-ink)}
+@media(max-width:860px){
+  .workspace-page .workspace-profile-auth{padding:20px 12px calc(90px + env(safe-area-inset-bottom))}
+  .sign-in-page{grid-template-columns:minmax(0,1fr);gap:26px;max-width:460px}
+  .sign-in-reasons{order:1}
+  .sign-in-reasons h2{font-size:23px}
+  .sign-in-reasons ul{gap:12px;margin:16px 0}
+}

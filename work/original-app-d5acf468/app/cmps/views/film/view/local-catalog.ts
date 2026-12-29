@@ -12,7 +12,7 @@ export interface CatalogFilm extends CatalogSummary { cast: string }
 export const CATALOG_PAGE_SIZE = 48
 export interface CatalogFilters {
   query: string; kind: string; genre: string; actor: string; director: string; pageNumber: number
-  sort?: string; decade?: string; minRating?: string; hideWatched?: boolean; personal?: 'watchlist' | 'favorite'
+  sort?: string; decade?: string; minRating?: string; hideWatched?: boolean; personal?: 'watchlist' | 'favorite'; theme?: string
   cartoonChannel?: string; cartoonStudio?: string; cartoonChildhood?: boolean
   genres?: string[]; includeAdult?: boolean; beforeYear?: string; maxRuntime?: string; seed?: string
 }
@@ -39,7 +39,9 @@ async function catalogRequest<T>(path: string, params: Record<string, string>, s
 const sharedPages = createSharedCatalogRequest<string, CatalogPage>()
 let serverEraPolicy: boolean | undefined
 export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSignal, excluded: number[] = [], included: number[] = []) {
-  const globalSearch = !!(filters.actor.trim() || filters.director.trim()) || (!!filters.query.trim() && !filters.personal)
+  // A shelf of chosen titles is sent as a list, whatever their category.
+  const chosen = !!(filters.personal || filters.theme)
+  const globalSearch = !!(filters.actor.trim() || filters.director.trim()) || !!filters.theme || (!!filters.query.trim() && !filters.personal)
   const params = new URLSearchParams({
     q: filters.query, kind: globalSearch ? 'all' : filters.kind, genre: globalSearch ? '' : filters.genre, actor: filters.actor, director: filters.director, page: String(filters.pageNumber),
     sort: filters.sort ?? '', decade: filters.decade ?? '', minRating: filters.minRating ?? '',
@@ -54,12 +56,12 @@ export async function loadCatalogPage(filters: CatalogFilters, signal?: AbortSig
     if(filters.cartoonStudio)params.set('cartoonStudio',filters.cartoonStudio)
     if(filters.cartoonChildhood)params.set('cartoonChildhood','1')
   }
-  if (filters.personal) params.set('selection', 'personal')
+  if (chosen) params.set('selection', 'personal')
   const url = `/api/catalog?${params}`
-  const body = filters.personal ? JSON.stringify(included) : excluded.length ? JSON.stringify(excluded) : undefined
+  const body = chosen ? JSON.stringify(included) : excluded.length ? JSON.stringify(excluded) : undefined
   // Include the full POST body so distinct personal filters never share a response.
   return sharedPages(JSON.stringify([url, body]), async transportSignal => {
-    if (filters.personal) {
+    if (chosen) {
       const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(included), signal: transportSignal })
       if (!response.ok) throw new Error('Personal catalog unavailable')
       const result = await response.json() as CatalogPage

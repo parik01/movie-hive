@@ -1,6 +1,6 @@
 import { usePersonName } from '@/utils/person-name'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Lock, Ticket, X } from 'lucide-react'
+import { Lock, X } from 'lucide-react'
 import { useId, useRef, useState, type CSSProperties } from 'react'
 import { useLibrary } from '@/store/library'
 import { achievementTickets, ticketIds, ticketRarities, type AchievementTicketId, type achievementLeaders } from '@/store/achievement-tickets'
@@ -116,26 +116,27 @@ async function downloadTicket(ticket: AchievementTicketId, date?: number) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function TicketArt({ ticket, date, decorative = false }: { ticket: AchievementTicketId; date?: number; decorative?: boolean }) {
-  const { title, rarity, code, condition, sheet, column, columns } = achievementTickets[ticket]
-  const fields = ticketFields(ticket, date)
+function TicketPicture({ ticket }: { ticket: AchievementTicketId }) {
+  const { sheet, column, columns } = achievementTickets[ticket]
   const crop = ticketArtCrops[ticket]
   const source = artwork[`./ticket-art/${sheet}.webp`]
-  const foil = sheet === 'foil'
-  const style = {
-    '--art-columns': columns, '--art-column': column,
-    '--art-pan': foil ? (column ? '-9%' : '12%') : '0%',
-  } as CSSProperties
+  const style = { '--art-columns': columns, '--art-column': column, '--art-pan': sheet === 'foil' ? (column ? '-9%' : '12%') : '0%' } as CSSProperties
+  return <span className='ticket-edition-art' style={style}>
+    {crop ? <svg viewBox={`${crop.x} 0 ${crop.width} ${crop.height}`} preserveAspectRatio='xMidYMid slice' aria-hidden='true'>
+      <image href={source} width={crop.sheetWidth} height={crop.height} />
+    </svg> : <img alt='' src={source} loading='lazy' decoding='async' />}
+  </span>
+}
+
+export function TicketArt({ ticket, date, decorative = false }: { ticket: AchievementTicketId; date?: number; decorative?: boolean }) {
+  const { title, rarity, code, condition } = achievementTickets[ticket]
+  const fields = ticketFields(ticket, date)
   return <span className='first-session-ticket ticket-edition' data-rarity={rarityStyles[rarity]}
     role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : `${title} · ${rarityNames[rarity]} · ${condition} · ${ticketDate(date)}`}
     aria-hidden={decorative || undefined}>
     <span className='ticket-edition-paper'>
       <span className='ticket-edition-header'><span>Киноальбом</span><span>{code}</span></span>
-      <span className='ticket-edition-art' style={style}>
-        {crop ? <svg viewBox={`${crop.x} 0 ${crop.width} ${crop.height}`} preserveAspectRatio='xMidYMid slice' aria-hidden='true'>
-          <image href={source} width={crop.sheetWidth} height={crop.height} />
-        </svg> : <img alt='' src={source} loading='lazy' decoding='async' />}
-      </span>
+      <TicketPicture ticket={ticket} />
       <strong>{title}</strong>
       <span className='ticket-edition-fields'>
         {fields.map(([label, value]) => <span className='ticket-edition-field' key={label}><span>{label}</span><span>{value}</span></span>)}
@@ -155,6 +156,7 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
   const [printing, setPrinting] = useState(false)
   const [sample, setSample] = useState<AchievementTicketId>('first-session')
   const [filter, setFilter] = useState('all')
+  const [fresh, setFresh] = useState<AchievementTicketId[]>([])
   const [exporting, setExporting] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
   const [print, setPrint] = useState<{ ticket: AchievementTicketId; demo: boolean } | null>(null)
@@ -183,10 +185,11 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
     const { title, condition, target } = achievementTickets[ticket]
     const opened = earned.includes(ticket)
     const date = dates?.[ticket]
-    return <article className='first-session-display' key={ticket} tabIndex={-1}
+    return <article className='first-session-display' key={ticket} tabIndex={-1} data-fresh={fresh.includes(ticket) || undefined} style={fresh.includes(ticket) ? { '--reveal-order': fresh.indexOf(ticket) } as CSSProperties : undefined}
       ref={element => { focusTargets.current[ticket] = element }}>
       {opened ? <TicketArt ticket={ticket} date={date} decorative /> : <div className='first-session-locked' data-ready={ready(ticket) || undefined}>
-        {ready(ticket) ? <Ticket size={26} aria-hidden='true' /> : <Lock size={20} aria-hidden='true' />}
+        <span className='ticket-silhouette' aria-hidden='true'><TicketPicture ticket={ticket} /></span>
+        {!ready(ticket) && <Lock size={18} aria-hidden='true' />}
         {progress[ticket] >= target ? <button type='button' onClick={() => {
           if (claimTicket(ticket)) startPrinting(ticket, false)
         }}>Получить билет</button> : <ProgressPill label={title} count={progress[ticket]} total={target} />}
@@ -225,7 +228,7 @@ export function AchievementAlbum({ progress, leaders }: { progress: Record<Achie
     {!filtered.length && <p>В этом разделе пока нет билетов</p>}
     {!!readyShown.length && <section className='ticket-rarity-section ticket-ready-section'>
       <div className='ticket-ready-heading'><h3>Готовы к печати</h3>
-        {readyShown.length > 1 && <button type='button' onClick={() => readyShown.forEach(id => claimTicket(id))}>Получить все ({readyShown.length})</button>}</div>
+        {readyShown.length > 1 && <button type='button' onClick={() => { const claimed = readyShown.filter(id => claimTicket(id)); setFresh(claimed); if (claimed.length) setFilter('owned') }}>Получить все ({readyShown.length})</button>}</div>
       <div className='ticket-album-grid'>{readyShown.map(renderTicket)}</div>
     </section>}
     {ticketRarities.map((rarity, index) => {

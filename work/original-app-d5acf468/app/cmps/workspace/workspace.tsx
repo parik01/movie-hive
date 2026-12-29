@@ -6,6 +6,7 @@ import { useAccount } from '@/store/account-state'
 import { useLibrary } from '@/store/library'
 import { destinations, useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
+import { catalogThemes, isTheme } from '../views/film/view/catalog-themes'
 import { CATALOG_PAGE_SIZE, loadCatalogPage, type CatalogFilters, type CatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
 import { usePersonName } from '@/utils/person-name'
 import { genreNames, posterUrl } from '@/utils/film-presentation'
@@ -23,6 +24,7 @@ const DrapeBackground = lazy(() => import('./drape-background'))
 const Friends = lazy(() => loadFriends().then(module => ({ default: module.Friends })))
 const Together = lazy(() => loadTogether().then(module => ({ default: module.Together })))
 const ProfilePage = lazy(() => loadProfile().then(module => ({ default: module.ProfilePage })))
+const PersonHeader = lazy(() => import('./person-header').then(module => ({ default: module.PersonHeader })))
 const CatalogShowcase = lazy(() => import('./catalog-showcase').then(module => ({ default: module.CatalogShowcase })))
 const TonightPicker = lazy(() => import('./tonight-picker').then(module => ({ default: module.TonightPicker })))
 const AccountSignIn = lazy(() => loadAccountProfile().then(module => ({ default: module.AccountSignIn })))
@@ -38,7 +40,7 @@ function SectionLoading() {
 function catalogCacheKey(filters: CatalogFilters, excluded: string, personal = '') {
   return JSON.stringify([filters.query, filters.kind, filters.genre, filters.actor, filters.director, filters.pageNumber,
     filters.sort || 'default', filters.decade || '', filters.minRating || '', !!filters.hideWatched, excluded,
-    filters.genres?.join('|') ?? '', !!filters.includeAdult, filters.beforeYear || '', filters.maxRuntime || '', filters.seed || '', filters.personal || '', personal,filters.cartoonChannel||'',filters.cartoonStudio||'',!!filters.cartoonChildhood])
+    filters.genres?.join('|') ?? '', !!filters.includeAdult, filters.beforeYear || '', filters.maxRuntime || '', filters.seed || '', filters.personal || '', personal,filters.cartoonChannel||'',filters.cartoonStudio||'',!!filters.cartoonChildhood,filters.theme||''])
 }
 
 const searchIdeas = ['Кристофер Нолан', 'Гарри Поттер', 'Киану Ривз']
@@ -95,7 +97,8 @@ export function Workspace() {
   const personal = catalogFilters.personal
   const personSearch = !!(actor.trim() || director.trim())
   const unifiedSearch = personSearch || (!!query.trim() && !personal)
-  const personalKey = useMemo(() => personal ? Object.keys(library.films).filter(id => library.films[id]?.[personal] && (!hideWatched || !library.films[id].watched)).map(Number).sort((a,b)=>a-b).join(',') : '', [personal, hideWatched, library.films])
+  const theme = catalogFilters.theme && isTheme(catalogFilters.theme) ? catalogThemes[catalogFilters.theme] : undefined
+  const personalKey = useMemo(() => theme ? theme.ids.join(',') : personal ? Object.keys(library.films).filter(id => library.films[id]?.[personal] && (!hideWatched || !library.films[id].watched)).map(Number).sort((a,b)=>a-b).join(',') : '', [theme, personal, hideWatched, library.films])
   const catalogKey = catalogCacheKey(catalogFilters, excludedKey, personalKey)
   const filterKey = catalogCacheKey({ ...catalogFilters, pageNumber: 1 }, excludedKey, personalKey)
   const selectedGenres = useMemo(() => [...new Set([genre, ...(catalogFilters.genres ?? [])].filter(Boolean))], [genre, catalogFilters.genres])
@@ -296,7 +299,7 @@ export function Workspace() {
   const busy = !activeCatalog && (loading || !error)
   const failed = !activeCatalog && error
   const currentPage = activeCatalog?.page ?? pageNumber
-  const showcaseVisible = showCatalog && pageNumber === 1 && !unifiedSearch && !personal && !phoneFilterCount && !beforeYear && !maxRuntime
+  const showcaseVisible = showCatalog && pageNumber === 1 && !unifiedSearch && !personal && !theme && !phoneFilterCount && !beforeYear && !maxRuntime
   const prefetchNext = () => {
     if (!activeCatalog || currentPage * CATALOG_PAGE_SIZE >= activeCatalog.total) return
     const filters = { ...catalogFilters, pageNumber: currentPage + 1 }
@@ -355,7 +358,7 @@ export function Workspace() {
             <div className='workspace-title-row'><div><span className='workspace-eyebrow catalog-eyebrow'>КИНОТЕКА</span><h1>Каталог</h1></div>
               <button type='button' className='catalog-tonight-trigger' onClick={() => setTonight(true)}><Sparkles size={16} aria-hidden='true' />Подобрать на вечер</button></div>
             {tonight && <Suspense fallback={null}><TonightPicker onClose={() => setTonight(false)} /></Suspense>}
-            <div className='catalog-control-panel' data-phone-filters={phoneFilters || undefined}><div className='workspace-catalog-tools'>{!unifiedSearch && <SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={!query.trim() && kind === id}
+            <div className='catalog-control-panel' data-phone-filters={phoneFilters || undefined}><div className='workspace-catalog-tools'>{!unifiedSearch && <SlidingSelection className='workspace-kind-tabs' role='group' aria-label='Тип произведения'>{[['movie', 'Фильмы'], ['tv', 'Сериалы'], ['cartoon', 'Мультфильмы'], ['anime', 'Аниме']].map(([id, label]) => <button key={id} aria-pressed={!query.trim() && !theme && kind === id}
                 onPointerEnter={event => { if (event.pointerType === 'mouse' && kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onFocus={() => { if (kind !== id && !loading) void warmCategory({ ...catalogFilters, kind: id, pageNumber: 1 }) }}
                 onClick={() => setCatalogFilters({ kind: id })}>{label}</button>)}</SlidingSelection>}
@@ -454,6 +457,9 @@ export function Workspace() {
             {(beforeYear || maxRuntime) && <button type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ beforeYear: '', maxRuntime: '' })}>
               {beforeYear ? `До ${beforeYear} года` : `До ${maxRuntime} мин`}<X size={14} aria-hidden='true' />
             </button>}
+            {theme && <section className='catalog-theme-header' aria-label='Подборка'><p>Подборка</p><h2>{theme.title}</h2><p>{theme.description}</p>
+              <button type='button' className='workspace-actor-filter' onClick={() => setCatalogFilters({ theme: undefined })}>Вернуться в каталог<X size={14} aria-hidden='true' /></button></section>}
+            {(actor || director) && <Suspense fallback={null}><PersonHeader key={actor || director} actor={actor} director={director} items={activeCatalog?.items} total={activeCatalog?.total} /></Suspense>}
             {actor && <button className='workspace-actor-filter' onClick={() => setCatalogFilters({ actor: '' })} aria-label={`Сбросить фильтр по актёру ${personName(actor)}`}>
               <span>Актёр: {personName(actor)}</span><X size={14} />
             </button>}
@@ -474,10 +480,10 @@ export function Workspace() {
           {!failed && <>
             {results.length > 0 && (showCatalog && compactCatalog && results.length > CATALOG_PAGE_SIZE * 2
               ? <WindowedCatalog key={filterKey} items={results} pinnedId={filmPageId ?? previousFilmPage.current}
-                  renderTile={(item, index) => <PosterTile key={item.id} data={item} catalogIndex={index} showKind={unifiedSearch} />} />
+                  renderTile={(item, index) => <PosterTile key={item.id} data={item} catalogIndex={index} showKind={unifiedSearch || !!theme} />} />
               : <div className='workspace-film-grid'>
                   {results.map((item, index) => <PosterTile key={item.id} data={item}
-                    catalogIndex={index} showKind={unifiedSearch} />)}
+                    catalogIndex={index} showKind={unifiedSearch || !!theme} />)}
                 </div>)}
             {showCatalog && compactCatalog ? <div className='workspace-catalog-mobile-pages'>
               {currentPage * CATALOG_PAGE_SIZE < total && <button type='button' disabled={busy} onClick={appendPage}>

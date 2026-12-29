@@ -7,6 +7,7 @@ import { useWorkspace } from '@/store/workspace'
 import { Film } from '@/vf/utils/films'
 import { posterUrl, snapshotFilm } from '@/utils/film-presentation'
 import { loadCatalogPage, type CatalogSummary } from '../views/film/view/local-catalog'
+import { countWaiting } from '@/store/friend-news'
 import { FriendProfileLink } from './friend-profile'
 import './friends.css'
 
@@ -52,6 +53,7 @@ export function Friends() {
   const clearInvite = useWorkspace(value => value.clearInvite)
   const inviteForm = useRef<HTMLFormElement>(null)
   const me = state?.profile
+  useEffect(() => { if (state) countWaiting(state) }, [state])
   const hasFriends = !!state?.friends.length
   const shareable = Object.entries(library).filter(([, item]) => item.details?.title && (item.watched || item.rating || item.review?.trim()))
     .sort(([, a], [, b]) => String(a.details?.title).localeCompare(String(b.details?.title), 'ru'))
@@ -155,6 +157,11 @@ export function Friends() {
       <p>Укажите имя в профиле, чтобы открыть раздел «Друзья».</p>
       <button type='button' className='workspace-primary' onClick={() => navigate('profile')}>Мой профиль</button>
     </div> : <div className='friends-layout'>
+      {!!state.requests?.length && <section className='friends-panel friends-requests' aria-labelledby='friends-requests-title'><h2 id='friends-requests-title'>Заявки в друзья</h2><ul>{state.requests.map(request => <li key={request.id}>
+            <span><strong>{request.name}</strong><small>{request.incoming ? 'Хочет добавить вас в друзья' : 'Ждёт ответа'}</small></span>
+            <span className='friends-actions'>{request.incoming && <button type='button' className='friends-button' disabled={busy} onClick={() => void act({ action: 'answer-request', id: request.id, accept: true }, `${request.name}: теперь в друзьях.`)}>Принять</button>}
+              <button type='button' className='friends-button' disabled={busy} onClick={() => void act({ action: 'answer-request', id: request.id, accept: false }, request.incoming ? 'Заявка отклонена.' : 'Заявка отозвана.')}>{request.incoming ? 'Отклонить' : 'Отозвать'}</button></span>
+          </li>)}</ul></section>}
       <div className='friends-feed'>
         <h2>Лента друзей</h2>
         {state.feed.length === 0 && <div className='friends-panel'>Здесь появятся просмотры, оценки и рецензии, которыми поделитесь вы и ваши друзья.</div>}
@@ -197,11 +204,6 @@ export function Friends() {
               <button type='button' onClick={() => setRemoving('')}>Нет</button></span>
               : <button type='button' className='friends-icon-button' aria-label={`Удалить из друзей: ${friend.name}`} title='Удалить из друзей' onClick={() => setRemoving(friend.code)}><UserMinus size={16} aria-hidden='true' /></button>}
           </li>)}</ul>}
-          {!!state.requests?.length && <div className='friends-requests'><h3>Заявки</h3><ul>{state.requests.map(request => <li key={request.id}>
-            <span><strong>{request.name}</strong><small>{request.incoming ? 'Хочет добавить вас в друзья' : 'Ждёт ответа'}</small></span>
-            <span className='friends-actions'>{request.incoming && <button type='button' className='friends-button' disabled={busy} onClick={() => void act({ action: 'answer-request', id: request.id, accept: true }, `${request.name}: теперь в друзьях.`)}>Принять</button>}
-              <button type='button' className='friends-button' disabled={busy} onClick={() => void act({ action: 'answer-request', id: request.id, accept: false }, request.incoming ? 'Заявка отклонена.' : 'Заявка отозвана.')}>{request.incoming ? 'Отклонить' : 'Отозвать'}</button></span>
-          </li>)}</ul></div>}
           <label>Код друга <input value={code} maxLength={8} placeholder='8 символов' onChange={event => setCode(event.target.value.toUpperCase())} /></label>
           <button type='submit' className='friends-button' disabled={busy || !/^[A-F0-9]{8}$/.test(code)}><Plus size={14} />Отправить заявку</button>
         </form>

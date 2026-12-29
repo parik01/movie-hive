@@ -1,14 +1,42 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Settings, X, ArrowLeft, ChevronRight, UserRound, Shield, Share2, HardDrive, LogOut, Trash2, Copy } from 'lucide-react'
+import { Bookmark, Settings, Ticket, Users, X, ArrowLeft, ChevronRight, UserRound, Shield, Share2, HardDrive, LogOut, Trash2, Copy } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { accountClient } from '@/store/account'
 import { hasGuestLibrary, importGuestLibrary, useLibrarySync } from '@/store/library-sync'
 import { useWorkspace } from '@/store/workspace'
+import { posterUrl } from '@/utils/film-presentation'
+import { Film } from '@/vf/utils/films'
+import { loadCatalogPage } from '../views/film/view/local-catalog'
+import './sign-in.css'
 
 type Profile = { username: string; display_name: string; avatar_path: string | null }
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 
+const accountReasons = [
+  { Icon: Bookmark, title: 'Списки всегда с вами. ', text: 'Планы, оценки и рецензии открываются на любом устройстве.' },
+  { Icon: Ticket, title: 'Киноальбом. ', text: 'Просмотры превращаются в сорок коллекционных билетов.' },
+  { Icon: Users, title: 'Друзья. ', text: 'Видно, что они посмотрели, и можно позвать на вечер.' },
+]
+const friendReasons = [
+  { Icon: Users, title: 'Общая лента. ', text: 'Просмотры, оценки и рецензии тех, кого вы добавили сами.' },
+  { Icon: Bookmark, title: 'Приглашения. ', text: 'Выберите фильм и позовите друга посмотреть вместе.' },
+  { Icon: Shield, title: 'Без посторонних. ', text: 'Добавить вас может только тот, кому вы дали код дружбы.' },
+]
+
+/** A dim wall of catalog posters; the page works the same without it. */
+function SignInPosters() {
+  const [posters, setPosters] = useState<string[]>([])
+  useEffect(() => {
+    const request = new AbortController()
+    loadCatalogPage({ query: '', kind: 'movie', genre: '', actor: '', director: '', pageNumber: 1, sort: 'popular' }, AbortSignal.any([request.signal, AbortSignal.timeout(8000)]))
+      .then(page => { if (!request.signal.aborted) setPosters(page.items.map(item => posterUrl(new Film(item))).filter(Boolean).slice(0, 48)) }).catch(() => {})
+    return () => request.abort()
+  }, [])
+  return <div className='sign-in-posters' aria-hidden='true'>{posters.map(source => <img key={source} src={source} alt='' decoding='async' onError={event => { event.currentTarget.hidden = true }} />)}</div>
+}
+
 export function AccountSignIn() {
+  const page = useWorkspace(state => state.page)
   const ownerSetupCode = useWorkspace(state => state.ownerSetupCode)
   const clearOwnerSetup = useWorkspace(state => state.clearOwnerSetup)
   const inviteCode = useWorkspace(state => state.inviteCode)
@@ -79,8 +107,16 @@ export function AccountSignIn() {
       setBusy(false)
     }
   }
-  return <section className='account-profile workspace-profile-auth-card' aria-labelledby='workspace-profile-auth-title'>
-    <h1 id='workspace-profile-auth-title'>{ownerSetupCode ? 'Аккаунт владельца' : registering ? 'Создать аккаунт' : recovering ? 'Восстановление пароля' : 'Вход в профиль'}</h1>
+  const forFriends = page === 'friends' && !registering && !recovering
+  return <div className='sign-in-page'>
+    <SignInPosters />
+    <section className='sign-in-reasons' aria-label='Зачем нужен аккаунт'>
+      <h2>{page === 'friends' ? 'Кино интереснее обсуждать вместе' : 'Ваше кино в одном месте'}</h2>
+      <ul>{(page === 'friends' ? friendReasons : accountReasons).map(({ Icon, title, text }) => <li key={title}><Icon size={20} aria-hidden='true' /><span><strong>{title}</strong>{text}</span></li>)}</ul>
+      <p>Каталог, Улей и игры за одним экраном работают и без аккаунта.</p>
+    </section>
+    <section className='account-profile workspace-profile-auth-card' aria-labelledby='workspace-profile-auth-title'>
+    <h1 id='workspace-profile-auth-title'>{ownerSetupCode ? 'Аккаунт владельца' : registering ? 'Создать аккаунт' : recovering ? 'Восстановление пароля' : forFriends ? 'Войдите к друзьям' : 'Вход в профиль'}</h1>
     {accountClient ? <form key={registering ? 'signup' : recovering ? 'recover' : 'signin'} className='account-profile-form' onSubmit={submit}>
       {registering && <label>Имя<input name='displayName' autoComplete='nickname' maxLength={60} required /></label>}
       <label>Почта<input name='email' type='email' autoComplete='username' required /></label>
@@ -95,7 +131,8 @@ export function AccountSignIn() {
       onClick={() => selectMode(registering || recovering ? 'signin' : 'signup')}>
       {registering || recovering ? 'Вернуться ко входу' : 'Создать аккаунт'}
     </button>}
-  </section>
+    </section>
+  </div>
 }
 
 export function AccountProfile({ userId, actions, transfer }: { userId: string; actions?: ReactNode; transfer?: ReactNode }) {

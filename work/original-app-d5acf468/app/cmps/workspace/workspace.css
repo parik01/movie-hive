@@ -1296,3 +1296,12 @@ html[data-tv-navigation=true] :is(button,a,summary,[tabindex="0"]):focus-visible
 :is(.film-card-site-header,.hive-franchise-nav)>.film-card-page-back{position:static;gap:7px;border-color:var(--cinema-line);background:var(--cinema-raised);color:var(--cinema-ink);font-size:13px;font-weight:500}
 @media(max-width:660px){.hive-franchise-page .workspace-content{padding-inline:12px}}
 .film-card-site-header .workspace-tabs a:not([data-selection-highlighted]){color:var(--cinema-muted)}
+.catalog-theme-header{margin:22px 0 16px}
+.catalog-theme-header h2{font:600 clamp(26px,3.2vw,40px)/1.15 var(--cinema-heading);letter-spacing:-.02em;text-wrap:balance}
+.catalog-theme-header p{font-size:14px;color:var(--cinema-muted)}
+.catalog-theme-header p:first-child{font-size:13px;color:var(--cinema-accent)}
+.catalog-theme-header button{margin-top:12px}
+/* Tile poster growing into the card poster. */
+.film-card-poster img,.workspace-film-opening-summary img{view-transition-name:film-poster}
+::view-transition-group(film-poster){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.8,.2,1);z-index:2}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}

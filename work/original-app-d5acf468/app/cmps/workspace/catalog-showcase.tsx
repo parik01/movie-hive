@@ -8,7 +8,8 @@ import { sitePosterUrl } from '@/utils/poster-delivery'
 import { savedFilms } from '@/utils/workspace-films'
 import { Film } from '@/vf/utils/films'
 import config from '@/config'
-import { loadSimilarShelf, type CatalogSummary } from '../views/film/view/local-catalog'
+import { catalogThemes, type ThemeId } from '../views/film/view/catalog-themes'
+import { loadSimilarShelf, lookupCatalog, type CatalogSummary } from '../views/film/view/local-catalog'
 import { ContinueShelf } from './continue-shelf'
 import { DiaryPoster } from './poster-tile'
 import './catalog-showcase.css'
@@ -120,6 +121,30 @@ function BecauseYouLiked({ kind }: { kind: string }) {
   </section>
 }
 
+let covers: Map<number, CatalogSummary> | undefined
+const themeEntries = Object.entries(catalogThemes) as [ThemeId, (typeof catalogThemes)[ThemeId]][]
+function Themes() {
+  const [posters, setPosters] = useState(covers)
+  useEffect(() => {
+    if (covers) return
+    const request = new AbortController()
+    lookupCatalog(themeEntries.flatMap(([, theme]) => theme.ids.slice(0, 3)).join(','), AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]), false)
+      .then(items => { covers = new Map(items.map(item => [item.id, item])); if (!request.signal.aborted) setPosters(covers) }).catch(() => {})
+    return () => request.abort()
+  }, [])
+  return <section className='catalog-shelf' aria-labelledby='catalog-themes-title'>
+    <h2 id='catalog-themes-title'>Подборки</h2>
+    <ul className='catalog-themes'>{themeEntries.map(([id, theme]) => <li key={id}><button type='button' onClick={() => useWorkspace.getState().setCatalogFilters({ theme: id })}>
+      <span className='catalog-theme-covers' aria-hidden='true'>{theme.ids.slice(0, 3).map(film => {
+        const item = posters?.get(film)
+        const source = item && posterUrl(new Film(item))
+        return <span key={film}>{source && <img src={source} alt='' loading='lazy' decoding='async' />}</span>
+      })}</span>
+      <strong>{theme.title}</strong><small>{theme.description}</small>
+    </button></li>)}</ul>
+  </section>
+}
+
 /** Shown above the plain catalog only; any search or filter replaces it with results. */
 export function CatalogShowcase({ kind }: { kind: string }) {
   const films = useLibrary(state => state.films)
@@ -135,6 +160,7 @@ export function CatalogShowcase({ kind }: { kind: string }) {
     <ContinueShelf saved={saved} films={films} limit={8} />
     <NewEpisodes />
     <BecauseYouLiked kind={kind} />
+    <Themes />
     <div className='catalog-showcase-end'><h2>Весь каталог</h2><button type='button' className='catalog-showcase-toggle' onClick={toggle}><EyeOff size={14} aria-hidden='true' />Скрыть витрину</button></div>
   </div>
 }

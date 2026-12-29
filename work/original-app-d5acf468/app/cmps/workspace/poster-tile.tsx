@@ -4,6 +4,7 @@ import { useLibrary } from '@/store/library'
 import { showToast } from '@/store/toast'
 import { useWorkspace } from '@/store/workspace'
 import { genreNames, kindNames, posterUrl, snapshotFilm } from '@/utils/film-presentation'
+import { openFromPoster } from '@/utils/poster-transition'
 import { usePosterRecovery } from '@/utils/poster-recovery'
 import { Film } from '@/vf/utils/films'
 import { CATALOG_PAGE_SIZE, loadCatalogDetails, type CatalogSummary } from '../views/film/view/local-catalog'
@@ -53,15 +54,15 @@ export const PosterTile = memo(function PosterTile({ data, showReview = false, c
     clearPrefetch()
     prefetch.current = window.setTimeout(warmFilm, 180)
   }
-  const openTile = () => {
+  const openTile = (tile: HTMLElement) => {
     clearPrefetch()
     // Start metadata and the dialog chunk together, including on touch devices.
     warmFilm()
-    openFilm(film)
+    openFromPoster(tile, data.id, () => openFilm(film))
   }
   useEffect(() => () => window.clearTimeout(prefetch.current), [])
   return <article className='workspace-film-tile' data-collection-item={!!onRemove||undefined}>
-    <button type='button' onClick={event=>{if(event.ctrlKey||event.metaKey||event.shiftKey){window.open('/film/'+data.id,'_blank','noopener,noreferrer');return}openTile()}} onMouseDown={event=>{if(event.button===1)event.preventDefault()}} onAuxClick={event=>{if(event.button===1){event.preventDefault();clearPrefetch();window.open('/film/'+data.id,'_blank','noopener,noreferrer')}}} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
+    <button type='button' onClick={event=>{if(event.ctrlKey||event.metaKey||event.shiftKey){window.open('/film/'+data.id,'_blank','noopener,noreferrer');return}openTile(event.currentTarget)}} onMouseDown={event=>{if(event.button===1)event.preventDefault()}} onAuxClick={event=>{if(event.button===1){event.preventDefault();clearPrefetch();window.open('/film/'+data.id,'_blank','noopener,noreferrer')}}} aria-label={`Открыть: ${film.title}`} data-catalog-film-id={isCatalog ? data.id : undefined}
       onPointerEnter={event => { if (event.pointerType === 'mouse') prefetchDetails() }} onPointerLeave={clearPrefetch}
       onFocus={prefetchDetails} onBlur={clearPrefetch}>
       <div className='workspace-tile-poster'>

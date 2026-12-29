@@ -1,0 +1,13 @@
+.person-header{display:flex;align-items:center;gap:clamp(16px,2.4vw,28px);margin:20px 0 14px}
+.person-header-photo{position:relative;display:grid;place-items:center;flex:none;width:clamp(92px,11vw,136px);aspect-ratio:1;overflow:hidden;border:1px solid var(--cinema-line);border-radius:50%;background:var(--cinema-raised);color:var(--cinema-muted);font:600 30px/1 var(--cinema-heading)}
+.person-header-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
+.person-header>div{min-width:0}
+.person-header h2,.catalog-theme-header h2{font:600 clamp(26px,3.2vw,40px)/1.15 var(--cinema-heading);letter-spacing:-.02em;text-wrap:balance}
+.person-header p{font-size:13px;color:var(--cinema-muted)}
+.person-header .person-header-facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:14px;color:var(--cinema-ink)}
+.person-header-facts span{display:inline-flex;align-items:center;gap:5px}
+.person-header-facts svg{color:var(--cinema-accent)}
+.person-header button{margin-top:12px;min-height:38px;padding:0 14px;border:1px solid var(--cinema-line);border-radius:999px;background:var(--cinema-raised);font-size:13px;cursor:pointer}
+.person-header button:hover{border-color:var(--cinema-accent)}
+@media(max-width:600px){.person-header{align-items:flex-start}.person-header-photo{width:84px}}
+.person-header+.workspace-actor-filter{margin-top:6px}

@@ -214,3 +214,16 @@
 .ticket-album-summary-actions button{border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);padding:8px 12px;min-height:44px;font-size:12px}
 .ticket-album-summary-actions button[aria-pressed=true]{border-color:var(--cinema-accent);color:var(--cinema-accent);background:var(--cinema-raised)}
 @media(max-width:600px){.ticket-album-summary{grid-template-columns:minmax(0,1fr);padding:12px;gap:10px}.ticket-album-summary-actions button{flex:1 1 124px;padding:8px 6px}}
+
+/* The coming ticket is visible as a silhouette, the picture itself opens with the ticket. */
+.first-session-locked{position:relative;isolation:isolate;overflow:hidden}
+.ticket-silhouette{position:absolute;inset:0;z-index:-1}
+.ticket-silhouette .ticket-edition-art{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;aspect-ratio:auto;filter:grayscale(1) contrast(1.5) brightness(.42) blur(3px);opacity:.62;scale:1.08}
+.ticket-silhouette::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,color-mix(in srgb,var(--cinema-raised) 86%,transparent),color-mix(in srgb,var(--cinema-raised) 30%,transparent))}
+.first-session-locked[data-ready] .ticket-silhouette .ticket-edition-art{filter:sepia(.7) brightness(.72) blur(2px);opacity:.9}
+.first-session-locked[data-ready] .ticket-silhouette::after{background:linear-gradient(115deg,transparent 35%,#fff3cf73 48%,transparent 60%);background-size:280% 100%;animation:ticket-glint 4.2s ease-in-out infinite}
+@keyframes ticket-glint{0%,55%{background-position:120% 0}100%{background-position:-40% 0}}
+.first-session-display[data-fresh]>.first-session-ticket{animation:ticket-reveal .62s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(min(var(--reveal-order),14)*70ms)}
+@keyframes ticket-reveal{from{opacity:0;transform:perspective(900px) translateY(26px) rotateY(68deg) scale(.92)}60%{opacity:1}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.first-session-locked[data-ready] .ticket-silhouette::after,.first-session-display[data-fresh]>.first-session-ticket{animation:none}}
+.profile-near-tickets li>strong{margin-inline-end:auto;text-align:start}

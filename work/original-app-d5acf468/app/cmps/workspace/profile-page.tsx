@@ -259,7 +259,7 @@ export function ProfilePage({ userId, onScrollTop }: { userId: string; onScrollT
   const diaryItems = wholeDiary ? diary.slice(diaryStart, diaryStart + CATALOG_PAGE_SIZE) : diary.slice(0, DIARY_PREVIEW)
 
   return <>
-    <section className='profile-diary-header' aria-labelledby='workspace-profile-title'>
+    <section className='profile-diary-header' data-compact={section !== 'overview' || undefined} aria-labelledby='workspace-profile-title'>
       {backdrop && <img className='profile-header-backdrop' alt='' src={sitePosterUrl(backdrop.startsWith('/') ? `/poster-image/w1280${backdrop}` : backdrop)} />}
       <div className='profile-diary-identity'>
         <h1 id='workspace-profile-title'>Мой профиль</h1>
@@ -268,15 +268,15 @@ export function ProfilePage({ userId, onScrollTop }: { userId: string; onScrollT
         <div className='profile-club-stats' aria-label='Статистика библиотеки'>{stats.map(([label, value, onClick]) =>
           <button type='button' key={label} onClick={onClick}><strong>{value}</strong><span>{label}</span></button>)}</div>
       </div>
-      {ticket && <button className='profile-header-ticket' type='button' aria-label={`Открыть альбом: ${achievementTickets[ticket].title}`} onClick={() => jump('achievements')}>
+      {section === 'overview' && ticket && <button className='profile-header-ticket' type='button' aria-label={`Открыть альбом: ${achievementTickets[ticket].title}`} onClick={() => jump('achievements')}>
         <Suspense fallback={null}><TicketArt ticket={ticket} date={library.ticketDates?.[ticket]} decorative /></Suspense>
       </button>}
-      <section className='profile-recent' aria-labelledby='profile-recent-title'>
+      {section === 'overview' && <section className='profile-recent' aria-labelledby='profile-recent-title'>
         <h2 id='profile-recent-title'>{dated ? 'Последние просмотры' : 'Из просмотренного'}</h2>
         {watched.length ? <ul>{watched.slice(0, 5).map(item => <li key={item.id}>
           <button type='button' onClick={() => openFilm(item)} title={item.title} aria-label={`Открыть: ${item.title}`}><DiaryPoster film={new Film(item)} /></button>
         </li>)}</ul> : <p>Отметьте фильм просмотренным, чтобы он появился здесь.</p>}
-      </section>
+      </section>}
     </section>
     <div ref={tabs} className='profile-tabs-anchor'>
       <SlidingSelection className='workspace-library-filters profile-diary-tabs profile-primary-tabs' role='group' aria-label='Разделы профиля'>

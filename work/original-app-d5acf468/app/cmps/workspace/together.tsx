@@ -1,39 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Circle, X, Scissors, Film, Moon, Sparkles, ShieldX, Check, EyeOff, TextQuote, Link2, ListFilter, Clapperboard, Disc3, Trophy, Bookmark, type LucideIcon } from 'lucide-react'
+import { GameArt } from './game-art'
 import { ChoiceGame, inviteSettings } from './choice-game'
 import { choiceGames, groupGames, sharedScreenGames, type ChoiceMode } from '../../../choice-games'
 import './together.css'
-
-const gameIcons = {
-  elimination: [Film, Scissors],
-  evening: [Moon, Sparkles],
-  veto: [ShieldX, Check],
-  blind: [EyeOff, TextQuote],
-  chain: [ListFilter, Link2],
-  envelopes: [Clapperboard, Disc3],
-  vote: [Circle, X],
-  tournament: [Trophy, Film],
-  shelves: [Bookmark, Link2],
-} satisfies Record<ChoiceMode, [LucideIcon, LucideIcon]>
 
 const formats = {
   vote: 'Голосование', elimination: 'По очереди', evening: 'По настроению', veto: 'По условиям',
   blind: 'Вслепую', chain: 'По очереди', envelopes: 'Свои тайтлы', tournament: 'Плей-офф', shelves: 'Личные списки',
 } satisfies Record<ChoiceMode, string>
 
-function GameCard({ title, description, icons: [Left, Right], mode, onClick, featured=false }: {
+function GameCard({ title, description, mode, onClick, featured=false }: {
   title: string
   description: string
-  icons: [LucideIcon, LucideIcon]
   mode: ChoiceMode
   onClick: () => void
   featured?: boolean
 }) {
   return <button type='button' className={`together-card${featured?' together-card-featured':''}`} onClick={onClick}>
     <span className='together-card-art' data-game={mode} aria-hidden='true'>
-      <span className='together-art-orbit' />
-      <span className='together-card-plate together-card-left'><Left /></span>
-      <span className='together-card-plate together-card-right'><Right /></span>
+      <GameArt mode={mode} />
     </span>
     <span className='together-card-copy'>
       <span className='together-card-format'>{mode === 'vote' ? 'Главная игра · быстрый выбор' : formats[mode]}</span>
@@ -121,7 +106,7 @@ export function Together() {
     </div>
     {lastRoom && <div className='together-active-room'><span>Активная комната</span><button type='button' className='workspace-primary' onClick={() => { history.replaceState(history.state, '', `/together?${new URLSearchParams({ game: lastRoom.mode, room: lastRoom.code })}`); setInviteCode(lastRoom.code); setChoice(lastRoom.mode) }}>Продолжить игру · {choiceGames[lastRoom.mode].title}</button> <button type='button' className='workspace-muted-action' onClick={() => { setLastRoom(undefined); try { sessionStorage.removeItem('movie-hive-active-room') } catch {} }}>Забыть комнату</button></div>}
     <div className='together-start-grid' data-picked={picked ? true : undefined}>
-      {!picked && <GameCard {...choiceGames.vote} icons={gameIcons.vote} mode='vote' featured onClick={()=>setChoice('vote')}/>}
+      {!picked && <GameCard {...choiceGames.vote} mode='vote' featured onClick={()=>setChoice('vote')}/>}
       <form className='together-join-card' aria-label='Войти по коду комнаты' onSubmit={event=>{event.preventDefault();void findRoom()}}>
         <span className='workspace-eyebrow'>ПРИГЛАШЕНИЕ</span><h2>Войти в игру</h2><p>Друг уже создал комнату? Введите код из приглашения.</p>
         <label>Код комнаты<input aria-label='Код комнаты' value={code} disabled={joining} onChange={event=>{setCode(event.target.value.toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,8));setJoinError('')}} placeholder='8 символов' autoComplete='off' inputMode='text' maxLength={8}/></label>
@@ -138,7 +123,7 @@ export function Together() {
       ['Подберём по вкусу','Найдите фильм по общим интересам и личным спискам.',['evening','shelves']],
     ] as readonly (readonly [string,string,readonly ChoiceMode[]])[]).map(([title,description,modes])=><section className='together-group' key={title}>
       <div className='together-group-heading'><h2>{title}</h2><p>{description}</p></div>
-      <ul className='together-grid'>{modes.map(key=><li key={key}><GameCard {...choiceGames[key]} icons={gameIcons[key]} mode={key} onClick={()=>setChoice(key)}/></li>)}</ul>
+      <ul className='together-grid'>{modes.map(key=><li key={key}><GameCard {...choiceGames[key]} mode={key} onClick={()=>setChoice(key)}/></li>)}</ul>
     </section>)}
   </section>
 }

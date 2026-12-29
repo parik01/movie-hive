@@ -548,3 +548,23 @@ html:not([data-tv-navigation=true]) .hive-player-surface .hive-player-video:focu
 /* A page-wide player covers the shelves below it, whose marks have their own layers. */
 .film-card-page .film-card-universe{position:relative;isolation:isolate;z-index:0}
 .film-card-page .film-card-page-player:has(.hive-player-surface:is([data-theater],[data-expanded])){z-index:20}
+.film-card-poster{background-size:cover;background-position:center}
+/* The page takes a little of the poster colour; one flat tone keeps every edge and text contrast even. */
+.film-card-page .film-card-scroll{min-height:100%;background:var(--film-card-surface);transition:background-color .3s}
+.film-card-page .film-card-scroll[data-tinted]{--film-card-surface:color-mix(in oklab,var(--film-tint) 13%,var(--cinema-bg))}
+.light .film-card-page .film-card-scroll[data-tinted]{--film-card-surface:color-mix(in oklab,var(--film-tint) 9%,var(--cinema-surface))}
+.film-card-page .film-card-site-header+.film-card-scroll{--film-card-gutter:var(--site-gutter)}
+.share-card-overlay{position:fixed;inset:0;z-index:130;background:#0a0806d9}
+.share-card{position:fixed;top:50%;left:50%;z-index:131;display:flex;flex-direction:column;gap:14px;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:16px 18px 18px;transform:translate(-50%,-50%);overflow:auto;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);color:var(--cinema-ink)}
+.share-card header{display:flex;align-items:center;justify-content:space-between}
+.share-card h2{font:600 21px/1.2 var(--cinema-heading)}
+.share-card header button{display:grid;place-items:center;width:40px;height:40px;color:var(--cinema-muted);cursor:pointer}
+.share-card canvas{align-self:center;width:auto;max-width:100%;height:auto;min-height:0;max-height:min(56dvh,480px);aspect-ratio:4/5;border-radius:var(--cinema-radius);background:var(--cinema-raised);opacity:0;transition:opacity .2s}
+.share-card canvas[data-ready]{opacity:1}
+.share-card label{display:flex;align-items:center;gap:8px;font-size:14px}
+.share-card input{accent-color:var(--cinema-accent)}
+.share-card-actions{display:grid;gap:8px}
+.share-card-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-raised);font-size:14px;font-weight:600;cursor:pointer}
+.share-card-actions button:hover{border-color:var(--cinema-accent)}
+.share-card-actions .share-card-main{border-color:var(--cinema-accent);background:var(--cinema-accent);color:var(--cinema-accent-ink)}
+.share-card-actions button:disabled{opacity:.5}
