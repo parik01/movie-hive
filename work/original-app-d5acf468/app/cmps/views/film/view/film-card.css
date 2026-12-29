@@ -545,3 +545,6 @@ html:not([data-tv-navigation=true]) .hive-player-surface .hive-player-video:focu
   .film-card-page .film-card-body>.film-card-page-player{grid-column:1/-1;width:auto;margin-inline-start:0}
 }
 .light .film-card-page .film-card-actions .film-card-marks button{background:none}
+/* A page-wide player covers the shelves below it, whose marks have their own layers. */
+.film-card-page .film-card-universe{position:relative;isolation:isolate;z-index:0}
+.film-card-page .film-card-page-player:has(.hive-player-surface:is([data-theater],[data-expanded])){z-index:20}

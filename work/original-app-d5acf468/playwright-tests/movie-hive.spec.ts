@@ -143,6 +143,9 @@ test('uses real collection parts before similar films and expands the video surf
   await expect(videoArea).toHaveCSS('outline-style', 'none')
   await page.keyboard.press('Space')
   await expect(videoArea).toHaveCSS('outline-style', 'none')
+  // Nothing from the page below may show or take clicks above the picture.
+  await expect(page.locator('.film-card-similar-shelf')).not.toContainText('Подбираем')
+  expect(await surface.evaluate(element => [.1, .3, .5, .7, .9].every(x => [.1, .3, .5, .7, .95].every(y => element.contains(document.elementFromPoint(innerWidth * x, innerHeight * y)))))).toBe(true)
   await surface.getByRole('button', { name: 'Выйти из полноэкранного режима' }).click()
   await expect(surface).not.toHaveAttribute('data-expanded', 'true')
   await expect(surface.getByRole('button', { name: /Следующая часть|Предыдущая часть/ })).toHaveCount(0)
