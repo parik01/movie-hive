@@ -2,6 +2,7 @@ import { createCatalogCreditsLookup } from './catalog-credits'
 import { createCatalogTvIdentityLookup } from './catalog-tv-identity'
 import { choosePlot, cleanPlot, isRussianPlot } from './catalog-plot'
 import { rankRelatedTitles } from './app/cmps/views/film/view/catalog-similarity'
+import { createFuzzySearch, searchWords } from './catalog-fuzzy'
 import { createPersonCreditsLookup, personCreditKeys } from './catalog-person-credits'
 import { cartoonTags, cartoonGenreLabels, cartoonChannelLabels, cartoonStudioLabels } from './app/cmps/views/film/view/cartoon-filters'
 import { cinemaUniverses, cinemaUniverseFor, cinemaWorldRelation, matchesCinemaUniverse } from './app/cmps/views/film/view/cinema-universes'
@@ -231,7 +232,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
       const target=byId.get(Number(film.catalog_duplicate_of))
       if(target)aliasFor(film.id,film,target)
     }
-    if(film.tmdb_type==='movie'&&!film.catalog_duplicate_of&&Number(film.tmdb_id)>0&&/^tt\\d+$/.test(String(film.imdb_id||''))){
+    if(film.tmdb_type==='movie'&&!film.catalog_duplicate_of&&Number(film.tmdb_id)>0&&/^tt\d+$/.test(String(film.imdb_id||''))){
       const key=Number(film.tmdb_id);const matches=activeMoviesByProvider.get(key)??[];matches.push(film);activeMoviesByProvider.set(key,matches)
     }
   }
@@ -319,6 +320,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
   }
   const summaries = new Map(catalog.map(film => [film.id, summarize(film)]))
   const searchCatalog = createCatalogFilter(publicCatalog)
+  const correctQuery = createFuzzySearch(publicCatalog)
   const personCredits = createPersonCreditsLookup(process.env.MOVIE_HIVE_TMDB_TOKEN)
   const knownActors = new Set(catalog.flatMap(f=>String(f.cast||'').split('|').map(normalizePersonName)).filter(Boolean))
   const personMatches = (film:CatalogFilm, keys:Set<string>) => personCreditKeys(film).some(key=>keys.has(key))
@@ -486,12 +488,15 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
           const cached = cacheKey === undefined ? undefined : selectionCache.get(cacheKey)
           const personalCatalog = included ? [...included].flatMap(id => { const film=byId.get(id); return film && !film.catalog_duplicate_of ? [film] : [] }) : undefined
           const localFind = (text:string,actorFilter=actor) => personalCatalog ? filterCatalog(personalCatalog,text,kind,sourceGenre,actorFilter,director,sourceMoreGenres) : (text.trim()?franchiseSearchCatalog:searchCatalog)(text,kind,sourceGenre,actorFilter,director,sourceMoreGenres)
+          const alternateHasResults = () => { const swapped = alternateCatalogQuery(query); return !!swapped && localFind(swapped).length > 0 }
           // Only resolve full names, not every keystroke or normal title search.
           const nameQuery = normalizePersonName(query)
           const cacheFresh = !!cached && cached.expires > Date.now()
           const plausibleName = /^[\p{L}][\p{L}\p{M}'’. -]+$/u.test(query.trim()) && nameQuery.split(' ').length >= 2 && nameQuery.split(' ').length <= 4
           const lookupName = actor || (!cacheFresh && !director && plausibleName && (knownActors.has(nameQuery) || localFind(query).length === 0) ? query.trim() : '')
-          const remoteKeys = !cacheFresh && lookupName ? await personCredits(lookupName) : new Set<string>()
+          // A translated or misspelled name is resolved locally first; providers then receive its original spelling.
+          const correction = !cacheFresh && query.trim() && !personalCatalog && !actor && !director && localFind(query).length === 0 && !alternateHasResults() ? correctQuery(query) : undefined
+          const remoteKeys = !cacheFresh && lookupName ? await personCredits(correction?.kind === 'person' && correction.query.includes(' ') ? correction.query : lookupName) : new Set<string>()
           if(response.destroyed)return
           const find = (text: string) => {
             const local = [...localFind(text), ...(!actor && !director && plausibleName && knownActors.has(nameQuery) ? localFind('',text) : [])]
@@ -521,11 +526,18 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
             results = find(query)
             alternative = !results.length && query ? alternateCatalogQuery(query) : ''
             if (alternative) results = find(alternative)
+            if (!results.length && correction) { alternative = correction.query; results = find(alternative) }
             if (sort === 'default') {
               if (query.trim()) {
                 const term = (alternative || query).trim().toLocaleLowerCase('ru').replace(/ё/g,'е')
                 const exact = (f: CatalogFilm) => [f.title, f.original_title, ...String(f.search_aliases || '').split('|')].some(value => String(value || '').trim().toLocaleLowerCase('ru').replace(/ё/g,'е') === term)
-                results.sort((a,b)=>Number(exact(b))-Number(exact(a)) || compareByPopularity(a,b))
+                // Whole words come before letters inside another word: «брат» is not «обратный».
+                const wanted = searchWords(term)
+                const rank = new Map(results.map(film => {
+                  const words = searchWords([film.title, film.original_title, film.search_aliases].join(' '))
+                  return [film.id, exact(film) ? 2 : wanted.every(word => words.some(other => other.startsWith(word))) ? 1 : 0]
+                }))
+                results.sort((a,b)=>rank.get(b.id)!-rank.get(a.id)! || compareByPopularity(a,b))
               } else results = rankDiscoveryGroup(results)
             }
             if (sort === 'rating') results.sort(compareByRating)
