@@ -2,7 +2,7 @@
 
 Локальное приложение для выбора фильмов с каталогом, ульем, личной библиотекой и совместными играми.
 
-На новом компьютере нужны Git, доступ к приватному репозиторию и Node.js с npm. Версия Node.js для текущего окружения указана в `work/original-app-d5acf468/.nvmrc`.
+На новом компьютере нужны Git, доступ к репозиторию и Node.js с npm. Версия Node.js для текущего окружения указана в `work/original-app-d5acf468/.nvmrc`.
 
 ```powershell
 git clone https://github.com/parik01/movie-hive.git

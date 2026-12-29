@@ -166,7 +166,7 @@ export function Friends() {
             <div className='friends-byline'>
               {post.author.code === me.code ? <strong>Вы</strong> : <FriendProfileLink {...post.author} />}
               <time dateTime={new Date(post.createdAt).toISOString()}>{new Date(post.createdAt).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</time>
-              {post.author.code === me.code && <button type='button' className='friends-icon-button' aria-label={`Убрать из ленты: ${post.film.title}`} title='Убрать из ленты' disabled={busy}
+              {post.author.code === me.code && <button type='button' className='friends-icon-button friends-unshare' aria-label={`Убрать из ленты: ${post.film.title}`} title='Убрать из ленты' disabled={busy}
                 onClick={() => void act({ action: 'unshare', filmId: post.film.id }, 'Запись убрана из ленты.')}><Trash2 size={15} aria-hidden='true' /></button>}
             </div>
             <button type='button' className='friends-film-title' onClick={() => openFilm(new Film(post.film))}>{post.film.title}</button>
@@ -175,13 +175,13 @@ export function Friends() {
               {post.rating && <span><Star size={13} aria-hidden='true' /> {post.rating.toLocaleString('ru')} из 5</span>}
             </div>
             {post.review && <p className='friends-review'>{post.review}</p>}
-            <button type='button' className='friends-button friends-watchlist' aria-pressed={!!library[post.film.id]?.watchlist}
+            {post.author.code !== me.code && <button type='button' className='friends-button friends-watchlist' aria-pressed={!!library[post.film.id]?.watchlist}
               onClick={() => {
                 const store = useLibrary.getState()
                 const saved = store.films[post.film.id]
                 store.updateFilm(post.film.id, { watchlist: !saved?.watchlist, ...(saved?.details ? {} : { details: snapshotFilm(new Film(post.film)) }) })
                 setError(useLibrary.getState().error)
-              }}><Bookmark size={14} aria-hidden='true' />{library[post.film.id]?.watchlist ? 'В списке просмотра' : 'Хочу посмотреть'}</button>
+              }}><Bookmark size={14} aria-hidden='true' />{library[post.film.id]?.watchlist ? 'В списке просмотра' : 'Хочу посмотреть'}</button>}
           </div>
         </article>)}
       </div>

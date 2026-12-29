@@ -36,7 +36,8 @@ test('profile has five top-level sections, preserves the header and puts continu
   await syntheticProfile(page)
   const nav=page.getByRole('group',{name:'Разделы профиля',exact:true})
   await expect(nav.getByRole('button')).toHaveCount(5)
-  await expect(page.locator('.profile-header-ticket')).toBeVisible()
+  // Phones keep the header short: the ticket lives in "Достижения".
+  await expect(page.locator('.profile-header-ticket')).toBeVisible({visible:page.viewportSize()!.width>700})
   await expect(page.locator('.profile-recent')).toBeVisible()
   await expect(page.locator('.profile-favorite-shelf')).toBeVisible()
   await expect(page.getByRole('heading',{name:'Продолжить просмотр',exact:true})).toBeVisible()

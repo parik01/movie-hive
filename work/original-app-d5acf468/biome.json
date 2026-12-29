@@ -31,7 +31,10 @@
     "rules": {
       "recommended": true,
       "suspicious": {
-        "noArrayIndexKey": "warn"
+        "noArrayIndexKey": "warn",
+        "noExplicitAny": "warn",
+        "noAssignInExpressions": "off",
+        "noShadowRestrictedNames": "warn"
       },
       "correctness": {
         "noUndeclaredVariables": {
@@ -40,29 +43,55 @@
         "noUnusedImports": {
           "fix": "safe",
           "level": "warn"
-        }
+        },
+        "useExhaustiveDependencies": "warn",
+        "noUnnecessaryContinue": "warn"
       },
       "a11y": {
         "useAriaPropsForRole": "off",
         "noSvgWithoutTitle": "off",
-        "useKeyWithClickEvents": "off"
+        "useKeyWithClickEvents": "off",
+        "useSemanticElements": "off",
+        "useButtonType": "warn",
+        "useMediaCaption": "warn",
+        "noNoninteractiveTabindex": "warn",
+        "noAutofocus": "warn",
+        "noAriaHiddenOnFocusable": "warn",
+        "useFocusableInteractive": "warn"
       },
       "complexity": {
-        "noForEach": "off"
+        "noForEach": "off",
+        "useOptionalChain": "warn",
+        "noUselessFragments": "warn"
       },
       "style": {
         "useNodejsImportProtocol": "off",
-        "useSingleVarDeclarator": "off"
+        "useSingleVarDeclarator": "off",
+        "useTemplate": "off",
+        "noNonNullAssertion": "off",
+        "useNumberNamespace": "off",
+        "noParameterAssign": "off",
+        "noCommaOperator": "off"
       },
       "nursery": {
         "useSortedClasses": {
           "fix": "safe",
           "level": "warn",
           "options": {
-            "attributes": ["classList"],
-            "functions": ["clsx", "cva", "tw", "cn"]
+            "attributes": [
+              "classList"
+            ],
+            "functions": [
+              "clsx",
+              "cva",
+              "tw",
+              "cn"
+            ]
           }
         }
+      },
+      "performance": {
+        "noDelete": "warn"
       }
     }
   },
@@ -72,7 +101,16 @@
     "useIgnoreFile": true
   },
   "files": {
-    "include": ["*.ts", "*.tsx", "*.js", "*.jsx"],
-    "ignore": ["_ref/**/*", "node_modules", "coverage"]
+    "include": [
+      "*.ts",
+      "*.tsx",
+      "*.js",
+      "*.jsx"
+    ],
+    "ignore": [
+      "_ref/**/*",
+      "node_modules",
+      "coverage"
+    ]
   }
 }

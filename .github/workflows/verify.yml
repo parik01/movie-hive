@@ -1,0 +1,39 @@
+name: Verify
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: work/original-app-d5acf468
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: work/original-app-d5acf468/.nvmrc
+      - run: npm ci --ignore-scripts
+      - name: Lint (errors only)
+        run: npm run lint -- --diagnostic-level=error
+      - name: Bundle and smoke-test deployed catalog engine
+        run: node scripts/bundle-catalog-server.mjs
+      - run: npm run build
+      - run: npm run build:server
+      - run: npm test
+      - name: Install isolated browser test runner
+        run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.55.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify desktop and mobile flows
+        run: npx playwright test --config playwright.movie-hive.config.ts

@@ -7,6 +7,7 @@ import { selectIsSelectMode, useShallowState } from './store'
 import { accountConfigured, accountStorageKey, hasStoredAccount, useAccount } from './store/account-state'
 import { filmIdFromHash, useWorkspace, workspaceLocation } from './store/workspace'
 import { posterUrl } from './utils/film-presentation'
+import { sectionTitle, updatePageAddress, withSiteName } from './utils/page-meta'
 import './cmps/workspace/workspace.css'
 
 const Workspace = lazy(() => import('./cmps/workspace/workspace').then(module => ({ default: module.Workspace })))
@@ -52,6 +53,7 @@ function PageSkeleton() {
 }
 
 function NotFound() {
+  useEffect(() => { document.title = withSiteName('Страница не найдена'); updatePageAddress() }, [])
   return <main className='workspace-page workspace-shell'>
     <header className='workspace-header'><CatalogBrand native /></header>
     <div className='workspace-empty workspace-not-found'><h1>Такой страницы нет</h1><p>Возможно, ссылка устарела или в адресе опечатка.</p><a className='workspace-primary' href='/catalog'>Открыть каталог</a></div>
@@ -102,6 +104,12 @@ function MovieHive() {
       window.removeEventListener('popstate', updateLocation)
     }
   }, [])
+
+  // An open film page sets its own title.
+  useEffect(() => {
+    if (filmPageId === undefined) document.title = sectionTitle(page)
+    updatePageAddress()
+  }, [page, filmPageId])
 
   useEffect(() => {
     if (!engine) return

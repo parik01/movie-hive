@@ -31,6 +31,7 @@
 .workspace-page .profile-primary-tabs{display:flex;flex-wrap:nowrap;gap:4px;margin:0;padding:4px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-surface);overflow-x:auto;scrollbar-width:none}
 .workspace-page .profile-primary-tabs::-webkit-scrollbar{display:none}
 .workspace-page .profile-primary-tabs button{flex:1 0 auto;padding:8px 16px;border:0;font-size:14px;color:var(--cinema-muted);white-space:nowrap}
+.workspace-page .profile-primary-tabs .workspace-tab-marker{background:var(--cinema-accent)}
 .workspace-page .profile-primary-tabs button[data-selection-highlighted]{color:var(--cinema-accent-ink)}
 .workspace-page .profile-library-tabs{margin:0}
 .workspace-page .profile-library-tools{margin:0}
@@ -118,7 +119,7 @@
 .profile-taste-facts>div+div{border-inline-start:1px solid var(--cinema-line)}
 .profile-taste-facts dt{font-size:13px;color:var(--cinema-muted)}
 .profile-taste-facts dd{margin-top:4px;font:600 clamp(20px,2vw,27px)/1.2 var(--cinema-heading);font-variant-numeric:lining-nums}
-.profile-taste-facts p{margin-top:5px;font-size:12px;line-height:1.4;color:var(--cinema-muted)}
+.profile-taste-facts small{display:block;margin-top:5px;font:400 12px/1.4 var(--font-sans,sans-serif);color:var(--cinema-muted)}
 .profile-taste-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .profile-taste-panels>section{display:grid;align-content:start;gap:14px;min-width:0;padding:clamp(14px,1.8vw,22px);border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface)}
 .profile-taste-panels>section>p{font-size:13px;color:var(--cinema-muted)}

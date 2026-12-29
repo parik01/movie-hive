@@ -48,10 +48,10 @@ export function ProfileTaste() {
   return <section className='profile-taste' aria-labelledby='profile-taste-title'>
     <h2 id='profile-taste-title'>Статистика вкуса</h2>
     <dl className='profile-taste-facts'>
-      <div><dt>Время за просмотром</dt><dd>{duration(insights.seconds)}</dd><p>Считается с включения учёта, вместе с повторами</p></div>
-      <div><dt>Учтённый прогресс</dt><dd>{duration(stats.recordedSeconds)}</dd><p>По сохранённым позициям, без повторов</p></div>
-      <div><dt>Завершено франшиз</dt><dd>{insights.franchises}</dd><p>{insights.repeats ? `Повторных просмотров: ${insights.repeats}` : 'Серии, где просмотрены все части'}</p></div>
-      <div><dt>Любимый день</dt><dd>{insights.weekday || '—'}</dd><p>По времени просмотра</p></div>
+      <div><dt>Время за просмотром</dt><dd>{duration(insights.seconds)}<small>Считается с включения учёта, вместе с повторами</small></dd></div>
+      <div><dt>Учтённый прогресс</dt><dd>{duration(stats.recordedSeconds)}<small>По сохранённым позициям, без повторов</small></dd></div>
+      <div><dt>Завершено франшиз</dt><dd>{insights.franchises}<small>{insights.repeats ? `Повторных просмотров: ${insights.repeats}` : 'Серии, где просмотрены все части'}</small></dd></div>
+      <div><dt>Любимый день</dt><dd>{insights.weekday || '—'}<small>По времени просмотра</small></dd></div>
     </dl>
     <div className='profile-taste-panels'>
       <section className='profile-taste-ratings'><h3>Мои оценки</h3>{stats.ratings.some(Boolean) ? <ol className='profile-rating-columns'>

@@ -209,7 +209,7 @@
 .ticket-album-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;padding:18px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-panel);background:var(--cinema-surface);margin:0 0 16px}
 .ticket-album-summary h3{margin:0 0 4px;color:var(--cinema-muted);font-size:13px}
 .ticket-album-summary>div>strong{font:600 clamp(28px,4vw,40px)/1.1 var(--cinema-heading);color:var(--cinema-accent)}
-.ticket-album-summary p{margin:4px 0;color:var(--cinema-muted);font-size:12px}
+.workspace-page .ticket-album-summary p{margin:4px 0;opacity:1;color:var(--cinema-muted);font-size:12px}
 .ticket-album-summary-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .ticket-album-summary-actions button{border:1px solid var(--cinema-line);border-radius:var(--cinema-radius-small);padding:8px 12px;min-height:44px;font-size:12px}
 .ticket-album-summary-actions button[aria-pressed=true]{border-color:var(--cinema-accent);color:var(--cinema-accent);background:var(--cinema-raised)}

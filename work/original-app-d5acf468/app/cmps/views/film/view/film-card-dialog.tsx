@@ -1,3 +1,4 @@
+import { withSiteName } from '@/utils/page-meta'
 import {sitePosterUrl} from '@/utils/poster-delivery'
 import { ShelfFilmMarks, franchiseWatched } from '../../../workspace/shelf-film-marks'
 import { SectionNavigation } from '@/cmps/workspace/section-navigation'
@@ -191,7 +192,7 @@ export function FilmCardDialog() {
   useEffect(() => {
     if (!isCatalogPage || !title) return
     const previousTitle = document.title
-    document.title = `${title}${year ? ` (${year})` : ''} — ${previousTitle}`
+    document.title = withSiteName(`${title}${year ? ` (${year})` : ''}`)
     return () => { document.title = previousTitle }
   }, [isCatalogPage, title, year])
 

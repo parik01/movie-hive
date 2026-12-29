@@ -494,7 +494,7 @@ html[data-workspace-page]:not([data-workspace-page=hive]) [data-film-preview]{vi
 .profile-transfer,.profile-taste{margin:18px 0;padding:14px;border:1px solid var(--workspace-line);border-radius:12px}
 .workspace-film-tile>.profile-remove-collection-item{display:flex;align-items:center;gap:5px;width:auto;min-height:36px;margin-top:4px;padding-inline:7px;color:var(--workspace-muted)}
 .profile-ticket-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-inline-start:6px;padding-inline:4px;border-radius:20px;background:#eac883;color:#241b10;font-size:12px;font-weight:750}
-.profile-ticket-toast{position:fixed;right:16px;bottom:16px;z-index:125;max-width:min(380px,calc(100% - 32px));padding:12px 15px;border:1px solid #e8c886;border-radius:10px;background:var(--cinema-raised);color:#fff0d3;box-shadow:0 8px 25px #0005}
+.profile-ticket-toast{position:fixed;right:16px;bottom:16px;z-index:125;max-width:min(380px,calc(100% - 32px));padding:12px 15px;border:1px solid var(--cinema-accent);border-radius:10px;background:var(--cinema-raised);color:var(--cinema-ink);box-shadow:0 8px 25px #0005}
 .profile-public-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover}
 .profile-public-cover{width:min(220px,60vw);aspect-ratio:2/3;object-fit:cover;border-radius:8px}
 .profile-taste-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px}

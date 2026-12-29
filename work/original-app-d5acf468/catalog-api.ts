@@ -465,7 +465,7 @@ export function createCatalogApi(catalog: CatalogFilm[], collectionByFilm: Recor
     switch (route) {
       case '/api/catalog/tonight': {
         if (request.method !== 'POST') return send({ error: 'Method not allowed' }, 405)
-        return void readTonight(request).then(choice => { if (!response.destroyed) send(pickTonight(publicCatalog, choice).map(film => ({ ...summarize(film), runtime: film.runtime, overview: String(film.overview || '').slice(0, 260) }))) })
+        return void readTonight(request).then(choice => { if (!response.destroyed) send(pickTonight(publicCatalog, choice).map(film => ({ ...summarize(film), runtime: film.runtime, overview: isRussianPlot(film.overview) ? cleanPlot(film.overview).slice(0, 260) : '' }))) })
           .catch(() => { if (!response.destroyed) send({ error: 'Invalid request' }, 400) })
       }
       case '/api/catalog/library-aliases': return send({version:1,aliases})

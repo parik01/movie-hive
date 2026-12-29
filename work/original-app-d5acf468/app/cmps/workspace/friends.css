@@ -109,3 +109,5 @@
 .friends-requests li>span:first-child{display:grid;gap:2px}
 .friends-requests small{color:var(--cinema-muted);font-size:12px}
 @media(pointer:coarse){.friends-icon-button{width:44px;height:44px}}
+.friends-post{position:relative}
+.friends-unshare{position:absolute;top:8px;right:8px}

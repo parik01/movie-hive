@@ -76,9 +76,9 @@ export function TonightPicker({ onClose }: { onClose: () => void }) {
                 return <article key={item.id} className='tonight-card'>
                   <button type='button' className='tonight-card-open' onClick={() => open(item)}>
                     <span className='tonight-card-art'>{poster && <img src={poster} alt='' width={200} height={300} />}</span>
-                    <strong>{item.title}</strong>
+                    <span className='tonight-card-text'><strong>{item.title}</strong>
                     <span className='tonight-card-meta'>{film.year || '—'}{Number(item.runtime) > 0 && <><Clock size={12} aria-hidden='true' />{item.runtime} мин</>}
-                      {Number.isFinite(film.rating) && film.rating > 0 && <><Star size={12} fill='currentColor' aria-hidden='true' />{(film.rating / 10).toLocaleString('ru', { maximumFractionDigits: 1 })}</>}</span>
+                      {Number.isFinite(film.rating) && film.rating > 0 && <><Star size={12} fill='currentColor' aria-hidden='true' />{(film.rating / 10).toLocaleString('ru', { maximumFractionDigits: 1 })}</>}</span></span>
                   </button>
                   {item.overview && <p>{item.overview}</p>}
                   <button type='button' className='tonight-card-plan' aria-pressed={!!films[item.id]?.watchlist} onClick={() => plan(item)}>{films[item.id]?.watchlist ? 'В планах' : 'Хочу посмотреть'}</button>

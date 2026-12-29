@@ -7,6 +7,7 @@ import { useLibrary } from '@/store/library'
 import { ShelfFilmMarks,franchiseWatched } from './shelf-film-marks'
 import { Film } from '@/vf/utils/films'
 import { posterUrl } from '@/utils/film-presentation'
+import { updatePageAddress, withSiteName } from '@/utils/page-meta'
 import { loadCatalogDetails, type CatalogDetails, type CatalogSummary } from '../views/film/view/local-catalog'
 import { orderedFilmParts } from '../views/film/view/franchise-order'
 type Scope = 'series'|'world'|'story'
@@ -48,6 +49,7 @@ export default function FranchisePage({id,scope}:{id:number;scope:Scope}) {
   const [filter,setFilter]=useState<'all'|'unwatched'>('all')
   useEffect(()=>{const c=new AbortController();setError(false);setDetails(undefined);loadCatalogDetails(id,AbortSignal.any([c.signal,AbortSignal.timeout(15000)])).then(d=>{if(!c.signal.aborted){setDetails(d);setError(!d.film)}}).catch(()=>{if(!c.signal.aborted)setError(true)});return()=>c.abort()},[id,retry])
   const content=useMemo(()=>details?franchiseContent(details,scope):undefined,[details,scope])
+  useEffect(()=>{if(content)document.title=withSiteName(content.title);updatePageAddress()},[content])
   const watched=(id:number)=>franchiseWatched(films[id])
   const count=content?.items.filter(x=>watched(x.id)).length??0
   const total=(content?.items.length??0)+(content?.missing.length??0)

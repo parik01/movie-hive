@@ -18,6 +18,7 @@
 .tonight-card{display:flex;flex-direction:column;gap:9px;min-width:0;padding:10px;border:1px solid var(--cinema-line);border-radius:var(--cinema-radius);background:var(--cinema-raised)}
 .tonight-card-loading{opacity:.55}
 .tonight-card-open{display:grid;gap:6px;text-align:left;cursor:pointer}
+.tonight-card-text{display:grid;align-content:start;gap:6px;min-width:0}
 .tonight-card-art{display:block;aspect-ratio:3/2;overflow:hidden;border-radius:var(--cinema-radius-small);background:var(--cinema-line)}
 .tonight-card-art img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
 .tonight-card strong{font:600 17px/1.25 var(--cinema-heading);overflow-wrap:anywhere}
@@ -35,7 +36,7 @@
   .tonight-choice button{flex:none;min-height:42px}
   .tonight-choice>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding:2px 14px}
   .tonight-results{grid-template-columns:minmax(0,1fr);min-height:0}
-  .tonight-card-open{grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:12px}
-  .tonight-card-art{grid-row:1/-1;aspect-ratio:2/3}
+  .tonight-card-open{grid-template-columns:76px minmax(0,1fr);column-gap:12px}
+  .tonight-card-art{aspect-ratio:2/3}
   .tonight-card>p{-webkit-line-clamp:3}
 }

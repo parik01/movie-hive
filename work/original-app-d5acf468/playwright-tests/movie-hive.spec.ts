@@ -31,7 +31,7 @@ async function openFilters(page: Page) {
 }
 
 test('switches categories and restores cached movies', async ({ page }) => {
-  await expect(page).toHaveTitle('Что смотреть будем?')
+  await expect(page).toHaveTitle('Каталог · Что смотреть будем?')
   await page.getByRole('button', { name: 'Сериалы', exact: true }).click()
   await expect(page.getByRole('heading', { name: fixtures.tv.title })).toBeVisible()
   await page.getByRole('button', { name: 'Аниме', exact: true }).click()
